@@ -1,0 +1,14 @@
+import { useState } from 'react';
+import { CarFront, LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { useLogout } from '@/hooks/use-auth';
+import { useAuthStore } from '@/stores/auth';
+import { cn } from '@/lib/utils';
+export default function AdminLayout() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const logout = useLogout();
+  const user = useAuthStore(s => s.session?.user);
+  const location = useLocation();
+  return <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]"><aside className={cn('fixed inset-y-0 left-0 z-40 w-[248px] border-r bg-card p-4 lg:sticky lg:top-0 lg:h-screen', mobileOpen ? 'block' : 'hidden lg:block')}><div className="flex items-center justify-between"><Link to="/admin" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 font-bold text-primary"><CarFront className="h-7 w-7" />DTLX360</Link><Button variant="ghost" className="lg:hidden px-2" aria-label="Đóng menu" onClick={() => setMobileOpen(false)}><X className="h-5 w-5" /></Button></div><nav aria-label="Điều hướng chính" className="mt-8"><NavLink to="/admin" end onClick={() => setMobileOpen(false)} className={({ isActive }) => cn('flex items-center gap-3 rounded-md p-3 text-sm font-medium hover:bg-muted', isActive && 'bg-primary/10 text-primary')}><LayoutDashboard className="h-5 w-5" />Tổng quan</NavLink></nav></aside>{mobileOpen && <button aria-label="Đóng menu" className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setMobileOpen(false)} />}<div className="min-w-0"><header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b bg-card px-4 sm:px-6"><div className="flex items-center gap-2"><Button variant="ghost" className="lg:hidden px-2" aria-label="Mở menu" onClick={() => setMobileOpen(true)}><Menu className="h-5 w-5" /></Button><span className="text-sm font-medium">Quản trị đào tạo lái xe</span></div><div className="flex items-center gap-2"><span className="hidden text-sm text-muted-foreground sm:inline">{user?.name || 'Tài khoản'}</span><Button variant="ghost" onClick={logout} aria-label="Đăng xuất"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Đăng xuất</span></Button></div></header><main className="p-4 sm:p-6 lg:p-8"><nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted-foreground"><Link to="/admin">Trang chủ</Link>{location.pathname !== '/admin' && <span> / {location.pathname.replace(/^\/admin\/?/, '')}</span>}</nav><Outlet /></main></div></div>;
+}

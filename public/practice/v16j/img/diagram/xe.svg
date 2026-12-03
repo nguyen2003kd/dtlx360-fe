@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 130"><path d="M20 80 L40 52 Q48 42 62 42 L190 42 Q206 42 216 52 L246 76 L282 82 Q290 84 290 92 L290 100 L20 100Z" fill="#e9edf3" stroke="#334" stroke-width="2.5"/>
+ <circle cx="70" cy="102" r="17" fill="#222"/><circle cx="235" cy="102" r="17" fill="#222"/><circle cx="70" cy="102" r="6" fill="#999"/><circle cx="235" cy="102" r="6" fill="#999"/>
+ <rect x="226" y="58" width="44" height="22" rx="4" fill="#d6262e"/><text x="248" y="73" font-size="10" text-anchor="middle" font-weight="800" fill="#fff">Động cơ</text>
+ <rect x="96" y="84" width="90" height="12" rx="3" fill="#1d4f9e"/><text x="141" y="93" font-size="8.5" text-anchor="middle" font-weight="800" fill="#fff">Truyền lực</text>
+ <rect x="30" y="64" width="44" height="14" rx="3" fill="#f5b800"/><text x="52" y="74" font-size="8.5" text-anchor="middle" font-weight="800">Điện</text>
+ <g font-size="9.5" font-weight="700" fill="#334"><text x="10" y="16">Ô tô gồm: động cơ · hệ thống truyền lực · gầm (lái, phanh,</text><text x="10" y="30">treo, bánh xe) · thân vỏ · hệ thống điện</text></g></svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 110"><rect width="300" height="110" fill="#4a4f57"/><line x1="0" y1="8" x2="300" y2="8" stroke="#fff" stroke-width="3"/><line x1="0" y1="102" x2="300" y2="102" stroke="#fff" stroke-width="3"/>
+ <line x1="0" y1="40" x2="300" y2="40" stroke="#fff" stroke-width="4" stroke-dasharray="22 14"/><line x1="0" y1="70" x2="300" y2="70" stroke="#ffd200" stroke-width="4"/>
+ <rect x="40" y="16" width="44" height="18" rx="5" fill="#e9ecf1"/><path d="M95 25 Q120 25 135 50" stroke="#3ddc84" stroke-width="3" fill="none" marker-end="url(#a)"/>
+ <defs><marker id="a" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#3ddc84"/></marker></defs>
+ <g font-size="10.5" font-weight="800"><text x="150" y="33" fill="#fff">Vạch đứt: được chuyển làn</text><text x="150" y="88" fill="#ffd200">Vạch liền: không được đè</text></g></svg>

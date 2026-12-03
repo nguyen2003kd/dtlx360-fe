@@ -1,0 +1,2 @@
+import { EmptyState } from '@/components/shared/Feedback';
+export default function DashboardPage() { return <section className="space-y-5"><div><h1 className="text-2xl font-semibold">Tổng quan</h1><p className="mt-1 text-sm text-muted-foreground">Quản lý trung tâm đào tạo lái xe DTLX360</p></div><div className="rounded-lg border bg-card"><EmptyState title="Chưa kết nối dữ liệu nghiệp vụ" /></div></section>; }

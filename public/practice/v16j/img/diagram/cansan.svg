@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 140"><g font-size="11" font-weight="800" text-anchor="middle" fill="#334"><text x="75" y="14">Cần số sàn</text><text x="225" y="14">Cần số tự động</text></g>
+ <path d="M30 40 V110 M75 40 V110 M120 40 V110 M30 75 H120" stroke="#334" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="75" cy="75" r="9" fill="#d6262e"/>
+ <g font-size="13" font-weight="900" text-anchor="middle" fill="#1d4f9e"><text x="30" y="34">1</text><text x="30" y="128">2</text><text x="75" y="34">3</text><text x="75" y="128">4</text><text x="120" y="34">5</text><text x="120" y="128">R</text></g>
+ <rect x="200" y="28" width="50" height="96" rx="12" fill="#1f2937"/><g font-size="15" font-weight="900" text-anchor="middle" fill="#fff"><text x="225" y="50">P</text><text x="225" y="72">R</text><text x="225" y="94">N</text><text x="225" y="116" fill="#3ddc84">D</text></g>
+ <g font-size="9.5" font-weight="700" fill="#334"><text x="256" y="50">Đỗ</text><text x="256" y="72">Lùi</text><text x="256" y="94">Số 0</text><text x="256" y="116">Tiến</text></g></svg>

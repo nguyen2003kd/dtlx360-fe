@@ -1,0 +1,1 @@
+export const appRoutes = { home: '/', admin: '/admin', login: '/login', forbidden: '/403' } as const;

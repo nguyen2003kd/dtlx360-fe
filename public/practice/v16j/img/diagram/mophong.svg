@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120"><rect x="10" y="8" width="200" height="104" rx="8" fill="#1f2937"/><rect x="18" y="16" width="184" height="80" fill="#8fbbe0"/><rect x="18" y="62" width="184" height="34" fill="#55606e"/><path d="M110 96 L100 62 M110 96 L120 62" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/>
+ <circle cx="150" cy="70" r="7" fill="#d6262e"/><path d="M144 77 h12 v10 h-12z" fill="#d6262e"/>
+ <rect x="18" y="100" width="184" height="6" rx="3" fill="#374151"/><rect x="18" y="100" width="70" height="6" rx="3" fill="#f5b800"/>
+ <rect x="226" y="44" width="62" height="34" rx="8" fill="#e5e7eb" stroke="#334" stroke-width="2"/><text x="257" y="66" font-size="12" text-anchor="middle" font-weight="900" fill="#334">Space</text>
+ <text x="257" y="96" font-size="10" text-anchor="middle" font-weight="700" fill="#334">Bấm khi thấy</text><text x="257" y="108" font-size="10" text-anchor="middle" font-weight="700" fill="#334">nguy hiểm</text></svg>

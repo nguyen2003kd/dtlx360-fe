@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 90"><circle cx="30" cy="40" r="24" fill="#fff" stroke="#d6262e" stroke-width="7"/>
+ <path d="M90 16 L116 62 L64 62Z" fill="#ffd200" stroke="#d6262e" stroke-width="6" stroke-linejoin="round"/><text x="90" y="56" font-size="26" text-anchor="middle" font-weight="900" fill="#222">!</text>
+ <circle cx="150" cy="40" r="25" fill="#1f5fbf"/><path d="M150 54 V28 M140 36 L150 26 L160 36" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
+ <rect x="188" y="15" width="48" height="50" rx="5" fill="#1f5fbf"/><text x="212" y="50" font-size="30" text-anchor="middle" font-weight="900" fill="#fff">P</text>
+ <rect x="250" y="28" width="44" height="24" rx="3" fill="#fff" stroke="#222" stroke-width="2.5"/><text x="272" y="45" font-size="11" text-anchor="middle" font-weight="700" fill="#222">500 m</text>
+ <g font-size="10" text-anchor="middle" fill="#334" font-weight="700"><text x="30" y="84">Cấm</text><text x="90" y="84">Nguy hiểm</text><text x="150" y="84">Hiệu lệnh</text><text x="212" y="84">Chỉ dẫn</text><text x="272" y="84">Biển phụ</text></g></svg>
