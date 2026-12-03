@@ -1,7 +1,7 @@
 export const SITE_NAME = 'DTLX360';
 export const HOME_TITLE = 'Ôn thi GPLX 600 câu hỏi, thi thử sát hạch | DTLX360';
 export const HOME_DESCRIPTION = 'Ôn thi giấy phép lái xe trực tuyến với bộ 600 câu hỏi, 60 câu điểm liệt, thi thử theo hạng GPLX và hướng dẫn sa hình, đường trường. Học ngay không cần đăng nhập.';
-export const SOCIAL_IMAGE_PATH = '/practice/v16j/img/bg/santap.webp';
+export const SOCIAL_IMAGE_PATH = '/og-image.jpg';
 export const LOGO_PATH = '/practice/v16j/img/logo-t51.jpg';
 export const PRIVATE_ROBOTS = 'noindex, nofollow';
 export const PUBLIC_ROBOTS = 'index, follow, max-image-preview:large';
