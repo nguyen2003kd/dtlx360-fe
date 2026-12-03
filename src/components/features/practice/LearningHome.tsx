@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, ArrowUpRight, BookOpen, Bookmark, CarFront, ChevronRight, CircleAlert, ClipboardList, Flag, Gauge, HeartHandshake, IdCard, LibraryBig, Lightbulb, RotateCcw, Route, ShieldCheck, TrafficCone, Wrench } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, Bookmark, CarFront, ChevronRight, CircleAlert, ClipboardList, Flag, Gauge, HeartHandshake, IdCard, LibraryBig, Lightbulb, RotateCcw, Route, TrafficCone, Wrench } from 'lucide-react';
 import { TOPICS, type Question } from './domain';
 import { LICENSES, type License } from './v16j-domain';
 
@@ -27,11 +27,9 @@ export function LearningHome({bank,loading,answers,saved,answered,correct,passed
    <div className="ed-hero-visual"><img src={media+'bg/santap.webp'} alt="Sân tập lái xe trong tài liệu đào tạo" loading="eager"/></div>
    <div className="ed-wrap ed-hero-grid">
     <div className="ed-hero-content">
-     <p className="ed-kicker"><span/> DTLX360 / HỌC LÁI XE TRỰC TUYẾN</p>
      <h1>Vững kiến thức.<br/><em>Tự tin cầm lái.</em></h1>
-     <p className="ed-lead">Chủ động ôn thi giấy phép lái xe, từ 600 câu hỏi lý thuyết đến các bài sa hình và kỹ năng đường trường.</p>
+     <p className="ed-lead">Chủ động ôn thi giấy phép lái xe với 600 câu hỏi lý thuyết, 60 câu điểm liệt, đề thi thử theo hạng GPLX và hướng dẫn sa hình, đường trường.</p>
      <div className="ed-hero-links"><button className="ed-button ed-primary" onClick={onContinue}>{answered?'Tiếp tục học':'Bắt đầu ôn tập'}<ArrowRight size={20}/></button><button className="ed-button ed-secondary" onClick={onExam}>Thi thử GPLX<ArrowUpRight size={18}/></button></div>
-     <p className="ed-reassurance"><ShieldCheck size={18}/> Học ngay, không cần đăng nhập</p>
     </div>
     <div className="ed-photo-note"><span className="ed-photo-index">HỌC ĐỂ LÁI AN TOÀN</span><strong>Kiến thức hôm nay.<br/>Kỹ năng ngày mai.</strong><span className="ed-photo-caption">Hình ảnh từ tài liệu đào tạo</span></div>
    </div>

@@ -1,16 +1,17 @@
 import { create } from 'zustand';
-import { EMPTY_RECORDS, type EntityKey, type RecordRow, type Records, type LicenseClass, normalPlate, allocate, localDate } from './domain';
+import { EMPTY_RECORDS, type EntityKey, type RecordRow, type Records, type LicenseClass, normalPlate, allocate, allocationForCourse, localDate, type AllocationLock } from './domain';
+import { validateExtended } from './demo-rules';
 import { MODULES } from './modules';
-type Audit = { id: string; time: string; action: string; module: string; record: string };
-type Settings = { allowed: number; warningDays: number; factors: Record<LicenseClass,number> };
-type State = { records: Records; audit: Audit[]; settings: Settings; save: (key: EntityKey, row: RecordRow) => string | null; remove: (key: EntityKey,id:string) => string | null; setSettings: (settings:Settings)=>void; reset:()=>void };
-const initialSettings: Settings = { allowed: 1000, warningDays: 30, factors: { B:5,'B tự động':5,C1:5 } };
+export type Audit = { id: string; time: string; action: string; module: string; record: string };
+export type Settings = { allowed: number; warningDays: number; factors: Record<LicenseClass,number> };
+type State = { allocations:Record<string,AllocationLock>; lockAllocation:(courseId:string)=>string|null; records: Records; audit: Audit[]; settings: Settings; save: (key: EntityKey, row: RecordRow) => string | null; remove: (key: EntityKey,id:string) => string | null; setSettings: (settings:Settings)=>void; reset:()=>void };
+export const initialSettings: Settings = { allowed: 1000, warningDays: 30, factors: { B:5,'B tự động':5,C1:5 } };
 function entry(action:string,key:string,id:string): Audit { return {id:crypto.randomUUID(),time:new Date().toISOString(),action,module:key,record:id}; }
 // Isolated, in-memory prototype. Never use real CCCD or production records here.
 export const usePreviewStore = create<State>((set,get)=>({
-  records: EMPTY_RECORDS, audit: [], settings: initialSettings,
+  records: EMPTY_RECORDS, audit: [], settings: initialSettings, allocations:{},
   save: (key,row) => {
-    const {records,settings} = get();
+    const {records,settings,allocations} = get();
     const module = MODULES.find(m=>m.key===key);
     if (!module) return 'Không tìm thấy phân hệ.';
     const values = {...row.values};
@@ -26,6 +27,7 @@ export const usePreviewStore = create<State>((set,get)=>({
     const unique = key==='vehicles'?'plate':key==='students'?'identity':module.fields.some(f=>f.key==='code')?'code':null;
     if (unique && records[key].some(r=>r.id!==row.id && r.values[unique].toLowerCase()===values[unique].toLowerCase())) return 'Giá trị định danh đã tồn tại.';
     if (key==='vehicles' && !values.plate) return 'Biển số không hợp lệ.';
+    if(key==='courses'&&allocations[row.id]&&old&&(old.values.capacity!==values.capacity||old.values.hang!==values.hang))return 'Khoá đã chốt lưu lượng, không sửa hạng hoặc số học viên.';
     if (key==='courses' && (values.end<values.start || !Number.isInteger(Number(values.capacity)))) return 'Kiểm tra ngày bế giảng và số học viên.';
     if (key==='teachers' && values.kind!=='Lý thuyết' && !values.vehicle) return 'Giáo viên thực hành cần có xe đi kèm.';
     if (key==='students') {
@@ -36,21 +38,37 @@ export const usePreviewStore = create<State>((set,get)=>({
       const changed=!old || old.values.course!==values.course || old.values.investor!==values.investor;
       if (changed) {
         if (!['Sắp khai giảng','Đang học'].includes(course.values.status)) return 'Khoá không còn tiếp nhận hồ sơ.';
-        const alloc=allocate(records,course,localDate(),settings.factors).find(r=>r.id===values.investor);
+        const alloc=allocationForCourse(records,course,allocations,localDate(),settings.factors).find(r=>r.id===values.investor);
         const enrolled=records.students.filter(s=>s.id!==row.id && s.values.course===course.id).length;
         if (enrolled>=Number(course.values.capacity) || !alloc || alloc.submitted>=alloc.granted) return 'Đã hết lưu lượng của khoá hoặc nhà đầu tư.';
       }
       const teacher=records.teachers.find(t=>t.id===values.teacher);
       if (!teacher || teacher.values.status!=='Đang dạy') return 'Chọn giáo viên đang dạy.';
     }
+    const extendedError=validateExtended(records,key,{...row,values},localDate());
+    if(extendedError)return extendedError;
     set(s=>({records:{...s.records,[key]:old?s.records[key].map(r=>r.id===row.id?{...row,values}:r):[...s.records[key],{...row,values}]},audit:[entry(old?'Cập nhật':'Thêm',key,row.id),...s.audit]}));
     return null;
   },
   remove:(key,id)=>{
-    const {records}=get();
+    const {records,allocations}=get();
+    if(key==='courses'&&allocations[id]||key==='investors'&&Object.values(allocations).some(a=>a.rows.some(r=>r.id===id)))return 'Bản ghi thuộc phân bổ đã chốt.';
     if (MODULES.some(m=>m.fields.some(f=>f.relation===key && records[m.key].some(r=>r.values[f.key]===id)))) return 'Bản ghi đang được sử dụng ở phân hệ khác.';
     set(s=>({records:{...s.records,[key]:s.records[key].filter(r=>r.id!==id)},audit:[entry('Xoá',key,id),...s.audit]}));return null;
   },
   setSettings:settings=>set(s=>({settings,audit:[entry('Cập nhật','settings','settings'),...s.audit]})),
-  reset:()=>set({records:EMPTY_RECORDS,audit:[],settings:initialSettings}),
+  lockAllocation:courseId=>{
+    const {records,settings,allocations}=get();
+    if(allocations[courseId])return 'Khoá đã chốt phân bổ.';
+    const course=records.courses.find(c=>c.id===courseId);
+    if(!course)return 'Không tìm thấy khoá học.';
+    const rows=allocate(records,course,localDate(),settings.factors);
+    const capacity=Number(course.values.capacity);
+    if(!Number.isInteger(capacity)||capacity<=0||capacity>settings.allowed)return 'Kiểm tra lưu lượng được phép và số học viên của khoá.';
+    if(!rows.some(r=>r.points>0)||rows.reduce((sum,r)=>sum+r.granted,0)!==capacity)return 'Chưa đủ cơ sở để chốt lưu lượng.';
+    if(rows.some(r=>r.submitted>r.granted))return 'Có nhà đầu tư đã nộp vượt phân bổ; cần xử lý trước khi chốt.';
+    set(s=>({allocations:{...s.allocations,[courseId]:{courseId,lockedAt:new Date().toISOString(),rows}},records:{...s.records,investors:s.records.investors.map(i=>{const r=rows.find(x=>x.id===i.id);return r?{...i,values:{...i.values,carry:String(r.nextCarry)}}:i;})},audit:[entry('Chốt phân bổ','allocation',courseId),...s.audit]}));
+    return null;
+  },
+  reset:()=>set({records:EMPTY_RECORDS,audit:[],settings:initialSettings,allocations:{}}),
 }));

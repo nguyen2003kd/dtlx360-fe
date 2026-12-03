@@ -1,27 +1,41 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import AuthGuard from '@/auth/AuthGuard';
 import GuestGuard from '@/auth/GuestGuard';
 import { Loading } from '@/components/shared/Feedback';
 import ErrorPage from '@/pages/errors/ErrorPage';
+import { RouteSeo } from '@/components/shared/RouteSeo';
+import { appConfig } from '@/configs/base';
+import { adminPagePath, appRoutes, canPreviewAdmin } from '@/configs/app-routes';
 
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
-const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage'));
-const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
-const TrainingPreview = lazy(() => import('@/components/features/training/TrainingPreview'));
+const TrainingAdmin = lazy(() => import('@/components/features/training/TrainingPreview'));
 const PracticePage = lazy(() => import('@/components/features/practice/PracticePage'));
+
+function LegacyAdminRedirect() {
+  const { page } = useParams();
+  return <Navigate to={adminPagePath(page)} replace />;
+}
 
 export function AppRoutes() {
   return (
     <BrowserRouter>
+      <RouteSeo />
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route element={<GuestGuard />}><Route path="/login" element={<LoginPage />} /></Route>
-          <Route path="/preview" element={<Navigate to="/preview/overview" replace />} />
-          <Route path="/preview/:page" element={<TrainingPreview />} />
+          <Route path="/login" element={<Navigate to={appRoutes.login} replace />} />
+          <Route path="/preview" element={<LegacyAdminRedirect />} />
+          <Route path="/preview/:page" element={<LegacyAdminRedirect />} />
+          <Route element={<GuestGuard />}>
+            <Route path={appRoutes.login} element={<LoginPage />} />
+          </Route>
+          <Route path="/admin/demo/:page?" element={canPreviewAdmin(appConfig.loginPath) ? <TrainingAdmin demoMode /> : <Navigate to={appRoutes.admin} replace />} />
+          <Route element={<AuthGuard />}>
+            <Route path="/admin" element={<TrainingAdmin />} />
+            <Route path="/admin/:page" element={<TrainingAdmin />} />
+          </Route>
           <Route path="/" element={<PracticePage />} />
           <Route path="/practice" element={<Navigate to="/" replace />} />
-          <Route element={<AuthGuard />}><Route path="/admin" element={<AdminLayout />}><Route index element={<DashboardPage />} /></Route></Route>
           <Route path="/403" element={<ErrorPage code={403} />} />
           <Route path="/500" element={<ErrorPage code={500} />} />
           <Route path="*" element={<ErrorPage code={404} />} />

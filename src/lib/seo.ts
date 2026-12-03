@@ -1,0 +1,53 @@
+export const SITE_NAME = 'DTLX360';
+export const HOME_TITLE = 'Ôn thi GPLX 600 câu hỏi, thi thử sát hạch | DTLX360';
+export const HOME_DESCRIPTION = 'Ôn thi giấy phép lái xe trực tuyến với bộ 600 câu hỏi, 60 câu điểm liệt, thi thử theo hạng GPLX và hướng dẫn sa hình, đường trường. Học ngay không cần đăng nhập.';
+export const SOCIAL_IMAGE_PATH = '/practice/v16j/img/bg/santap.webp';
+export const LOGO_PATH = '/practice/v16j/img/logo-t51.jpg';
+export const PRIVATE_ROBOTS = 'noindex, nofollow';
+export const PUBLIC_ROBOTS = 'index, follow, max-image-preview:large';
+
+// Only a public HTTPS origin is accepted. Never guess the deployment hostname.
+export function normalizeSiteUrl(value: string | undefined): string | null {
+  try {
+    const url = new URL(value?.trim() || '');
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        url.pathname !== '/' || url.search || url.hash ||
+        !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/i.test(host) ||
+        /\.(?:localhost|local|test|invalid|example|internal|lan)$/.test(host)) return null;
+    return url.origin;
+  } catch { return null; }
+}
+export function isPublicPage(pathname: string) { return pathname === '/'; }
+export function robotsDirective(pathname: string, indexable: boolean) {
+  return indexable && isPublicPage(pathname) ? PUBLIC_ROBOTS : PRIVATE_ROBOTS;
+}
+export function pageTitle(pathname: string) {
+  if (pathname === '/' || pathname === '/practice') return HOME_TITLE;
+  if (pathname === '/login' || pathname === '/admin/login') return 'Đăng nhập quản trị | DTLX360';
+  if (/^\/(admin|preview)(\/|$)/.test(pathname)) return 'Quản lý đào tạo lái xe | DTLX360';
+  return 'Không tìm thấy trang | DTLX360';
+}
+export function robotsTxt(origin: string | null, indexable: boolean) {
+  if (!origin || !indexable) return 'User-agent: *\nDisallow: /\n';
+  // Crawlers must be allowed to retrieve non-indexable routes to see their noindex directive.
+  return 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n';
+}
+export function sitemapXml(origin: string | null, indexable: boolean): string | null {
+  if (!origin || !indexable) return null;
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + origin + '/</loc></url>\n</urlset>\n';
+}
+export function structuredData(origin: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/', name: SITE_NAME, description: HOME_DESCRIPTION, inLanguage: 'vi' },
+      { '@type': 'WebPage', '@id': origin + '/#webpage', url: origin + '/', name: HOME_TITLE, description: HOME_DESCRIPTION, inLanguage: 'vi', isPartOf: { '@id': origin + '/#website' }, primaryImageOfPage: { '@type': 'ImageObject', url: origin + SOCIAL_IMAGE_PATH } },
+      { '@type': 'WebApplication', '@id': origin + '/#app', name: SITE_NAME, url: origin + '/', description: HOME_DESCRIPTION, applicationCategory: 'EducationalApplication', operatingSystem: 'Web browser', inLanguage: 'vi', image: origin + SOCIAL_IMAGE_PATH },
+    ],
+  };
+}
+export function verificationToken(value: string | undefined): string | null {
+  const token = value?.trim();
+  return token && /^[a-zA-Z0-9_-]+$/.test(token) ? token : null;
+}

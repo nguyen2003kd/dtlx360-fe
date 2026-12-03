@@ -1,0 +1,20 @@
+// Source: Huong dan su dung DTLX 360.docx, sections 1.2 and 5.
+export const ROLES = [
+ 'Chủ sở hữu trung tâm','Giám đốc trung tâm','Phó Giám đốc đào tạo','Bộ phận hồ sơ',
+ 'Kế toán – CSKH','Hỗ trợ hành chính','Kỹ thuật – quản lý xe','Tổ trưởng giáo viên',
+ 'Nhà đầu tư','Giáo viên','Học viên','Quản trị hệ thống',
+] as const;
+export const ROLE_MENU: Record<(typeof ROLES)[number],readonly string[]> = {
+ 'Chủ sở hữu trung tâm':['Tổng quan chủ sở hữu (chỉ xem)','Phân bổ lưu lượng','Quy định & lộ trình','Chất lượng đào tạo','Hóa đơn'],
+ 'Giám đốc trung tâm':['Tất cả chức năng nghiệp vụ'],
+ 'Phó Giám đốc đào tạo':['Tất cả chức năng nghiệp vụ, trừ Hóa đơn, Xét xe, Nhà đầu tư'],
+ 'Bộ phận hồ sơ':['Quy trình','Cảnh báo','Học viên','Báo cáo 1','Kỳ xét tốt nghiệp','Báo cáo 2','Chứng chỉ','Kỳ sát hạch','Tài liệu','Quy định'],
+ 'Kế toán – CSKH':['Kỳ sát hạch (lệ phí, thi lại)','Kỳ xét tốt nghiệp','Báo cáo 2','Quy định','Hóa đơn'],
+ 'Hỗ trợ hành chính':['Cảnh báo','Học viên','Kỳ sát hạch','Quy định'],
+ 'Kỹ thuật – quản lý xe':['Xét xe','Xe tập lái','Hóa đơn','Giáo viên','Lịch cabin – DAT','Quy định'],
+ 'Tổ trưởng giáo viên':['Giáo viên','Học viên','Kỳ xét tốt nghiệp','Báo cáo 2','Chứng chỉ','Lịch cabin – DAT','Kỳ sát hạch','Tài liệu','Quy định','Chất lượng'],
+ 'Nhà đầu tư':['Nhóm của tôi','Quy định','Hóa đơn'],
+ 'Giáo viên':['Hôm nay','Tài liệu','Quy định'],
+ 'Học viên':['Tiến độ của tôi'],
+ 'Quản trị hệ thống':['Cài đặt','Tài khoản và phân quyền','Quy định','Chất lượng','Hóa đơn'],
+};

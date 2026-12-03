@@ -1,7 +1,8 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/auth';
-import { appRoutes } from '@/configs/app-routes';
+import { adminReturnPath } from '@/configs/app-routes';
 export default function GuestGuard() {
   const session = useAuthStore((state) => state.session);
-  return session ? <Navigate to={appRoutes.admin} replace /> : <Outlet />;
+  const location = useLocation();
+  return session ? <Navigate to={adminReturnPath(location.state?.from)} replace /> : <Outlet />;
 }

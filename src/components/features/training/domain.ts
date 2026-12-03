@@ -3,9 +3,9 @@ export type LicenseClass = (typeof HANG)[number];
 export const STAGES = ['Tiếp nhận hồ sơ', 'Báo cáo 1 – chờ khai giảng', 'Học lý thuyết trực tuyến', 'Học cabin và DAT', 'Xét tốt nghiệp', 'Đăng ký sát hạch', 'Chờ sát hạch', 'Thi lại', 'Đạt – chờ cấp GPLX'] as const;
 export const REQUIRED_DOCS = ['Ảnh chân dung', 'Căn cước công dân', 'Giấy khám sức khoẻ', 'Đơn đề nghị học lái xe', 'Bản cam kết', 'Hợp đồng đào tạo'] as const;
 export type RecordRow = { id: string; values: Record<string, string> };
-export type EntityKey = 'investors' | 'vehicles' | 'teachers' | 'courses' | 'students' | 'inspections' | 'cabins' | 'dat' | 'expenses' | 'exams';
+export type EntityKey = 'investors' | 'vehicles' | 'teachers' | 'courses' | 'students' | 'inspections' | 'cabins' | 'dat' | 'expenses' | 'exams' | 'accounts' | 'report1' | 'graduationSessions' | 'graduationResults' | 'report2' | 'certificates' | 'candidates' | 'submissions' | 'documents' | 'regulations' | 'evaluations' | 'violations' | 'yardBookings';
 export type Records = Record<EntityKey, RecordRow[]>;
-export const EMPTY_RECORDS: Records = { investors: [], vehicles: [], teachers: [], courses: [], students: [], inspections: [], cabins: [], dat: [], expenses: [], exams: [] };
+export const EMPTY_RECORDS: Records = { investors: [], vehicles: [], teachers: [], courses: [], students: [], inspections: [], cabins: [], dat: [], expenses: [], exams: [], accounts: [], report1: [], graduationSessions: [], graduationResults: [], report2: [], certificates: [], candidates: [], submissions: [], documents: [], regulations: [], evaluations: [], violations: [], yardBookings: [] };
 export const DEFAULT_PROGRAM = {
   B: { lt: 152, cabin: 2, km: 810, night: 3, automatic: 4 },
   'B tự động': { lt: 136, cabin: 2, km: 710, night: 3, automatic: 0 },
@@ -64,4 +64,10 @@ export function getAlerts(records: Records, today = localDate(), threshold = 30)
   records.teachers.forEach(t => check(t.values.name, 'giấy chứng nhận giáo viên', t.values.certificateExpiry, 'teachers'));
   records.students.forEach(s => { if (s.values.licenseIssued === 'Có') return; check(s.values.name, 'giấy khám sức khoẻ', addMonths(s.values.healthDate || '', 12), 'students'); const missing = REQUIRED_DOCS.filter((_, i) => s.values['doc' + i] !== 'Có'); if (missing.length) out.push({ label: s.values.name, detail: 'Thiếu: ' + missing.join(', '), level: 'warn', page: 'students' }); });
   return out;
+}
+export type AllocationLock = { courseId:string; lockedAt:string; rows:ReturnType<typeof allocate> };
+export function allocationForCourse(records:Records,course:RecordRow,locks:Record<string,AllocationLock>,today=localDate(),factors?:Record<LicenseClass,number>){
+ const locked=locks[course.id];
+ if(!locked)return allocate(records,course,today,factors);
+ return locked.rows.map(r=>({...r,submitted:records.students.filter(s=>s.values.investor===r.id&&s.values.course===course.id).length}));
 }

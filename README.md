@@ -63,3 +63,10 @@ Replace the sample URL and path with real configuration. Vite environment variab
 
 No business modules, real API integration or CI/CD environment configuration are assumed in this scaffold.
 
+## SEO production
+
+Set `VITE_SITE_URL` to the verified public HTTPS origin in the production build environment (not localhost, no subpath). Example: `VITE_SITE_URL=https://dtlx.example.com` is illustrative only. Optional `VITE_GOOGLE_SITE_VERIFICATION` accepts the verification token from the Search Console HTML tag. Docker accepts both as build arguments. Rebuild when these values change. Development and builds without a valid origin emit noindex and a restrictive robots.txt, and do not generate a sitemap.
+
+A configured production build emits absolute canonical, Open Graph and Twitter metadata, JSON-LD, robots.txt and sitemap.xml. The sitemap contains only `/`, because the existing learning sections use component state rather than independent URLs. Nginx sends X-Robots-Tag on all non-home page requests; React also updates metadata on navigation. Admin, login, preview and errors remain noindex; this does not replace authentication. The legacy /practice URL redirects to /.
+
+After deployment, verify the homepage HTML and HTTP headers, robots.txt, sitemap.xml, social preview and favicon, then verify the domain and submit sitemap.xml in Google Search Console. No claim of indexing or ranking is made until the production site is verified. Do not deploy an unconfigured build expecting public indexing.

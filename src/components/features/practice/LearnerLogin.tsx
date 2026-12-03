@@ -1,3 +1,4 @@
+import { appConfig } from '@/configs/base';
 import { useState, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
@@ -10,7 +11,7 @@ export function LearnerLogin({open,onOpenChange,defaultKind,onEnter}:Props){
  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
  <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/45"/>
  <Dialog.Content className="fixed left-1/2 top-1/2 z-[60] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-white p-5 shadow-xl sm:p-7">
- <div className="mb-5 flex items-start justify-between gap-3"><div><Dialog.Title className="text-xl font-bold text-slate-900">Đăng nhập học viên</Dialog.Title><Dialog.Description className="mt-2 text-sm leading-relaxed text-slate-600">Tạo hoặc mở hồ sơ học trên trình duyệt này. Chưa xác thực tài khoản trung tâm hay đồng bộ dữ liệu với máy chủ.</Dialog.Description></div><Dialog.Close asChild><button type="button" aria-label="Đóng đăng nhập" className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><X size={20}/></button></Dialog.Close></div>
+ <div className="mb-5 flex items-start justify-between gap-3"><div><img src={appConfig.logoUrl} alt="Logo T51" width={56} height={56} className="mb-3 h-14 w-14 bg-white object-contain"/><Dialog.Title className="text-xl font-bold text-slate-900">Đăng nhập học viên</Dialog.Title><Dialog.Description className="mt-2 text-sm leading-relaxed text-slate-600">Tạo hoặc mở hồ sơ học trên trình duyệt này. Chưa xác thực tài khoản trung tâm hay đồng bộ dữ liệu với máy chủ.</Dialog.Description></div><Dialog.Close asChild><button type="button" aria-label="Đóng đăng nhập" className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><X size={20}/></button></Dialog.Close></div>
  {open&&<LoginForm defaultKind={defaultKind} onEnter={onEnter} onCancel={()=>onOpenChange(false)}/>}
  </Dialog.Content></Dialog.Portal></Dialog.Root>;
 }
