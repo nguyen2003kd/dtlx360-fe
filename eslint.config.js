@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'src/api/endpoints', 'src/api/models'] },
+  { ignores: ['dist', 'coverage', 'public', 'src/api/endpoints', 'src/api/models'] },
   { ...js.configs.recommended, files: ['**/*.{js,ts,tsx}'] },
   ...tseslint.configs.recommended,
   {
