@@ -18,6 +18,16 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  { files: ['public/practice/**/*.js'], languageOptions: { globals: globals.browser } },
   { files: ['*.config.{js,ts}', 'eslint.config.js'], languageOptions: { globals: globals.node } },
+  {
+    files: ['src/**/*.{test,spec}.{ts,tsx,js,jsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'Program', message: 'Place tests under tests/unit or tests/integration, not src.' },
+      ],
+    },
+  },
   prettier,
 );

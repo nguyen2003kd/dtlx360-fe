@@ -42,20 +42,42 @@ Sao chép `.env.example` thành `.env.local` và cập nhật cấu hình. Dev s
 
 Import aliases: `@/`, `@api/`, `@components/`, `@hooks/`, `@lib/`, `@stores/`, `@configs/`, `@constants/`, `@utils/`.
 
+## Test organization
+
+- `src/` contains application code only; do not colocate `.test.*` or `.spec.*` files there.
+- `tests/unit/` mirrors the source tree (for example, `src/lib/axios.ts` → `tests/unit/lib/axios.test.ts`).
+- Place integration and E2E suites under `tests/integration/` and `tests/e2e/`, respectively. Add shared fixtures, mocks and setup under `tests/fixtures/`, `tests/mocks/` and `tests/setup/` as needed.
+- Import source modules via `@/` or the existing source aliases. Vitest runs unit and integration tests from `tests/`; E2E is reserved for a separately configured browser runner.
+- `pnpm test` runs Vitest; `pnpm test:watch` watches tests. `pnpm typecheck` also checks test TypeScript through `tsconfig.test.json`.
+- ESLint rejects test/spec files under `src/`. See `AGENTS.md` for project coding rules.
+
 ## Backend integration status
 
-The API contract is not yet confirmed. Set `VITE_API_BASE_URL` and `VITE_AUTH_LOGIN_PATH` after confirming the backend. The login adapter currently expects a provisional response shape `{ accessToken: string, user?: { id: string, name: string } }`; adjust it to the actual contract before integration. No demo credentials or fake authenticated session are provided. Login is disabled when the endpoint is not configured.
+The OpenAPI contract snapshot is copied from `gplx-be/docs/openapi.yaml` (API 1.0.0, backend commit `e863258`). The snapshot moves the misplaced `components.security` declaration to the OpenAPI root; all operation paths and schemas are retained. Fix the upstream specification before replacing this snapshot again. Generated clients are available independently of the demo UI. Set `VITE_API_BASE_URL` to the backend origin (for example `http://127.0.0.1:4000`), not `/api` or `/api/v1`, because generated paths already include the API prefix. Real authentication is enabled by default: `/api/v1/auth/login` via the generated Orval client. Development defaults to `http://127.0.0.1:4000`; production defaults to the same origin. Override `VITE_API_BASE_URL` for another API origin. To opt into isolated mock-only demo access, set `VITE_ENABLE_ADMIN_DEMO=true` in development. Login validates the backend `data.tokens` and `data.user` envelope. Business administration still uses mock repositories, even after a real login. Never enter real student data into those demo views.
 
-The access token is held in memory only; reloading requires re-authentication until a real session/refresh mechanism is integrated. A 401 clears the local session and query cache. Logout is local only until a server logout endpoint is available. Backend authorization is mandatory for protected operations; CASL is intentionally not installed.
+Access and rotating refresh tokens stay in memory (reload requires login). Concurrent 401 responses share a single refresh per session; each failed protected request is replayed at most once. Late responses from a previous login cannot restore its session. A failed refresh clears the session without retrying a potentially consumed token. Generic 403 keeps the session; `PASSWORD_CHANGE_REQUIRED` routes to the password change form. Logout calls the server and clears the local session even on failure. Backend authorization remains authoritative.
 
-Configure `OPENAPI_SPEC` with a local path or URL before running Orval. Generated files should be reviewed against the actual specification.
+`GET /api/v1/auth/me` must succeed before the protected admin pages mount. The query is keyed by session version and refreshed on focus/reconnect and every 60 seconds while mounted. `src/auth/backend-permissions.ts` is a snapshot extracted from the backend Go role and permission definitions (see source hashes in the file). It combines the returned role and known extra permissions for UI affordances only; regenerate the snapshot when backend permissions change. Unknown routes and grants are denied. OWNER is restricted to aggregate preview and profile; scoped INVESTOR/TEACHER/STUDENT accounts have profile-only access until real scoped API screens exist. Generic mock writes are conservatively gated; unsupported workflow writes remain demo-only. Cross-tab events carry account ID and login/logout type only, never credentials. Tokens remain in memory; F5 requires re-login until a server-side HttpOnly refresh cookie contract is implemented.
+
+Query defaults: 60-second freshness, 5-minute garbage collection, reconnect refetch, no focus refetch. Network/5xx queries retry at most twice; 429 queries retry once honoring `Retry-After` up to 30 seconds. Other 4xx and mutations do not retry. Successful business writes through Axios invalidate real API queries (active refetch, inactive stale); auth and preview imports are excluded. The demo snapshot cache remains separate.
+
+### Generate API clients
+
+```bash
+pnpm gen:api
+pnpm typecheck
+```
+
+Orval defaults to `docs/openapi.yaml`, generates React Query hooks by tag in `src/api/endpoints/` and DTO types in `src/api/models/`, and uses `src/api/mutator/custom-instance.ts` for Axios requests. Responses retain the backend envelope (`data` and optional `meta`); do not unwrap globally. Generated files must not be edited manually.
+
+When the backend contract changes, copy the updated `gplx-be/docs/openapi.yaml` into `docs/openapi.yaml`, ensure `security` is at the root, then regenerate and typecheck. Optionally set `OPENAPI_SPEC` to another local specification path or URL; commit the updated snapshot with generated changes for reproducible generation. The existing auth adapter and mock repositories are not connected by generation alone.
 
 ## Deployment
 
 After generating and committing the npm lockfile:
 
 ```bash
-docker build --build-arg VITE_API_BASE_URL=https://api.example.invalid --build-arg VITE_AUTH_LOGIN_PATH=/actual-login-path -t dtlx360-fe .
+docker build --build-arg VITE_API_BASE_URL=https://api.example.invalid --build-arg VITE_AUTH_LOGIN_PATH=/api/v1/auth/login -t dtlx360-fe .
 docker run --rm -p 8080:80 dtlx360-fe
 ```
 

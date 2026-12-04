@@ -5,7 +5,10 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/Feedback';
 import { ROLE_MENU, ROLES } from './roles';
 import { qualitySummary, graduatePassed } from './demo-rules';
-import { useTrainingSnapshot, useTrainingActions } from './use-training';
+import { useTrainingSnapshot, useTrainingActions, useCanWriteEntity } from './use-training';
+import { canAccessPage } from '@/auth/permissions';
+import { appConfig } from '@/configs/base';
+import { useAuthStore } from '@/stores/auth';
 import {
   localDate,
   trainingReady,
@@ -79,6 +82,7 @@ export function AccountsPage({ module }: { module: Module }) {
   );
 }
 export function QualityPage({ path }: { path: PageLink }) {
+  const user = useAuthStore((s) => s.session?.user);
   const { records } = useTrainingSnapshot();
   const [courseId, setCourseId] = useState('');
   const [hang, setHang] = useState('');
@@ -117,11 +121,13 @@ export function QualityPage({ path }: { path: PageLink }) {
           <h1>Chất lượng đào tạo</h1>
           <p>Chỉ tiêu 75% đạt lần đầu và 90% hài lòng theo mục 18.3 tài liệu.</p>
         </div>
-        <Button asChild variant="outline">
-          <Link to={path('evaluations')}>
-            Phiếu đánh giá <ArrowRight size={16} />
-          </Link>
-        </Button>
+        {(!appConfig.loginPath || canAccessPage(user, 'evaluations')) && (
+          <Button asChild variant="outline">
+            <Link to={path('evaluations')}>
+              Phiếu đánh giá <ArrowRight size={16} />
+            </Link>
+          </Button>
+        )}
       </header>
       <div className={panel + ' flex flex-wrap gap-4'}>
         <label className="grid gap-1 text-sm">
@@ -362,21 +368,25 @@ export function RelatedLinks({
   path: PageLink;
   items: { page: string; title: string }[];
 }) {
+  const user = useAuthStore((s) => s.session?.user);
   return (
     <div className="mb-4 flex flex-wrap gap-2">
-      {items.map((item) => (
-        <Button key={item.page} asChild variant="outline">
-          <Link to={path(item.page)}>
-            <Users size={15} />
-            {item.title}
-            <ArrowRight size={14} />
-          </Link>
-        </Button>
-      ))}
+      {items
+        .filter((item) => !appConfig.loginPath || canAccessPage(user, item.page))
+        .map((item) => (
+          <Button key={item.page} asChild variant="outline">
+            <Link to={path(item.page)}>
+              <Users size={15} />
+              {item.title}
+              <ArrowRight size={14} />
+            </Link>
+          </Button>
+        ))}
     </div>
   );
 }
 export function BatchWorkflowPage({ module }: { module: Module }) {
+  const canWrite = useCanWriteEntity(module.key);
   const { records } = useTrainingSnapshot();
   const mutation = useTrainingActions();
   const [tab, setTab] = useState<'list' | 'batch'>('list');
@@ -420,7 +430,8 @@ export function BatchWorkflowPage({ module }: { module: Module }) {
     setSelected((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
   }
   async function submit() {
-    if (!chosen.length || !parentRecord || (isReport && (!batch.trim() || !date))) return;
+    if (!canWrite || !chosen.length || !parentRecord || (isReport && (!batch.trim() || !date)))
+      return;
     const payload: RecordRow[] = chosen.map((student, i): RecordRow => ({
       id: crypto.randomUUID(),
       values: isGrad
@@ -468,11 +479,13 @@ export function BatchWorkflowPage({ module }: { module: Module }) {
         <Button variant={tab === 'list' ? 'default' : 'outline'} onClick={() => setTab('list')}>
           Danh sách
         </Button>
-        <Button variant={tab === 'batch' ? 'default' : 'outline'} onClick={() => setTab('batch')}>
-          {isReport ? 'Lập báo cáo từ học viên đã chọn' : 'Thêm học viên đủ điều kiện'}
-        </Button>
+        {canWrite && (
+          <Button variant={tab === 'batch' ? 'default' : 'outline'} onClick={() => setTab('batch')}>
+            {isReport ? 'Lập báo cáo từ học viên đã chọn' : 'Thêm học viên đủ điều kiện'}
+          </Button>
+        )}
       </div>
-      {tab === 'list' ? (
+      {tab === 'list' || !canWrite ? (
         <RecordPage module={module} />
       ) : (
         <section className={panel}>

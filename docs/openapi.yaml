@@ -1,0 +1,6445 @@
+openapi: 3.0.3
+
+info:
+  title: DTLX 360 API
+  version: 1.0.0
+  description: |
+    Backend API cho hệ thống quản lý trung tâm đào tạo lái xe DTLX 360.
+    Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
+
+    **Ghi chú trạng thái triển khai:**
+    - `GET /health`, `GET /healthz`: đã hoạt động.
+    - Nhóm `auth` (BE-008) và `users` (BE-010): đã triển khai.
+    - Nhóm `settings`, `investors`, `vehicles` (xét xe 5 bước),
+      `instructors`, `alerts` (Sprint 1): đã triển khai.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://api.dtlx360.example.com
+    description: Production (qua Nginx HTTPS)
+
+tags:
+  - name: health
+    description: Health check endpoints
+  - name: auth
+    description: Xác thực & phiên đăng nhập
+  - name: users
+    description: Quản lý tài khoản & phân quyền
+  - name: settings
+    description: Cấu hình hệ thống (settings JSONB, typed)
+  - name: investors
+    description: Nhà đầu tư
+  - name: vehicles
+    description: Xe tập lái & xét xe 5 bước
+  - name: instructors
+    description: Hồ sơ giáo viên
+  - name: alerts
+    description: Cảnh báo hết hạn giấy tờ/chứng chỉ
+  - name: courses
+    description: Khóa học, snapshot định mức & kế hoạch đào tạo
+  - name: quota
+    description: Phân bổ lưu lượng cho nhà đầu tư
+  - name: report1
+    description: Báo cáo 1 theo khóa
+  - name: students
+    description: Hồ sơ gốc học viên
+  - name: enrollments
+    description: Ghi danh học viên vào khóa
+  - name: schedules
+    description: Lịch Cabin/DAT/sân tập (Sprint 3)
+  - name: imports
+    description: 'Import Excel lý thuyết/DAT/C08 — preview→confirm (Sprint 3)'
+  - name: graduation
+    description: Xét tốt nghiệp — kỳ xét, eligibility, candidates, chốt (Sprint 4)
+  - name: report2
+    description: Báo cáo 2 & chứng chỉ sơ cấp (Sprint 4)
+  - name: examination
+    description: Kỳ sát hạch — đăng ký, kết quả, thi lại, bảo lưu (Sprint 4)
+  - name: exam-fees
+    description: Lệ phí sát hạch & công nợ (Sprint 4)
+  - name: finance
+    description: Phiếu nộp hồ sơ, hóa đơn xe, ledger, đối soát (Sprint 5)
+  - name: dashboard
+    description: Dashboard tổng hợp theo vai trò (Sprint 5)
+
+paths:
+  # ============================ HEALTH ============================
+  /health:
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: Liveness check
+      description: Kiểm tra process đang chạy (không kiểm tra dependency).
+      security: []
+      responses:
+        '200':
+          description: Service đang chạy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /healthz:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Readiness check
+      description: Kiểm tra khả năng phục vụ — ping PostgreSQL.
+      security: []
+      responses:
+        '200':
+          description: Service sẵn sàng, database kết nối được.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+        '503':
+          description: Database không kết nối được.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthzResponse'
+
+  # ============================ AUTH ==============================
+  # Đã triển khai (BE-008)
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Đăng nhập
+      description: |
+        Xác thực username + password (Argon2id). Trả về cặp
+        access/refresh token. **`must_change_pwd=true`** yêu cầu đổi
+        mật khẩu ngay sau đăng nhập đầu.
+        _Trạng thái: đã triển khai._
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Đăng nhập thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshToken
+      summary: Xoay vòng refresh token
+      description: |
+        Đổi refresh token hợp lệ lấy cặp token mới (rotation).
+        Nếu token đã bị xoay vòng trước đó bị tái sử dụng, hệ thống
+        thu hồi toàn bộ phiên của user.
+        _Trạng thái: đã triển khai._
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Cặp token mới.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPairResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Đăng xuất
+      description: |
+        Thu hồi refresh token hiện hành của user đang đăng nhập.
+        _Trạng thái: đã triển khai._
+      responses:
+        '204':
+          description: Đăng xuất thành công, không có nội dung trả về.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/change-password:
+    post:
+      tags: [auth]
+      operationId: changePassword
+      summary: Đổi mật khẩu
+      description: |
+        Đổi mật khẩu của user đang đăng nhập; xóa cờ
+        `must_change_pwd` và thu hồi refresh token hiện hành.
+        _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Đổi mật khẩu thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: Thông tin user đang đăng nhập
+      description: |
+        Trả về hồ sơ user suy ra từ access token (subject = user id).
+        _Trạng thái: đã triển khai._
+      responses:
+        '200':
+          description: Hồ sơ user hiện tại.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # ============================ USERS =============================
+  # Đã triển khai (BE-010)
+
+  /api/v1/users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Danh sách tài khoản
+      description: |
+        Hỗ trợ phân trang, tìm kiếm theo username/full_name và
+        sắp xếp theo whitelist: `username`, `full_name`, `role`,
+        `created_at`. Yêu cầu quyền quản trị (SYSTEM_ADMIN).
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: role
+          in: query
+          required: false
+          description: Lọc theo vai trò.
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: is_active
+          in: query
+          required: false
+          description: Lọc theo trạng thái kích hoạt.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Danh sách user có phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Tạo tài khoản
+      description: |
+        Tạo tài khoản mới với `must_change_pwd=true` — user phải đổi
+        mật khẩu lần đầu. Yêu cầu SYSTEM_ADMIN.
+        _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '201':
+          description: Tạo thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/users/{id}:
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Chi tiết tài khoản
+      description: |
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '200':
+          description: Thông tin user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Cập nhật tài khoản
+      description: |
+        Cập nhật một phần: full_name, phone, role,
+        linked_entity_id, extra_permissions, is_active.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags: [users]
+      operationId: deleteUser
+      summary: Xóa mềm tài khoản
+      description: |
+        Soft delete (`deleted_at`) — giữ lại audit trail; username
+        có thể tái sử dụng nhờ partial unique index.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '204':
+          description: Xóa thành công.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # ========================= SETTINGS ==========================
+  # Đã triển khai (Sprint 1)
+
+  /api/v1/settings:
+    get:
+      tags: [settings]
+      operationId: listSettings
+      summary: Danh sách key cấu hình đã đăng ký
+      description: |
+        Trả về toàn bộ setting_key hợp lệ kèm cờ `configured`
+        (key đã có giá trị hay chưa). Yêu cầu quyền `setting:read`.
+        _Trạng thái: đã triển khai._
+      responses:
+        '200':
+          description: Danh sách key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingKeyListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/settings/{key}:
+    get:
+      tags: [settings]
+      operationId: getSetting
+      summary: Đọc một nhóm cấu hình
+      description: |
+        `key` là một trong: `center.info`, `training.programs`,
+        `fees.schedule`, `spending.limits`, `alerts.config`.
+        `value` là JSONB đã qua validation theo schema của key.
+        404 khi key hợp lệ nhưng chưa cấu hình.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - center.info
+              - training.programs
+              - fees.schedule
+              - spending.limits
+              - alerts.config
+      responses:
+        '200':
+          description: Giá trị cấu hình.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [settings]
+      operationId: upsertSetting
+      summary: Tạo/cập nhật cấu hình (có validation)
+      description: |
+        Giá trị được decode vào typed struct của key — JSON tùy ý
+        bị từ chối (400 VALIDATION_FAILED kèm field details).
+        Yêu cầu `setting:manage` (SYSTEM_ADMIN). Ghi audit log.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - center.info
+              - training.programs
+              - fees.schedule
+              - spending.limits
+              - alerts.config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingUpsertRequest'
+      responses:
+        '200':
+          description: Đã lưu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ========================= INVESTORS =========================
+
+  /api/v1/investors:
+    get:
+      tags: [investors]
+      operationId: listInvestors
+      summary: Danh sách nhà đầu tư
+      description: |
+        Search theo code/full_name/phone; lọc `is_active`; sort
+        whitelist: `code`, `full_name`, `carryover_quota`,
+        `joined_at`, `created_at`. Quyền `investor:read`.
+        Data Scope: INVESTOR chỉ thấy bản ghi của chính mình.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Danh sách có phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestorListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags: [investors]
+      operationId: createInvestor
+      summary: Thêm nhà đầu tư
+      description: |
+        `code` unique (409 khi trùng). `carryover_quota` luôn 0 —
+        chỉ thay đổi qua luồng phân bổ lưu lượng.
+        Quyền `investor:manage`. _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvestorCreateRequest'
+      responses:
+        '201':
+          description: Tạo thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestorResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/investors/{id}:
+    get:
+      tags: [investors]
+      operationId: getInvestor
+      summary: Chi tiết nhà đầu tư
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thông tin NĐT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [investors]
+      operationId: updateInvestor
+      summary: Cập nhật nhà đầu tư
+      description: |
+        PATCH một phần; `is_active` quản lý trạng thái hoạt động.
+        `carryover_quota` không thể sửa tùy ý (quy tắc phân bổ
+        lưu lượng). _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvestorUpdateRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestorResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [investors]
+      operationId: deleteInvestor
+      summary: Xóa mềm nhà đầu tư
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Xóa thành công.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/investors/{id}/vehicles:
+    get:
+      tags: [investors]
+      operationId: listInvestorVehicles
+      summary: Xe thuộc nhà đầu tư
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+      responses:
+        '200':
+          description: Danh sách xe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/investors/{id}/instructors:
+    get:
+      tags: [investors]
+      operationId: listInvestorInstructors
+      summary: Giáo viên liên quan (gắn xe của NĐT)
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+      responses:
+        '200':
+          description: Danh sách giáo viên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ========================= VEHICLES ==========================
+
+  /api/v1/vehicles:
+    get:
+      tags: [vehicles]
+      operationId: listVehicles
+      summary: Danh sách xe tập lái
+      description: |
+        Search theo plate_number/permit_no/dat_imei; lọc `status`,
+        `ownership_type`, `license_class`, `investor_id`.
+        Data Scope: INVESTOR chỉ thấy xe của mình.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/VehicleStatus'
+        - name: ownership_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/OwnershipType'
+        - name: license_class
+          in: query
+          schema:
+            type: string
+        - name: investor_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Danh sách có phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags: [vehicles]
+      operationId: createVehicle
+      summary: Thêm xe tập lái
+      description: |
+        `plate_number` unique (409 khi trùng). ownership INVESTOR
+        bắt buộc `investor_id` tồn tại; CENTER/RENTED không được
+        gắn investor_id. Quyền `vehicle:manage`.
+        _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleCreateRequest'
+      responses:
+        '201':
+          description: Tạo thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/vehicles/{id}:
+    get:
+      tags: [vehicles]
+      operationId: getVehicle
+      summary: Chi tiết xe
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thông tin xe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [vehicles]
+      operationId: updateVehicle
+      summary: Cập nhật xe
+      description: |
+        PATCH một phần. **`inspection_step` không nằm trong schema
+        này** — bước xét xe chỉ đổi qua endpoint chuyên dụng.
+        `clear_investor=true` gỡ gắn NĐT. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleUpdateRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      tags: [vehicles]
+      operationId: deleteVehicle
+      summary: Xóa mềm xe
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Xóa thành công.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/vehicles/{id}/inspection:
+    patch:
+      tags: [vehicles]
+      operationId: moveInspectionStep
+      summary: Chuyển bước xét xe (0–5)
+      description: |
+        Quy trình xét xe 5 bước — chỉ quyền `vehicle:inspect`
+        (TECHNICIAN/DIRECTOR). Mọi chuyển bước ghi audit old→new.
+        Tên bước/điều kiện chuyển đang chờ đặc tả nghiệp vụ chi tiết.
+        _Trạng thái: đã triển khai (điều kiện chi tiết chờ spec)._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionTransitionRequest'
+      responses:
+        '200':
+          description: Chuyển bước thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/vehicles/{id}/documents:
+    post:
+      tags: [vehicles]
+      operationId: uploadVehicleDocument
+      summary: Upload giấy tờ xe (MinIO)
+      description: |
+        Multipart: `file` + `doc_type` (khóa trong
+        vehicles.documents JSONB). File vào private bucket.
+        _Trạng thái: đã triển khai (cần MinIO được cấu hình)._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, doc_type]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                doc_type:
+                  type: string
+      responses:
+        '201':
+          description: Upload thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/vehicles/{id}/documents/{doc_type}/download:
+    get:
+      tags: [vehicles]
+      operationId: downloadVehicleDocument
+      summary: Presigned URL tải giấy tờ xe
+      description: "_Trạng thái: đã triển khai (cần MinIO)._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - name: doc_type
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: URL tải xuống (15 phút).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadUrlResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ========================= INSTRUCTORS =======================
+
+  /api/v1/instructors:
+    get:
+      tags: [instructors]
+      operationId: listInstructors
+      summary: Danh sách giáo viên
+      description: |
+        Search theo code/full_name/phone; lọc `status`,
+        `instructor_type`, `license_class`, `investor_id` (gián tiếp
+        qua xe gắn). Data Scope: INVESTOR thấy GV gắn xe của mình;
+        TEACHER chỉ thấy hồ sơ của mình. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE]
+        - name: instructor_type
+          in: query
+          schema:
+            type: string
+            enum: [THEORY, PRACTICE]
+        - name: license_class
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Danh sách có phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags: [instructors]
+      operationId: createInstructor
+      summary: Thêm hồ sơ giáo viên
+      description: |
+        `code` unique (409 khi trùng). `vehicle_id` phải tồn tại
+        nếu gắn xe. Quyền `instructor:manage`.
+        _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorCreateRequest'
+      responses:
+        '201':
+          description: Tạo thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/instructors/{id}:
+    get:
+      tags: [instructors]
+      operationId: getInstructor
+      summary: Chi tiết giáo viên
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Hồ sơ giáo viên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [instructors]
+      operationId: updateInstructor
+      summary: Cập nhật hồ sơ giáo viên
+      description: |
+        Đổi `status` tự động ghi thêm `history[]` (lịch sử vào/ra)
+        kèm `history_note` tùy chọn. `clear_vehicle=true` gỡ gắn xe.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorUpdateRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [instructors]
+      operationId: deleteInstructor
+      summary: Xóa mềm giáo viên
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Xóa thành công.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructors/{id}/documents:
+    post:
+      tags: [instructors]
+      operationId: uploadInstructorDocument
+      summary: Upload giấy tờ giáo viên (MinIO)
+      description: "_Trạng thái: đã triển khai (cần MinIO)._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, doc_type]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                doc_type:
+                  type: string
+      responses:
+        '201':
+          description: Upload thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructors/{id}/documents/{doc_type}/download:
+    get:
+      tags: [instructors]
+      operationId: downloadInstructorDocument
+      summary: Presigned URL tải giấy tờ giáo viên
+      description: "_Trạng thái: đã triển khai (cần MinIO)._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - name: doc_type
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: URL tải xuống (15 phút).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadUrlResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ========================= ALERTS ============================
+
+  /api/v1/alerts/resources:
+    get:
+      tags: [alerts]
+      operationId: getResourceAlerts
+      summary: Cảnh báo hết hạn giấy tờ xe & chứng chỉ GV
+      description: |
+        Tính trực tiếp từ cột ngày (không bảng alerts): GP tập lái,
+        đăng kiểm, bảo hiểm, hợp đồng thuê, chứng chỉ GV.
+        `days_left < 0` = đã hết hạn. Ngưỡng từ `alerts.config`
+        (mặc định 30 ngày). OWNER chỉ nhận `counts` (không PII).
+        Data Scope áp dụng cho INVESTOR. _Trạng thái: đã triển khai._
+      responses:
+        '200':
+          description: Danh sách cảnh báo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceAlertsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ========================= COURSES ============================
+
+  /api/v1/courses:
+    get:
+      tags: [courses]
+      operationId: listCourses
+      summary: Danh sách khóa học
+      description: |
+        Tìm kiếm (code/name), lọc `status`, `license_class`,
+        `quota_locked`; phân trang + sắp xếp.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [OPEN, CLOSED]
+        - name: license_class
+          in: query
+          schema:
+            type: string
+        - name: quota_locked
+          in: query
+          description: 'true/false — lọc khóa đã chốt lưu lượng.'
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Danh sách phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [courses]
+      operationId: createCourse
+      summary: Tạo khóa học (snapshot định mức)
+      description: |
+        Đọc `training.programs` theo `license_class` và đóng băng vào
+        `program_snapshot` — sau đó không phụ thuộc cấu hình hiện
+        hành. Nếu chương trình của hạng chưa cấu hình →
+        `400 VALIDATION_FAILED`. `code` duy nhất → `409 CONFLICT`.
+        Perm: `course:manage`. _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCourseRequest'
+      responses:
+        '201':
+          description: Khóa học vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/courses/{id}:
+    get:
+      tags: [courses]
+      operationId: getCourse
+      summary: Chi tiết khóa học
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Chi tiết khóa học.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [courses]
+      operationId: updateCourse
+      summary: Cập nhật khóa học
+      description: |
+        Chỉ cho phép `name`, `license_class`, `start_date`,
+        `end_date`, `target_students`, `status`. Các cột hệ thống
+        (`program_snapshot`, `training_plan`, `report1_*`,
+        `quota_locked`) không ghi được qua endpoint này.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCourseRequest'
+      responses:
+        '200':
+          description: Đã cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [courses]
+      operationId: deleteCourse
+      summary: Xóa mềm khóa học
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Đã xóa.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/courses/{id}/training-plan:
+    put:
+      tags: [courses]
+      operationId: setCourseTrainingPlan
+      summary: Đặt kế hoạch đào tạo (JSONB typed)
+      description: |
+        Ghi đè `training_plan.stages`. Mỗi stage: `type` ∈
+        THEORY | CABIN | DAT | PRACTICE_YARD, `hours`/`km` >= 0,
+        `end_at` >= `start_at`. Lập kế hoạch tự động chưa đặc tả —
+        chỉ có set thủ công. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTrainingPlanRequest'
+      responses:
+        '200':
+          description: Kế hoạch sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/courses/{id}/stats:
+    get:
+      tags: [courses]
+      operationId: getCourseStats
+      summary: Thống kê học viên & chỉ tiêu theo khóa
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Số liệu tổng hợp.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ====================== QUOTA ALLOCATION =======================
+
+  /api/v1/courses/{id}/quota:
+    get:
+      tags: [quota]
+      operationId: listQuotaAllocations
+      summary: Kết quả phân bổ đã chốt của khóa
+      description: |
+        INVESTOR chỉ thấy dòng của mình (Data Scope).
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Danh sách phân bổ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaAllocationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/courses/{id}/quota/preview:
+    get:
+      tags: [quota]
+      operationId: previewQuotaAllocation
+      summary: Preview phân bổ lưu lượng (không ghi DB)
+      description: |
+        Công thức Plan V2: `lưu lượng = (điểm NĐT × chỉ tiêu khóa /
+        tổng điểm) + phần lẻ kỳ trước`. Điểm NĐT = số giáo viên ACTIVE
+        gắn xe còn hạn GP tập lái của NĐT đó. Phần lẻ tính bằng số
+        nguyên (cent), không float64. Không có NĐT đủ điều kiện →
+        `400`. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Preview phân bổ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaPreviewResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/courses/{id}/quota/confirm:
+    post:
+      tags: [quota]
+      operationId: confirmQuotaAllocation
+      summary: Chốt phân bổ lưu lượng (1 transaction)
+      description: |
+        Một transaction: `SELECT FOR UPDATE` dòng `courses`, khóa
+        `investors` theo thứ tự cố định, kiểm `quota_locked`, tính
+        lại tại thời điểm chốt, ghi `quota_allocations` +
+        `carryover_quota` + `quota_locked` + audit. Chốt trùng →
+        `409 CONFLICT`. Nếu truyền `expected_total_points` hoặc
+        `preview_hash` lệch với tính lại → `409` (dữ liệu đã trôi so
+        với preview — preview_hash bắt được cả trường hợp điểm từng
+        NĐT đổi nhưng tổng giữ nguyên).
+        Perm: `quota:lock`. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmQuotaRequest'
+      responses:
+        '200':
+          description: Kết quả phân bổ đã chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaPreviewResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ========================== REPORT 1 ===========================
+
+  /api/v1/courses/{id}/report1:
+    get:
+      tags: [report1]
+      operationId: previewReport1
+      summary: Preview Báo cáo 1 của khóa
+      description: |
+        Danh sách học viên + kiểm tra đầy đủ hồ sơ (`missing[]`,
+        `complete`). _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Dữ liệu báo cáo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report1PreviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/courses/{id}/report1/submit:
+    post:
+      tags: [report1]
+      operationId: submitReport1
+      summary: Nộp Báo cáo 1
+      description: |
+        Đánh dấu `report1_status=SUBMITTED` + `report1_submitted_at`,
+        chuyển enrollment ở bước 1 sang bước 2 (Báo cáo 1) — chỉ các
+        enrollment đủ điều kiện. Nộp lại → `409`. Perm:
+        `enrollment:write` hoặc `report:approve`. Không giả lập gửi
+        cơ quan quản lý. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Kết quả sau nộp.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report1PreviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/courses/{id}/report1/approve:
+    post:
+      tags: [report1]
+      operationId: approveReport1
+      summary: Duyệt Báo cáo 1
+      description: |
+        `SUBMITTED → APPROVED` (perm `report:approve` — DIRECTOR).
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Kết quả sau duyệt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report1PreviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ========================= STUDENTS ============================
+
+  /api/v1/students:
+    get:
+      tags: [students]
+      operationId: listStudents
+      summary: Danh sách học viên
+      description: |
+        Tìm kiếm (code/full_name), lọc `cccd_number`, phân trang +
+        sắp xếp. Data Scope: INVESTOR/TEACHER/STUDENT chỉ thấy hồ sơ
+        thuộc phạm vi mình. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: cccd_number
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Danh sách phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [students]
+      operationId: createStudent
+      summary: Thêm hồ sơ gốc học viên
+      description: |
+        `code` duy nhất, `cccd_number` duy nhất → `409 CONFLICT`
+        (details chứa `existing_student_id` để FE gợi ý tái sử dụng
+        hồ sơ — không tạo hồ sơ gốc trùng). `ekyc_info` chỉ ghi qua
+        luồng nghiệp vụ, không tự đánh dấu xác thực.
+        Perm: `student:manage`. _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStudentRequest'
+      responses:
+        '201':
+          description: Hồ sơ vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/students/{id}:
+    get:
+      tags: [students]
+      operationId: getStudent
+      summary: Chi tiết học viên
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Chi tiết học viên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [students]
+      operationId: updateStudent
+      summary: Cập nhật hồ sơ học viên
+      description: |
+        PATCH các trường mutable; đổi `cccd_number` trùng → `409`.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStudentRequest'
+      responses:
+        '200':
+          description: Đã cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [students]
+      operationId: deleteStudent
+      summary: Xóa mềm học viên
+      description: |
+        Bị chặn `409` khi học viên còn enrollment hiệu lực.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Đã xóa.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/students/{id}/enrollments:
+    get:
+      tags: [students]
+      operationId: listStudentEnrollments
+      summary: Các lượt ghi danh của học viên
+      description: |
+        Một học viên có thể ghi danh nhiều khóa — endpoint trả toàn
+        bộ enrollment của hồ sơ. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+      responses:
+        '200':
+          description: Danh sách phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ======================== ENROLLMENTS ==========================
+
+  /api/v1/enrollments:
+    get:
+      tags: [enrollments]
+      operationId: listEnrollments
+      summary: Danh sách ghi danh
+      description: |
+        Lọc `course_id`, `student_id`, `investor_id`,
+        `workflow_step` (1–9); phân trang + sắp xếp. Data Scope:
+        INVESTOR → enrollment của mình; TEACHER → enrollment được
+        phân công; STUDENT → của bản thân.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: course_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: student_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: investor_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: workflow_step
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9
+      responses:
+        '200':
+          description: Danh sách phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [enrollments]
+      operationId: createEnrollment
+      summary: Ghi danh học viên vào khóa
+      description: |
+        Trong 1 transaction: kiểm khóa hợp lệ, học viên tồn tại (chưa
+        xóa), NĐT/GV hợp lệ, **chặt chỉ tiêu** bằng CAS trên
+        `quota_allocations` (`submitted_slots < allocated_slots`) khi
+        khóa đã chốt lưu lượng, tạo enrollment `workflow_step=1`,
+        audit. Ghi danh trùng (student, course) → `409`; hết chỉ tiêu
+        → `409`; FE **không ghi được** `workflow_step`/`progress`.
+        Perm: `enrollment:write`. _Trạng thái: đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEnrollmentRequest'
+      responses:
+        '201':
+          description: Enrollment vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/enrollments/{id}:
+    get:
+      tags: [enrollments]
+      operationId: getEnrollment
+      summary: Chi tiết ghi danh
+      description: "_Trạng thái: đã triển khai._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Chi tiết ghi danh.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [enrollments]
+      operationId: updateEnrollment
+      summary: Cập nhật ghi danh
+      description: |
+        Chỉ `instructor_id`, `contact_instructor_id` (kèm cờ
+        `clear_*`), `health_check_date`. `investor_id` bất biến sau
+        ghi danh (toàn vẹn chỉ tiêu); `workflow_step`/`progress`
+        do hệ thống quản lý. _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEnrollmentRequest'
+      responses:
+        '200':
+          description: Đã cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [enrollments]
+      operationId: deleteEnrollment
+      summary: Xóa mềm ghi danh (giải phóng chỉ tiêu)
+      description: |
+        Trong cùng transaction: xóa mềm enrollment + giảm
+        `submitted_slots` của dòng phân bổ tương ứng.
+        _Trạng thái: đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Đã xóa.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/enrollments/{id}/documents:
+    post:
+      tags: [enrollments]
+      operationId: uploadEnrollmentDocument
+      summary: Upload giấy tờ hồ sơ (multipart)
+      description: |
+        Form fields: `file` + `doc_type` (vd `cccd`, `health_check`,
+        `photo`). Upload MinIO + cập nhật `documents` JSONB + audit
+        trong 1 transaction. _Trạng thái: đã triển khai (cần MinIO)._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, doc_type]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                doc_type:
+                  type: string
+      responses:
+        '201':
+          description: Document entry vừa lưu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/enrollments/{id}/documents/{doc_type}/download:
+    get:
+      tags: [enrollments]
+      operationId: downloadEnrollmentDocument
+      summary: Presigned URL tải giấy tờ hồ sơ
+      description: "_Trạng thái: đã triển khai (cần MinIO)._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - name: doc_type
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: URL tải xuống (15 phút).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadUrlResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== Sprint 3 — Workflow & Progress ====================
+  /api/v1/enrollments/{id}/transition:
+    post:
+      tags: [enrollments]
+      operationId: transitionEnrollment
+      summary: Chuyển bước quy trình học viên
+      description: >-
+        _Trạng thái: đã triển khai (Sprint 3)._ FE KHÔNG ghi workflow_step
+        trực tiếp — mọi chuyển bước qua endpoint này. Edges được đăng ký
+        (giai đoạn đào tạo): 2→3 (báo cáo 1 → LT trực tuyến), 3→4 (LT →
+        Cabin&DAT). Bước 1→2 do Report 1 submit điều khiển; các bước 5–9
+        (XTN/sát hạch) chưa mở — Sprint 4. Không cho lùi/bỏ qua bước → 409.
+        Concurrent-safe (FOR UPDATE). Audit old/new.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Enrollment sau chuyển bước.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Transition không hợp lệ (lùi/bỏ qua/chưa mở).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/enrollments/{id}/progress:
+    get:
+      tags: [enrollments]
+      operationId: getEnrollmentProgress
+      summary: Tiến độ học viên so với program_snapshot
+      description: >-
+        _Trạng thái: đã triển khai._ So sánh tiến độ với
+        courses.program_snapshot (đóng băng lúc tạo khóa), KHÔNG dùng
+        settings hiện hành. `missing` liệt kê nội dung còn thiếu;
+        `ready_for_exam` = đủ điều kiện chuẩn bị xét tốt nghiệp (view
+        only — XTN thực tế Sprint 4).
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Progress + so sánh định mức.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressViewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/courses/{id}/progress:
+    get:
+      tags: [courses]
+      operationId: listCourseProgress
+      summary: Danh sách tiến độ theo khóa
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Danh sách ProgressView của từng ghi danh.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressViewListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/courses/{id}/progress/stats:
+    get:
+      tags: [courses]
+      operationId: getCourseProgressStats
+      summary: Thống kê hoàn thành/chưa hoàn thành từng nội dung
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Số lượng hoàn thành theo domain + ready_for_exam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseProgressStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== Sprint 3 — Excel Imports ====================
+  # Lưu ý: cấu trúc cột là INTERNAL DEV TEMPLATES — file mẫu chính
+  # thức (lý thuyết trực tuyến, BA GPS DAT, C08) chưa được cung cấp.
+  # Preview chạy trong transaction rollback — KHÔNG ghi DB.
+  # Confirm re-upload file, validate lại, ghi trong 1 transaction.
+  /api/v1/import/theory/preview:
+    post:
+      tags: [imports]
+      operationId: previewTheoryImport
+      summary: Preview import tiến độ lý thuyết (không ghi DB)
+      description: >-
+        _Trạng thái: đã triển khai — TEMPLATE NỘI BỘ chưa có file mẫu
+        chính thức._ Cột: student_code, course_code, content,
+        total_hours, result, recorded_at.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Kết quả phân tích (rows, errors, counts).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/import/theory/confirm:
+    post:
+      tags: [imports]
+      operationId: confirmTheoryImport
+      summary: Confirm import tiến độ lý thuyết (ghi DB, idempotent)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Số dòng ghi nhận + lỗi theo dòng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/import/dat/preview:
+    post:
+      tags: [imports]
+      operationId: previewDatImport
+      summary: Preview import DAT (BA GPS — template nội bộ)
+      description: >-
+        _Trạng thái: đã triển khai — layout GIẢ ĐỊNH pending file BA GPS
+        thật._ Cột: student_code, course_code, instructor_code,
+        plate_number, session_date, hours, km.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Kết quả phân tích (rows, errors, counts).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+
+  /api/v1/import/dat/confirm:
+    post:
+      tags: [imports]
+      operationId: confirmDatImport
+      summary: Confirm import DAT
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Kết quả phân tích (rows, errors, counts).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+
+  /api/v1/import/c08/preview:
+    post:
+      tags: [imports]
+      operationId: previewC08Import
+      summary: Preview import vi phạm C08
+      description: >-
+        _Trạng thái: đã triển khai — template nội bộ._ Cột:
+        student_code|cccd_number, violation_code, description,
+        decision_no, violated_at. Dedup theo decision_no.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Kết quả phân tích (rows, errors, counts).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+
+  /api/v1/import/c08/confirm:
+    post:
+      tags: [imports]
+      operationId: confirmC08Import
+      summary: Confirm import vi phạm C08
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Kết quả phân tích (rows, errors, counts).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+
+  # ==================== Sprint 3 — Schedules ====================
+  /api/v1/schedules:
+    get:
+      tags: [schedules]
+      operationId: listSchedules
+      summary: Danh sách lịch đào tạo (CABIN/DAT/PRACTICE_YARD)
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SortParam'
+        - name: schedule_type
+          in: query
+          schema:
+            type: string
+            enum: [CABIN, DAT, PRACTICE_YARD]
+        - name: course_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: instructor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: vehicle_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Danh sách lịch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [schedules]
+      operationId: createSchedule
+      summary: Tạo lịch (conflict-checked, concurrent-safe)
+      description: >-
+        Hard rule duy nhất: cùng instructor/vehicle/enrollment không
+        thể ở 2 nơi một lúc (overlap → 409). Advisory lock serialize
+        bookings đồng thời. KHÔNG suy diễn sức chứa Cabin/sân tập.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleRequest'
+      responses:
+        '201':
+          description: Lịch vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Xung đột lịch tài nguyên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/schedules/{id}:
+    get:
+      tags: [schedules]
+      operationId: getSchedule
+      summary: Chi tiết lịch (kèm participants)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Schedule + participants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [schedules]
+      operationId: updateSchedule
+      summary: Cập nhật lịch (re-check conflicts)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScheduleRequest'
+      responses:
+        '200':
+          description: Schedule sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Xung đột lịch tài nguyên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [schedules]
+      operationId: deleteSchedule
+      summary: Xóa mềm lịch (cascade participants)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Đã xóa.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/schedules/{id}/participants:
+    post:
+      tags: [schedules]
+      operationId: addScheduleParticipant
+      summary: Thêm học viên vào lịch
+      description: >-
+        Enrollment phải thuộc khóa của lịch; trùng lịch → 409; xung
+        đột thời gian học viên → 409.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddParticipantRequest'
+      responses:
+        '201':
+          description: Participant vừa thêm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Trùng hoặc xung đột thời gian.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/schedules/{id}/participants/{pid}:
+    patch:
+      tags: [schedules]
+      operationId: updateScheduleParticipant
+      summary: Ghi nhận trạng thái tham gia + kết quả học
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - name: pid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateParticipantRequest'
+      responses:
+        '200':
+          description: Participant sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [schedules]
+      operationId: removeScheduleParticipant
+      summary: Xóa học viên khỏi lịch
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - name: pid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Đã xóa.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== Sprint 3 — Student Alerts ====================
+  /api/v1/alerts/students:
+    get:
+      tags: [alerts]
+      operationId: listStudentAlerts
+      summary: Cảnh báo học viên (computed on read)
+      description: >-
+        _Trạng thái: đã triển khai._ Nhóm: health_check_expired (theo
+        alerts.config.health_check_months, mặc định 12),
+        dossier_incomplete (cùng quy tắc Report 1), c08_violations,
+        ekyc_unverified, progress_below_standard (so snapshot, step
+        3–4). `group` lọc một nhóm. OWNER không có quyền (aggregate
+        qua dashboard).
+      parameters:
+        - name: group
+          in: query
+          schema:
+            type: string
+            enum: [health_check_expired, dossier_incomplete,
+                   c08_violations, ekyc_unverified,
+                   progress_below_standard]
+      responses:
+        '200':
+          description: Summary + items theo nhóm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentAlertsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+# ==================================================================
+  # ===================== EXAM — SPRINT 4 =======================
+  # Tất cả route đều qua Service Layer + RBAC + Data Scope; kết quả
+  # và trạng thái đã chốt là bất biến với CRUD thông thường.
+
+  /api/v1/exam-sessions:
+    get:
+      tags: [examination]
+      operationId: listExamSessions
+      summary: Danh sách kỳ xét tốt nghiệp / kỳ sát hạch
+      description: |
+        Lọc `session_type` (GRADUATION|OFFICIAL_EXAM), `status`,
+        `course_id`, `from`/`to` (YYYY-MM-DD trên exam_date), phân
+        trang + sort. Perm: `exam:read`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortParam'
+        - $ref: '#/components/parameters/OrderParam'
+        - name: session_type
+          in: query
+          schema: { type: string, enum: [GRADUATION, OFFICIAL_EXAM] }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PLANNED, OPEN, CONFIRMED, CANCELLED]
+        - name: course_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: 'from'
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Danh sách phân trang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamSessionListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [examination]
+      operationId: createExamSession
+      summary: Tạo kỳ xét tốt nghiệp / kỳ sát hạch
+      description: |
+        GRADUATION bắt buộc `course_id` (nguồn danh sách xét); `code`
+        duy nhất → `409`. Status khởi tạo PLANNED. Perm:
+        `exam:manage`. _Đã triển khai._
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExamSessionRequest'
+      responses:
+        '201':
+          description: Kỳ vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamSessionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/exam-sessions/{id}:
+    get:
+      tags: [examination]
+      operationId: getExamSession
+      summary: Chi tiết kỳ thi/xét
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Chi tiết kỳ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamSessionResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [examination]
+      operationId: updateExamSession
+      summary: Cập nhật kỳ thi/xét
+      description: |
+        Sửa được khi chưa CONFIRMED và chưa có kết quả ghi nhận.
+        `status` chỉ cho phép PLANNED↔OPEN, →CANCELLED (và
+        CANCELLED→PLANNED); CONFIRMED chỉ đạt qua endpoint chốt.
+        Perm: `exam:manage`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExamSessionRequest'
+      responses:
+        '200':
+          description: Kỳ sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamSessionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [examination]
+      operationId: deleteExamSession
+      summary: Xóa kỳ (soft delete — chỉ PLANNED & chưa có thí sinh)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Đã xóa.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/exam-sessions/{id}/stats:
+    get:
+      tags: [examination]
+      operationId: examSessionStats
+      summary: Thống kê thí sinh của kỳ
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Tổng thí sinh/SBD/kết quả/lệ phí.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamSessionStatsResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/exam-sessions/{id}/eligibility-preview:
+    get:
+      tags: [graduation]
+      operationId: graduationEligibilityPreview
+      summary: Preview điều kiện xét tốt nghiệp của khóa
+      description: |
+        Chỉ áp dụng cho GRADUATION. Đánh giá từng enrollment theo
+        điều kiện đã xác nhận (workflow_step ≥ 4, định mức theo
+        `program_snapshot`, hồ sơ Báo cáo 1, sức khỏe còn hạn) —
+        ELIGIBLE / INELIGIBLE(kèm reasons) / UNDETERMINED(thiếu quy
+        tắc/dữ liệu). Không xét C08/eKYC vì nghiệp vụ chưa xác nhận.
+        _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Kết quả đánh giá toàn khóa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibilityPreviewResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/exam-sessions/{id}/candidates:
+    get:
+      tags: [examination]
+      operationId: listExamCandidates
+      summary: Danh sách thí sinh/học viên của kỳ
+      description: |
+        Graduation candidates kèm `eligibility` tính realtime.
+        Perm: `exam:read`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Danh sách candidates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamCandidateListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [examination]
+      operationId: addExamCandidate
+      summary: Thêm học viên vào kỳ (graduation) hoặc đăng ký thi (official)
+      description: |
+        Theo `session_type`:
+        - GRADUATION: thêm vào danh sách xét — enrollment step 4→5,
+          phải cùng `course_id` của kỳ, chống trùng trong kỳ và trùng
+          kỳ xét khác đang hoạt động.
+        - OFFICIAL_EXAM: đăng ký sát hạch — gate: đã đạt tốt nghiệp +
+          `report2_sent` + step ∈ {6,8}; session phải OPEN và trong
+          hạn `reg_date`; thi lại tự tính phần thi còn lại + bảo lưu;
+          `fee_amount` từ `fees.schedule`. Chống đăng ký trùng bằng
+          unique index. Perm: `exam:manage`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddExamCandidateRequest'
+      responses:
+        '201':
+          description: Candidate vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamCandidateResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/exam-sessions/{id}/candidates/{cid}:
+    patch:
+      tags: [examination]
+      operationId: updateExamCandidate
+      summary: Sửa phần thi của thí sinh (trước khi chốt/có kết quả)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/CidParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExamCandidateRequest'
+      responses:
+        '200':
+          description: Candidate sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamCandidateResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [examination]
+      operationId: removeExamCandidate
+      summary: Loại học viên/thí sinh khỏi kỳ (chưa có kết quả)
+      description: |
+        GRADUATION: revert step 5→4 nếu không còn kỳ xét khác.
+        OFFICIAL_EXAM: revert step 7→(6|8) theo lịch sử thi.
+        Perm: `exam:manage`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/CidParam'
+      responses:
+        '204':
+          description: Đã loại.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/exam-sessions/{id}/candidates/{cid}/result:
+    put:
+      tags: [examination]
+      operationId: setExamResult
+      summary: Ghi nhận kết quả xét/kết quả thi của candidate
+      description: |
+        Chỉ khi session OPEN. `result_status` ∈ PASS|FAIL — không
+        suy diễn công thức đạt; `scores` (per-part) ghi verbatim.
+        Perm: `exam:manage`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/CidParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetExamResultRequest'
+      responses:
+        '200':
+          description: Candidate sau ghi nhận.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamCandidateResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/exam-sessions/{id}/confirm:
+    post:
+      tags: [examination]
+      operationId: confirmExamSession
+      summary: Chốt kết quả kỳ (graduation hoặc sát hạch)
+      description: |
+        Trong 1 transaction, theo `session_type`:
+        - GRADUATION: mọi candidate phải có kết quả; PASS được kiểm
+          lại eligibility lúc chốt → step 5→6 (FAIL → 5→4 về đào tạo).
+        - OFFICIAL_EXAM: mọi candidate phải có kết quả; PASS → step 9,
+          FAIL → step 8 + tính `retained_results` (bảo lưu phần đạt
+          12 tháng).
+        Chống chốt trùng → `409`. Kỳ đã chốt immutable. Perm:
+        `exam:manage`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Kỳ sau chốt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamSessionResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/exam-sessions/{id}/fees:
+    get:
+      tags: [exam-fees]
+      operationId: examSessionFees
+      summary: Thống kê lệ phí theo kỳ (phải nộp/đã nộp/còn nợ)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Tổng hợp + từng thí sinh.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamFeeSummaryResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/exam-sessions/{id}/retakes:
+    get:
+      tags: [examination]
+      operationId: listExamRetakes
+      summary: Danh sách thi lại của kỳ (FAIL + phần phải thi lại)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Entries thi lại + bảo lưu hiệu lực.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamRetakeListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/exam-sessions/{id}/import-sbd/preview:
+    post:
+      tags: [examination]
+      operationId: previewSbdImport
+      summary: Preview import số báo danh (không ghi DB)
+      description: >-
+        _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức của Sở._
+        Cột: student_code, sbd. Chặn khi session đã CONFIRMED.
+        Perm: `data:import`.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Kết quả phân tích.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/exam-sessions/{id}/import-sbd/confirm:
+    post:
+      tags: [examination]
+      operationId: confirmSbdImport
+      summary: Confirm import số báo danh
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Số dòng ghi nhận + lỗi theo dòng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/exam-sessions/{id}/import-results/preview:
+    post:
+      tags: [examination]
+      operationId: previewExamResultsImport
+      summary: Preview import kết quả sát hạch (không ghi DB)
+      description: >-
+        _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức._ Đối chiếu
+        candidate theo `sbd` (ưu tiên) hoặc `student_code`; cột điểm/
+        kết quả phần thi nội bộ: score_lt/sh/dt/mp, result_lt/sh/dt/mp
+        (PASS|FAIL); `result_status` bắt buộc PASS|FAIL — không suy
+        diễn điểm đạt. Perm: `data:import`.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Kết quả phân tích.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/exam-sessions/{id}/import-results/confirm:
+    post:
+      tags: [examination]
+      operationId: confirmExamResultsImport
+      summary: Confirm import kết quả sát hạch
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUploadRequest'
+      responses:
+        '200':
+          description: Số dòng ghi nhận + lỗi theo dòng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReportResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/exam-candidates/{id}:
+    get:
+      tags: [examination]
+      operationId: getExamCandidate
+      summary: Chi tiết thí sinh (điểm từng phần, phí, bảo lưu)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Chi tiết candidate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamCandidateResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/exam-candidates/{id}/payments:
+    get:
+      tags: [exam-fees]
+      operationId: listCandidatePayments
+      summary: Lịch sử thu lệ phí của thí sinh
+      description: Perm `finance:read`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Danh sách giao dịch EXAM_FEE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [exam-fees]
+      operationId: payExamFee
+      summary: Ghi nhận thu lệ phí sát hạch
+      description: |
+        Trong 1 tx: khóa candidate → chống trùng `reference` (idempotent
+        key của phiếu thu) → ghi `financial_transactions`
+        (EXAM_FEE/IN) → cộng `fee_paid` → audit. Tổng nộp không vượt
+        `fee_amount` → `409` (quy tắc hoàn/thu thừa chưa xác nhận).
+        FE không sửa `fee_paid` trực tiếp. Perm: `finance:write`
+        (ACCOUNTANT). _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayExamFeeRequest'
+      responses:
+        '201':
+          description: Giao dịch vừa ghi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/courses/{id}/report2:
+    get:
+      tags: [report2]
+      operationId: previewReport2
+      summary: Preview Báo cáo 2 của khóa
+      description: |
+        Học viên đã đạt tốt nghiệp (PASS trong kỳ GRADUATION) chưa
+        `report2_sent` → eligible; kèm danh sách hồ sơ thiếu và trạng
+        thái đã gửi. Chỉ đọc. Perm: `report:read`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Dữ liệu báo cáo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report2PreviewResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/courses/{id}/report2/submit:
+    post:
+      tags: [report2]
+      operationId: submitReport2
+      summary: Ghi nhận nộp Báo cáo 2
+      description: |
+        Đặt `report2_sent=true` cho toàn bộ enrollment eligible trong
+        1 tx; không có ai eligible → `409` (chống gửi trùng). Không
+        giả lập gửi cơ quan. Perm: `enrollment:write` +
+        `report:approve`. _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Kết quả sau nộp.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report2PreviewResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/courses/{id}/certificates:
+    get:
+      tags: [report2]
+      operationId: listCertificates
+      summary: Danh sách học viên đã/chưa có chứng chỉ theo khóa
+      description: '`?issued=true|false`. Perm: `exam:read`. _Đã triển khai._'
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - name: issued
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Danh sách chứng chỉ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/enrollments/{id}/cert:
+    get:
+      tags: [report2]
+      operationId: getCertificate
+      summary: Xem thông tin chứng chỉ của học viên
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thông tin chứng chỉ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [report2]
+      operationId: issueCertificate
+      summary: Ghi nhận số chứng chỉ sơ cấp đã cấp
+      description: |
+        Yêu cầu bằng chứng đã đạt tốt nghiệp; `cert_no` do người dùng
+        nhập — duy nhất toàn hệ thống → `409`. Hệ thống KHÔNG tự sinh
+        số (chưa có quy tắc đánh số). Upload scan chứng chỉ dùng
+        endpoint documents hiện có. Perm: `exam:manage`.
+        _Đã triển khai._
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueCertificateRequest'
+      responses:
+        '200':
+          description: Chứng chỉ sau ghi nhận.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/enrollments/{id}/exam-history:
+    get:
+      tags: [examination]
+      operationId: examHistory
+      summary: Lịch sử các lần thi của học viên (mọi kỳ, mới nhất trước)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Danh sách attempt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamHistoryResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================ FINANCE (Sprint 5) ============================
+  /api/v1/finance/submissions:
+    get:
+      tags: [finance]
+      operationId: listSubmissions
+      summary: Danh sách phiếu nộp hồ sơ NĐT (phân trang, scope)
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema: {type: string, enum: [PENDING, PARTIAL, PAID, CANCELLED]}
+        - name: investor_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: from
+          in: query
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Danh sách phiếu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [finance]
+      operationId: createSubmission
+      summary: Tạo phiếu nộp hồ sơ (finance:write)
+      description: |-
+        amount = fee_per_student (fees.schedule.SUBMISSION_FEE) × số
+        hồ sơ. Mọi enrollment phải thuộc đúng NĐT+khóa và chưa nằm
+        trong phiếu khác còn hiệu lực.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubmissionRequest'
+      responses:
+        '201':
+          description: Phiếu đã tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/finance/submissions/{id}:
+    get:
+      tags: [finance]
+      operationId: getSubmission
+      summary: Chi tiết phiếu nộp hồ sơ
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Phiếu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/finance/submissions/{id}/payments:
+    post:
+      tags: [finance]
+      operationId: paySubmission
+      summary: Ghi nhận thu tiền vào phiếu (idempotent theo reference)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+      responses:
+        '200':
+          description: Phiếu sau thanh toán.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/finance/submissions/{id}/cancel:
+    post:
+      tags: [finance]
+      operationId: cancelSubmission
+      summary: Hủy phiếu (chỉ khi chưa thu tiền)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Đã hủy.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/finance/transactions:
+    get:
+      tags: [finance]
+      operationId: listTransactions
+      summary: Sổ cái financial_transactions (read-only, scoped)
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - name: tx_type
+          in: query
+          schema:
+            type: string
+            enum: [SUBMISSION, EXAM_FEE, VEHICLE_INVOICE, EXPENSE, SALARY]
+        - name: direction
+          in: query
+          schema: {type: string, enum: [IN, OUT]}
+        - name: status
+          in: query
+          schema: {type: string}
+        - name: payment_method
+          in: query
+          schema: {type: string, enum: [CASH, TRANSFER]}
+        - name: ref_type
+          in: query
+          schema: {type: string}
+        - name: ref_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: from
+          in: query
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          schema: {type: string, format: date}
+        - name: min_amount
+          in: query
+          schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: Danh sách giao dịch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/finance/transactions/{id}:
+    get:
+      tags: [finance]
+      operationId: getTransaction
+      summary: Chi tiết giao dịch
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Giao dịch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/finance/exam-fees/reconcile:
+    get:
+      tags: [finance]
+      operationId: reconcileExamFees
+      summary: Đối soát fee_paid vs SUM(EXAM_FEE ledger) theo thí sinh
+      parameters:
+        - name: session_id
+          in: query
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Báo cáo đối soát (mismatch > 0 = bất nhất).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcileResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/finance/vehicle-invoices:
+    get:
+      tags: [finance]
+      operationId: listInvoices
+      summary: Danh sách hóa đơn xe (FUEL/REPAIR)
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - name: kind
+          in: query
+          schema: {type: string, enum: [FUEL, REPAIR]}
+        - name: status
+          in: query
+          schema: {type: string, enum: [PENDING, APPROVED]}
+        - name: vehicle_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: investor_id
+          in: query
+          schema: {type: string, format: uuid}
+        - name: from
+          in: query
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Danh sách hóa đơn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [finance]
+      operationId: createInvoice
+      summary: Ghi nhận hóa đơn xe (finance:write)
+      description: |-
+        invoice_no duy nhất theo xe (quy tắc nội bộ). Vượt hạn mức
+        spending.limits[role] → approval_status=PENDING chờ duyệt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvoiceRequest'
+      responses:
+        '201':
+          description: Hóa đơn đã tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/finance/vehicle-invoices/{id}:
+    get:
+      tags: [finance]
+      operationId: getInvoice
+      summary: Chi tiết hóa đơn xe
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Hóa đơn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/finance/vehicle-invoices/{id}/approve:
+    post:
+      tags: [finance]
+      operationId: approveInvoice
+      summary: Duyệt chi hóa đơn vượt hạn mức (finance:approve)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Hóa đơn sau duyệt (idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/finance/vehicle-invoices/{id}/file:
+    post:
+      tags: [finance]
+      operationId: uploadInvoiceFile
+      summary: Đính kèm file hóa đơn (MinIO private bucket)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: Hóa đơn sau khi gắn file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags: [finance]
+      operationId: invoiceFileUrl
+      summary: Presigned URL tải file hóa đơn (900s)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: URL tạm thời.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadUrlResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/finance/alerts:
+    get:
+      tags: [finance]
+      operationId: listFinancialAlerts
+      summary: Cảnh báo tài chính (derived, không lưu bảng)
+      description: |-
+        cash_over_threshold (hóa đơn tiền mặt ≥ alerts.config.
+        cash_warn_amount, mặc định 5tr — cấu hình nghiệp vụ),
+        pending_approval (vượt spending.limits), exam_fee_debt,
+        submission_outstanding.
+      responses:
+        '200':
+          description: Danh sách cảnh báo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialAlertListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/finance/report:
+    get:
+      tags: [finance]
+      operationId: financeReport
+      summary: Báo cáo thu/chi trong khoảng [from, to+1ngày) + breakdown
+      parameters:
+        - name: from
+          in: query
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Tổng hợp thu chi + expense_by_kind + exam fee +
+            phiếu nộp trong kỳ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceReportResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ============================ DASHBOARD (Sprint 5) ============================
+  /api/v1/dashboard/overview:
+    get:
+      tags: [dashboard]
+      operationId: dashboardOverview
+      summary: Tổng quan trung tâm — nguồn lực + khóa học/học viên
+        (aggregate only)
+      responses:
+        '200':
+          description: DashboardOverview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOverviewResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/dashboard/training:
+    get:
+      tags: [dashboard]
+      operationId: dashboardTraining
+      summary: Khóa học & học viên (enrollments theo hạng, workflow,
+        quota, hồ sơ thiếu)
+      responses:
+        '200':
+          description: TrainingStats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardTrainingResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/dashboard/exam:
+    get:
+      tags: [dashboard]
+      operationId: dashboardExam
+      summary: Sát hạch — lượt thi, đạt/trượt, thi lại, tỷ lệ đạt
+      responses:
+        '200':
+          description: ExamStats + pass_rate theo kỳ×hạng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardExamResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/dashboard/finance:
+    get:
+      tags: [dashboard]
+      operationId: dashboardFinance
+      summary: Tài chính tổng hợp (dashboard:read + finance:read)
+      responses:
+        '200':
+          description: FinanceSummary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceReportResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/dashboard/me:
+    get:
+      tags: [dashboard]
+      operationId: dashboardMe
+      summary: Dashboard theo vai trò — INVESTOR/TEACHER/STUDENT xem
+        dữ liệu mình; vai trò nội bộ nhận overview
+      responses:
+        '200':
+          description: InvestorDashboard | TeacherDashboard |
+            StudentDashboard | DashboardOverview.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/DashboardOverviewResponse'
+                  - $ref: '#/components/schemas/InvestorDashboardResponse'
+                  - $ref: '#/components/schemas/TeacherDashboardResponse'
+                  - $ref: '#/components/schemas/StudentDashboardResponse'
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token JWT (HS256) từ `POST /api/v1/auth/login`.
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Trang hiện tại (>= 1).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPageParam:
+      name: per_page
+      in: query
+      required: false
+      description: Số bản ghi mỗi trang (1–100).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SearchParam:
+      name: search
+      in: query
+      required: false
+      description: Từ khóa tìm kiếm.
+      schema:
+        type: string
+    SortParam:
+      name: sort
+      in: query
+      required: false
+      description: Trường sắp xếp (theo whitelist của từng endpoint).
+      schema:
+        type: string
+        default: created_at
+    OrderParam:
+      name: order
+      in: query
+      required: false
+      description: Thứ tự sắp xếp.
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
+    UserIdParam:
+      name: id
+      in: path
+      required: true
+      description: UUID của user.
+      schema:
+        type: string
+        format: uuid
+    IdParam:
+      name: id
+      in: path
+      required: true
+      description: UUID của bản ghi.
+      schema:
+        type: string
+        format: uuid
+    CidParam:
+      name: cid
+      in: path
+      required: true
+      description: UUID của exam candidate.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationError:
+      description: Lỗi dữ liệu đầu vào.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Request validation failed
+              details:
+                - field: Username
+                  message: is required
+              request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+    Unauthorized:
+      description: Chưa xác thực / token không hợp lệ.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Invalid or expired access token
+              request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+    Forbidden:
+      description: Không đủ quyền truy cập.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Access denied
+              request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+    NotFound:
+      description: Tài nguyên không tồn tại.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Resource not found
+              request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+    Conflict:
+      description: Xung đột dữ liệu (trùng unique, trạng thái không hợp lệ).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: CONFLICT
+              message: Username already exists
+              request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+    TooManyRequests:
+      description: Vượt giới hạn rate limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: TOO_MANY_REQUESTS
+              message: Too many requests
+              request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+    InternalError:
+      description: Lỗi hệ thống.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Internal server error
+              request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+
+  schemas:
+    # ---------------- Common ----------------
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: dtlx360-be
+        version:
+          type: string
+          example: 1.0.0
+        environment:
+          type: string
+          example: development
+
+    HealthzResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]
+        service:
+          type: string
+        version:
+          type: string
+        checks:
+          type: object
+          properties:
+            database:
+              type: string
+              enum: [up, down]
+
+    SuccessMessage:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            message:
+              type: string
+              example: Password changed successfully
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+
+    ErrorBody:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code:
+          type: string
+          enum:
+            - INTERNAL_ERROR
+            - BAD_REQUEST
+            - VALIDATION_FAILED
+            - UNAUTHORIZED
+            - FORBIDDEN
+            - NOT_FOUND
+            - CONFLICT
+            - TOO_MANY_REQUESTS
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+        request_id:
+          type: string
+          format: uuid
+
+    FieldError:
+      type: object
+      properties:
+        field:
+          type: string
+          example: Username
+        message:
+          type: string
+          example: is required
+
+    PageMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          format: int64
+          example: 95
+        total_pages:
+          type: integer
+          example: 5
+
+    # ---------------- Auth ----------------
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: admin
+        password:
+          type: string
+          format: password
+          example: P@ssw0rd
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+          format: password
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          format: password
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+
+    TokenPairResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TokenPair'
+
+    TokenPair:
+      type: object
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          format: int64
+          description: Thời hạn access token (giây).
+          example: 900
+
+    LoginResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            tokens:
+              $ref: '#/components/schemas/TokenPair'
+            user:
+              $ref: '#/components/schemas/User'
+
+    # ---------------- Users ----------------
+    UserRole:
+      type: string
+      description: 12 vai trò cố định kiểm soát trong code Go.
+      enum:
+        - SYSTEM_ADMIN
+        - OWNER
+        - DIRECTOR
+        - TRAINING_DIRECTOR
+        - DOCUMENT_STAFF
+        - ACCOUNTANT
+        - ADMIN_STAFF
+        - TECHNICIAN
+        - TEACHER_LEADER
+        - INVESTOR
+        - TEACHER
+        - STUDENT
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        full_name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/UserRole'
+        linked_entity_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Data scope đa hình: investors.id / instructors.id /
+            students.id tùy role (INVESTOR / TEACHER / STUDENT).
+        extra_permissions:
+          type: array
+          items:
+            type: string
+          description: Quyền mở rộng cấp thêm ngoài vai trò.
+        is_active:
+          type: boolean
+        must_change_pwd:
+          type: boolean
+          description: true = bắt buộc đổi mật khẩu lần đăng nhập đầu.
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+          format: uuid
+          nullable: true
+
+    UserResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/User'
+
+    UserListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    UserCreateRequest:
+      type: object
+      required: [username, password, full_name, role]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 100
+        password:
+          type: string
+          format: password
+          minLength: 8
+        full_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 20
+        role:
+          $ref: '#/components/schemas/UserRole'
+        linked_entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        extra_permissions:
+          type: array
+          items:
+            type: string
+
+    UserUpdateRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        role:
+          $ref: '#/components/schemas/UserRole'
+        linked_entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        extra_permissions:
+          type: array
+          items:
+            type: string
+        is_active:
+          type: boolean
+
+    # ---------------- Settings ----------------
+    SettingKey:
+      type: string
+      enum:
+        - center.info
+        - training.programs
+        - fees.schedule
+        - spending.limits
+        - alerts.config
+
+    SettingKeyInfo:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/SettingKey'
+        description:
+          type: string
+        configured:
+          type: boolean
+          description: true = đã có giá trị trong bảng settings.
+
+    SettingKeyListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettingKeyInfo'
+
+    SettingUpsertRequest:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: object
+          description: |
+            JSON payload theo schema của key:
+            - center.info: {name*, address?, phone?, email?, license_no?, director_name?}
+            - training.programs: {"<license_class>": {theory_hours, cabin_hours, dat_km, passing_score}}
+            - fees.schedule: {"<fee_code>": {name*, amount>=0}}
+            - spending.limits: {"<ROLE_CODE>": max_amount>=0}
+            - alerts.config: {vehicle_expiry_warn_days, cert_expiry_warn_days, health_check_months, cash_warn_amount}
+        description:
+          type: string
+          nullable: true
+
+    SettingResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            key:
+              $ref: '#/components/schemas/SettingKey'
+            value:
+              type: object
+            description:
+              type: string
+              nullable: true
+            updated_at:
+              type: string
+              format: date-time
+            configured:
+              type: boolean
+
+    # ---------------- Investors ----------------
+    Investor:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        full_name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        id_number:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        carryover_quota:
+          type: number
+          format: double
+          description: Phần lẻ lưu lượng — read-only, đổi qua quota flow.
+        joined_at:
+          type: string
+          format: date
+          nullable: true
+        is_active:
+          type: boolean
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    InvestorCreateRequest:
+      type: object
+      required: [code, full_name]
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        full_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 20
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        id_number:
+          type: string
+          maxLength: 20
+        address:
+          type: string
+        joined_at:
+          type: string
+          format: date
+        note:
+          type: string
+
+    InvestorUpdateRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        email:
+          type: string
+          format: email
+          maxLength: 150
+          nullable: true
+        id_number:
+          type: string
+          maxLength: 20
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        joined_at:
+          type: string
+          format: date
+          nullable: true
+        is_active:
+          type: boolean
+        note:
+          type: string
+          nullable: true
+
+    InvestorResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Investor'
+
+    InvestorListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Investor'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # ---------------- Vehicles ----------------
+    OwnershipType:
+      type: string
+      enum: [CENTER, INVESTOR, RENTED]
+
+    VehicleStatus:
+      type: string
+      enum: [ACTIVE, MAINTENANCE, INACTIVE]
+
+    DocEntry:
+      type: object
+      properties:
+        file_key:
+          type: string
+        title:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+        uploaded_at:
+          type: string
+          format: date-time
+        uploaded_by:
+          type: string
+          format: uuid
+
+    Vehicle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        plate_number:
+          type: string
+        license_class:
+          type: string
+        ownership_type:
+          $ref: '#/components/schemas/OwnershipType'
+        investor_id:
+          type: string
+          format: uuid
+          nullable: true
+        permit_no:
+          type: string
+          nullable: true
+        permit_expires_at:
+          type: string
+          format: date
+          nullable: true
+        inspection_expires_at:
+          type: string
+          format: date
+          nullable: true
+        insurance_expires_at:
+          type: string
+          format: date
+          nullable: true
+        rental_expires_at:
+          type: string
+          format: date
+          nullable: true
+        dat_imei:
+          type: string
+          nullable: true
+        dat_status:
+          type: string
+          nullable: true
+        inspection_step:
+          type: integer
+          minimum: 0
+          maximum: 5
+        status:
+          $ref: '#/components/schemas/VehicleStatus'
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DocEntry'
+        compliance:
+          type: object
+          description: Checklist tuân thủ (JSON tự do dạng object).
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    VehicleCreateRequest:
+      type: object
+      required: [plate_number, license_class, ownership_type]
+      properties:
+        plate_number:
+          type: string
+          maxLength: 20
+        license_class:
+          type: string
+          maxLength: 10
+        ownership_type:
+          $ref: '#/components/schemas/OwnershipType'
+        investor_id:
+          type: string
+          format: uuid
+          nullable: true
+        permit_no:
+          type: string
+          maxLength: 50
+        permit_expires_at:
+          type: string
+          format: date
+        inspection_expires_at:
+          type: string
+          format: date
+        insurance_expires_at:
+          type: string
+          format: date
+        rental_expires_at:
+          type: string
+          format: date
+        dat_imei:
+          type: string
+          maxLength: 30
+        dat_status:
+          type: string
+          maxLength: 20
+        status:
+          $ref: '#/components/schemas/VehicleStatus'
+        note:
+          type: string
+
+    VehicleUpdateRequest:
+      type: object
+      description: inspection_step không được phép — chỉ qua endpoint chuyên dụng.
+      properties:
+        plate_number:
+          type: string
+          maxLength: 20
+        license_class:
+          type: string
+          maxLength: 10
+        ownership_type:
+          $ref: '#/components/schemas/OwnershipType'
+        investor_id:
+          type: string
+          format: uuid
+          nullable: true
+        clear_investor:
+          type: boolean
+        permit_no:
+          type: string
+          maxLength: 50
+          nullable: true
+        permit_expires_at:
+          type: string
+          format: date
+        inspection_expires_at:
+          type: string
+          format: date
+        insurance_expires_at:
+          type: string
+          format: date
+        rental_expires_at:
+          type: string
+          format: date
+        dat_imei:
+          type: string
+          maxLength: 30
+          nullable: true
+        dat_status:
+          type: string
+          maxLength: 20
+          nullable: true
+        status:
+          $ref: '#/components/schemas/VehicleStatus'
+        compliance:
+          type: object
+        note:
+          type: string
+          nullable: true
+
+    InspectionTransitionRequest:
+      type: object
+      required: [step]
+      properties:
+        step:
+          type: integer
+          minimum: 0
+          maximum: 5
+        note:
+          type: string
+          maxLength: 500
+
+    VehicleResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Vehicle'
+
+    VehicleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vehicle'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    DownloadUrlResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            url:
+              type: string
+            expires_in:
+              type: integer
+              example: 900
+
+    # ---------------- Instructors ----------------
+    HistoryEntry:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+          format: uuid
+        note:
+          type: string
+
+    Instructor:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        full_name:
+          type: string
+        instructor_type:
+          type: string
+          enum: [THEORY, PRACTICE]
+        license_class:
+          type: string
+          nullable: true
+        vehicle_id:
+          type: string
+          format: uuid
+          nullable: true
+        cert_expires_at:
+          type: string
+          format: date
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        has_zalo:
+          type: boolean
+        employment_type:
+          type: string
+          enum: [OFFICIAL, CONTRACT, PARTTIME]
+          nullable: true
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        hired_at:
+          type: string
+          format: date
+          nullable: true
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DocEntry'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEntry'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    InstructorCreateRequest:
+      type: object
+      required: [code, full_name, instructor_type]
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        full_name:
+          type: string
+          maxLength: 150
+        instructor_type:
+          type: string
+          enum: [THEORY, PRACTICE]
+        license_class:
+          type: string
+          maxLength: 10
+        vehicle_id:
+          type: string
+          format: uuid
+          nullable: true
+        cert_expires_at:
+          type: string
+          format: date
+        phone:
+          type: string
+          maxLength: 20
+        has_zalo:
+          type: boolean
+        employment_type:
+          type: string
+          enum: [OFFICIAL, CONTRACT, PARTTIME]
+        hired_at:
+          type: string
+          format: date
+
+    InstructorUpdateRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        instructor_type:
+          type: string
+          enum: [THEORY, PRACTICE]
+        license_class:
+          type: string
+          maxLength: 10
+          nullable: true
+        vehicle_id:
+          type: string
+          format: uuid
+          nullable: true
+        clear_vehicle:
+          type: boolean
+        cert_expires_at:
+          type: string
+          format: date
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        has_zalo:
+          type: boolean
+        employment_type:
+          type: string
+          enum: [OFFICIAL, CONTRACT, PARTTIME]
+          nullable: true
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        hired_at:
+          type: string
+          format: date
+        history_note:
+          type: string
+          maxLength: 500
+          description: Ghi chú cho bản ghi lịch sử khi đổi status.
+
+    InstructorResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Instructor'
+
+    InstructorListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Instructor'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # ---------------- Alerts ----------------
+    VehicleAlert:
+      type: object
+      properties:
+        vehicle_id:
+          type: string
+          format: uuid
+        plate_number:
+          type: string
+        investor_id:
+          type: string
+          format: uuid
+          nullable: true
+        alert_type:
+          type: string
+          enum: [permit, inspection, insurance, rental]
+        expires_at:
+          type: string
+          format: date
+        days_left:
+          type: integer
+          description: Âm = đã hết hạn.
+
+    InstructorAlert:
+      type: object
+      properties:
+        instructor_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        full_name:
+          type: string
+        expires_at:
+          type: string
+          format: date
+        days_left:
+          type: integer
+
+    ResourceAlertsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            counts:
+              type: object
+              additionalProperties:
+                type: integer
+              description: |
+                Số lượng theo loại: vehicle_permit,
+                vehicle_inspection, vehicle_insurance,
+                vehicle_rental, instructor_cert.
+            vehicles:
+              type: array
+              items:
+                $ref: '#/components/schemas/VehicleAlert'
+            instructors:
+              type: array
+              items:
+                $ref: '#/components/schemas/InstructorAlert'
+
+    # ---------------- Courses (Sprint 2) ----------------
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        license_class:
+          type: string
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        target_students:
+          type: integer
+          nullable: true
+        program_snapshot:
+          type: object
+          description: |
+            Định mức đóng băng lúc tạo (theory_hours, cabin_hours,
+            dat_km, passing_score, license_class) — read-only.
+        training_plan:
+          $ref: '#/components/schemas/TrainingPlan'
+        report1_status:
+          type: string
+          enum: [SUBMITTED, APPROVED]
+          nullable: true
+        report1_submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        quota_locked:
+          type: boolean
+        status:
+          type: string
+          enum: [OPEN, CLOSED]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    TrainingPlan:
+      type: object
+      properties:
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainingPlanStage'
+
+    TrainingPlanStage:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [THEORY, CABIN, DAT, PRACTICE_YARD]
+        hours:
+          type: number
+          minimum: 0
+        km:
+          type: number
+          minimum: 0
+        start_at:
+          type: string
+          format: date
+        end_at:
+          type: string
+          format: date
+        note:
+          type: string
+
+    CreateCourseRequest:
+      type: object
+      required: [code, name, license_class]
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 200
+        license_class:
+          type: string
+          maxLength: 10
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        target_students:
+          type: integer
+          minimum: 1
+
+    UpdateCourseRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        license_class:
+          type: string
+          maxLength: 10
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        target_students:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum: [OPEN, CLOSED]
+
+    SetTrainingPlanRequest:
+      type: object
+      required: [stages]
+      properties:
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainingPlanStage'
+
+    CourseResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Course'
+
+    CourseListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Course'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    CourseStats:
+      type: object
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        target_students:
+          type: integer
+          nullable: true
+        enrolled_total:
+          type: integer
+        by_workflow_step:
+          type: object
+          additionalProperties:
+            type: integer
+          description: 'Đếm enrollment theo workflow_step 1–9.'
+        quota_locked:
+          type: boolean
+        allocated_slots:
+          type: integer
+        submitted_slots:
+          type: integer
+
+    CourseStatsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CourseStats'
+
+    # --------------- Quota Allocation (Sprint 2) ---------------
+    AllocationLine:
+      type: object
+      properties:
+        investor_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        full_name:
+          type: string
+        points:
+          type: integer
+          description: Số GV ACTIVE gắn xe còn hạn GP tập lái.
+        valid_instructors:
+          type: integer
+        prev_remainder:
+          type: number
+          description: Phần lẻ khóa trước (carryover_quota, 2 số lẻ).
+        share_raw:
+          type: number
+          description: Giá trị chính xác trước khi floor.
+        allocated_slots:
+          type: integer
+        next_remainder:
+          type: number
+          description: Phần lẻ chuyển kỳ sau (2 số lẻ).
+        submitted_slots:
+          type: integer
+          description: Chỉ có trong kết quả đã chốt.
+
+    QuotaPreview:
+      type: object
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        target_students:
+          type: integer
+        total_points:
+          type: integer
+        quota_locked:
+          type: boolean
+        computed_at:
+          type: string
+          format: date-time
+        preview_hash:
+          type: string
+          description: 'sha256 canonical của toàn bộ input phân bổ — gửi lại khi confirm.'
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllocationLine'
+
+    QuotaPreviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/QuotaPreview'
+
+    ConfirmQuotaRequest:
+      type: object
+      properties:
+        expected_total_points:
+          type: integer
+          description: |
+            Tùy chọn — total_points từ preview; lệch khi chốt →
+            409 CONFLICT (dữ liệu đã thay đổi).
+        preview_hash:
+          type: string
+          description: |
+            Tùy chọn — preview_hash từ response preview (sha256 của
+            toàn bộ input phân bổ). Lệch khi chốt → 409 CONFLICT.
+            Mạnh hơn expected_total_points: bắt được trường hợp điểm
+            từng NĐT đổi nhưng tổng giữ nguyên.
+
+    QuotaAllocation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        investor_id:
+          type: string
+          format: uuid
+        points:
+          type: number
+        prev_remainder:
+          type: number
+        allocated_slots:
+          type: integer
+        submitted_slots:
+          type: integer
+        next_remainder:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+
+    QuotaAllocationListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotaAllocation'
+
+    # ----------------- Report 1 (Sprint 2) -------------------
+    Report1Entry:
+      type: object
+      properties:
+        enrollment_id:
+          type: string
+          format: uuid
+        student_code:
+          type: string
+        full_name:
+          type: string
+        cccd_number:
+          type: string
+          nullable: true
+        birth_year:
+          type: integer
+          nullable: true
+        investor_id:
+          type: string
+          format: uuid
+          nullable: true
+        missing:
+          type: array
+          items:
+            type: string
+          description: Các mục hồ sơ còn thiếu.
+        complete:
+          type: boolean
+
+    Report1Preview:
+      type: object
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        course_code:
+          type: string
+        status:
+          type: string
+          enum: [SUBMITTED, APPROVED]
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        total_students:
+          type: integer
+        complete_count:
+          type: integer
+        incomplete_count:
+          type: integer
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report1Entry'
+
+    Report1PreviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Report1Preview'
+
+    # ----------------- Students (Sprint 2) -------------------
+    EkycInfo:
+      type: object
+      additionalProperties: true
+      description: |
+        Dữ liệu định danh điện tử — chỉ ghi qua luồng nghiệp vụ,
+        hệ thống không tự đánh dấu xác thực.
+
+    Student:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        full_name:
+          type: string
+        cccd_number:
+          type: string
+          nullable: true
+        birth_year:
+          type: integer
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        ekyc_info:
+          $ref: '#/components/schemas/EkycInfo'
+        violations:
+          type: array
+          items:
+            type: object
+          description: Vi phạm C08 (nếu có).
+        cccd_address_changed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateStudentRequest:
+      type: object
+      required: [code, full_name]
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        full_name:
+          type: string
+          maxLength: 150
+        cccd_number:
+          type: string
+          maxLength: 20
+        birth_year:
+          type: integer
+          minimum: 1900
+        phone:
+          type: string
+          maxLength: 20
+        address:
+          type: string
+        ekyc_info:
+          $ref: '#/components/schemas/EkycInfo'
+        cccd_address_changed:
+          type: boolean
+
+    UpdateStudentRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        cccd_number:
+          type: string
+          maxLength: 20
+        birth_year:
+          type: integer
+          minimum: 1900
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        ekyc_info:
+          $ref: '#/components/schemas/EkycInfo'
+        cccd_address_changed:
+          type: boolean
+
+    StudentResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Student'
+
+    StudentListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Student'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # --------------- Enrollments (Sprint 2) ------------------
+    # DocEntry schema đã có (xem phần Vehicles) — tái sử dụng.
+    Enrollment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        investor_id:
+          type: string
+          format: uuid
+          nullable: true
+        instructor_id:
+          type: string
+          format: uuid
+          nullable: true
+        contact_instructor_id:
+          type: string
+          format: uuid
+          nullable: true
+        health_check_date:
+          type: string
+          format: date
+          nullable: true
+        workflow_step:
+          type: integer
+          minimum: 1
+          maximum: 9
+          description: Hệ thống quản lý — FE không ghi trực tiếp.
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DocEntry'
+        progress:
+          type: object
+          description: Tiến độ hồ sơ — hệ thống quản lý.
+        cert_no:
+          type: string
+          nullable: true
+        report2_sent:
+          type: boolean
+        satisfaction_score:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateEnrollmentRequest:
+      type: object
+      required: [student_id, course_id]
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        investor_id:
+          type: string
+          format: uuid
+        instructor_id:
+          type: string
+          format: uuid
+        contact_instructor_id:
+          type: string
+          format: uuid
+        health_check_date:
+          type: string
+          format: date
+
+    UpdateEnrollmentRequest:
+      type: object
+      properties:
+        instructor_id:
+          type: string
+          format: uuid
+          nullable: true
+        clear_instructor:
+          type: boolean
+          description: 'true = bỏ gán giáo viên phụ trách.'
+        contact_instructor_id:
+          type: string
+          format: uuid
+          nullable: true
+        clear_contact_instructor:
+          type: boolean
+          description: 'true = bỏ gán giáo viên liên hệ.'
+        health_check_date:
+          type: string
+          format: date
+          nullable: true
+
+    EnrollmentResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Enrollment'
+
+    EnrollmentListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Enrollment'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    # ---------------- Sprint 3 schemas ----------------
+
+    TransitionRequest:
+      type: object
+      required: [to_step]
+      properties:
+        to_step:
+          type: integer
+          description: >-
+            Bước đích — chỉ các edge được đăng ký: 3 (từ 2), 4 (từ 3).
+            Bước 5–9 Sprint 4.
+        note:
+          type: string
+          maxLength: 500
+
+    ProgressRecord:
+      type: object
+      properties:
+        key: { type: string, description: 'Dedup key — idempotent import.' }
+        content: { type: string }
+        hours: { type: number }
+        km: { type: number }
+        result: { type: string }
+        source:
+          type: string
+          enum: [IMPORT_THEORY, IMPORT_DAT, SCHEDULE, MANUAL]
+        recorded_at: { type: string, format: date }
+        imported_at: { type: string, format: date-time }
+
+    ProgressDomain:
+      type: object
+      properties:
+        hours: { type: number }
+        km: { type: number }
+        result: { type: string }
+        source: { type: string }
+        updated_at: { type: string, format: date-time }
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressRecord'
+
+    Progress:
+      type: object
+      properties:
+        theory:
+          $ref: '#/components/schemas/ProgressDomain'
+        cabin:
+          $ref: '#/components/schemas/ProgressDomain'
+        dat:
+          $ref: '#/components/schemas/ProgressDomain'
+        practice:
+          $ref: '#/components/schemas/ProgressDomain'
+
+    ProgramRequirements:
+      type: object
+      description: 'Định mức đọc từ courses.program_snapshot (frozen).'
+      properties:
+        theory_hours: { type: number }
+        cabin_hours: { type: number }
+        dat_km: { type: number }
+        passing_score: { type: number }
+
+    DomainStatus:
+      type: object
+      properties:
+        required_hours: { type: number }
+        required_km: { type: number }
+        actual_hours: { type: number }
+        actual_km: { type: number }
+        missing_hours: { type: number }
+        missing_km: { type: number }
+        met: { type: boolean }
+        result: { type: string }
+
+    ProgressView:
+      type: object
+      properties:
+        enrollment_id: { type: string, format: uuid }
+        student_code: { type: string }
+        full_name: { type: string }
+        workflow_step: { type: integer }
+        requirements:
+          $ref: '#/components/schemas/ProgramRequirements'
+        domains:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DomainStatus'
+        missing:
+          type: array
+          items: { type: string }
+          description: 'Domain keys chưa đạt định mức.'
+        ready_for_exam:
+          type: boolean
+          description: 'View only — XTN thực tế Sprint 4.'
+        progress:
+          $ref: '#/components/schemas/Progress'
+
+    ProgressViewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ProgressView'
+
+    ProgressViewListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressView'
+
+    DomainStat:
+      type: object
+      properties:
+        completed: { type: integer }
+        uncompleted: { type: integer }
+
+    CourseProgressStats:
+      type: object
+      properties:
+        course_id: { type: string, format: uuid }
+        total: { type: integer }
+        domains:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DomainStat'
+        ready_for_exam: { type: integer }
+
+    CourseProgressStatsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CourseProgressStats'
+
+    ImportUploadRequest:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 'xlsx tối đa 10MB / 5000 dòng.'
+
+    ImportRowError:
+      type: object
+      properties:
+        row: { type: integer }
+        column: { type: string }
+        message: { type: string }
+
+    ImportReport:
+      type: object
+      properties:
+        importer: { type: string }
+        sheet: { type: string }
+        file_hash: { type: string, description: 'sha256 của file.' }
+        preview: { type: boolean }
+        total_rows: { type: integer }
+        valid_count: { type: integer }
+        invalid_count: { type: integer }
+        applied: { type: integer }
+        skipped_duplicates: { type: integer }
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRowError'
+
+    ImportReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ImportReport'
+
+    Schedule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        schedule_type:
+          type: string
+          enum: [CABIN, DAT, PRACTICE_YARD]
+        course_id: { type: string, format: uuid }
+        vehicle_id: { type: string, format: uuid, nullable: true }
+        instructor_id: { type: string, format: uuid, nullable: true }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time, nullable: true }
+        meta: { type: object }
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participant'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Participant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        schedule_id: { type: string, format: uuid }
+        enrollment_id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [REGISTERED, ATTENDED, ABSENT, CANCELLED]
+        result_meta:
+          type: object
+          description: 'hours/km/result ghi nhận theo đợt.'
+        created_at: { type: string, format: date-time }
+
+    CreateScheduleRequest:
+      type: object
+      required: [schedule_type, course_id, start_at]
+      properties:
+        schedule_type:
+          type: string
+          enum: [CABIN, DAT, PRACTICE_YARD]
+        course_id: { type: string, format: uuid }
+        vehicle_id: { type: string, format: uuid }
+        instructor_id: { type: string, format: uuid }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        meta: { type: object }
+
+    UpdateScheduleRequest:
+      type: object
+      properties:
+        vehicle_id: { type: string, format: uuid }
+        clear_vehicle: { type: boolean }
+        instructor_id: { type: string, format: uuid }
+        clear_instructor: { type: boolean }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        clear_end_at: { type: boolean }
+        meta: { type: object }
+
+    AddParticipantRequest:
+      type: object
+      required: [enrollment_id]
+      properties:
+        enrollment_id: { type: string, format: uuid }
+
+    UpdateParticipantRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [REGISTERED, ATTENDED, ABSENT, CANCELLED]
+        result_meta:
+          type: object
+
+    ScheduleResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Schedule'
+
+    ScheduleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Schedule'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    ParticipantResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Participant'
+
+    AlertItem:
+      type: object
+      properties:
+        enrollment_id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        student_code: { type: string }
+        full_name: { type: string }
+        course_id: { type: string, format: uuid }
+        detail: { type: string }
+        missing:
+          type: array
+          items: { type: string }
+        due_date: { type: string, format: date }
+
+    StudentAlerts:
+      type: object
+      properties:
+        summary:
+          type: object
+          additionalProperties: { type: integer }
+          description: 'group_key → số lượng cảnh báo.'
+        groups:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/AlertItem'
+        generated_at: { type: string, format: date-time }
+
+    StudentAlertsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StudentAlerts'
+
+    # ==================== EXAM — SPRINT 4 ====================
+
+    ExamSessionType:
+      type: string
+      enum: [GRADUATION, OFFICIAL_EXAM]
+      description: GRADUATION = kỳ xét tốt nghiệp; OFFICIAL_EXAM = kỳ sát hạch chính thức.
+
+    ExamSessionStatus:
+      type: string
+      enum: [PLANNED, OPEN, CONFIRMED, CANCELLED]
+      description: >
+        PLANNED → OPEN → CONFIRMED (chốt — chỉ qua endpoint confirm,
+        áp dụng workflow transitions); PLANNED/OPEN → CANCELLED,
+        CANCELLED → PLANNED.
+
+    ExamSession:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        session_type:
+          $ref: '#/components/schemas/ExamSessionType'
+        code: { type: string }
+        exam_date: { type: string, format: date }
+        reg_date:
+          type: string
+          format: date
+          description: Ngày/hạn đăng ký sát hạch.
+        location: { type: string }
+        status:
+          $ref: '#/components/schemas/ExamSessionStatus'
+        meta:
+          type: object
+          description: '`course_id` của kỳ GRADUATION lưu tại `meta.course_id`.'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateExamSessionRequest:
+      type: object
+      required: [session_type, code]
+      properties:
+        session_type:
+          $ref: '#/components/schemas/ExamSessionType'
+        code: { type: string, maxLength: 50 }
+        exam_date: { type: string, format: date }
+        reg_date: { type: string, format: date }
+        location: { type: string, maxLength: 200 }
+        course_id:
+          type: string
+          format: uuid
+          description: Bắt buộc với GRADUATION (nguồn danh sách xét).
+
+    UpdateExamSessionRequest:
+      type: object
+      properties:
+        code: { type: string, maxLength: 50 }
+        exam_date: { type: string, format: date }
+        reg_date: { type: string, format: date }
+        location: { type: string, maxLength: 200 }
+        status:
+          $ref: '#/components/schemas/ExamSessionStatus'
+          description: Chỉ PLANNED↔OPEN/→CANCELLED; CONFIRMED qua confirm endpoint.
+
+    ExamResultStatus:
+      type: string
+      enum: [PASS, FAIL]
+      description: Ghi verbatim — hệ thống không suy diễn công thức đạt.
+
+    PartScore:
+      type: object
+      description: Điểm/kết quả một phần thi — key phần thi là tên nội bộ.
+      properties:
+        score: { type: number }
+        result:
+          $ref: '#/components/schemas/ExamResultStatus'
+
+    RetainedPart:
+      type: object
+      description: Kết quả phần thi được bảo lưu (hiệu lực 12 tháng).
+      properties:
+        part: { type: string }
+        result:
+          $ref: '#/components/schemas/ExamResultStatus'
+        recorded_at: { type: string, format: date }
+        session_id: { type: string, format: uuid }
+
+    ExamCandidate:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        enrollment_id: { type: string, format: uuid }
+        sbd:
+          type: string
+          description: Số báo danh.
+        exam_parts:
+          type: string
+          description: 'Danh sách phần thi (CSV) — thi lại chỉ phần cần thi.'
+        scores:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PartScore'
+        retained_results:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/RetainedPart'
+        fee_amount: { type: integer, format: int64 }
+        fee_paid: { type: integer, format: int64 }
+        result_status:
+          $ref: '#/components/schemas/ExamResultStatus'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    EligibilityResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ELIGIBLE, INELIGIBLE, UNDETERMINED]
+          description: UNDETERMINED khi thiếu quy tắc/dữ liệu cần thiết.
+        reasons:
+          type: array
+          items: { type: string }
+          description: Lý do không đủ điều kiện / thiếu dữ liệu.
+
+    ExamCandidateView:
+      allOf:
+        - $ref: '#/components/schemas/ExamCandidate'
+        - type: object
+          properties:
+            student_code: { type: string }
+            full_name: { type: string }
+            course_id: { type: string, format: uuid }
+            course_code: { type: string }
+            session_type:
+              $ref: '#/components/schemas/ExamSessionType'
+            eligibility:
+              $ref: '#/components/schemas/EligibilityResult'
+
+    AddExamCandidateRequest:
+      type: object
+      required: [enrollment_id]
+      properties:
+        enrollment_id: { type: string, format: uuid }
+        exam_parts:
+          type: array
+          items: { type: string }
+          description: 'Thi lại: phần thi đăng ký lại (subset của phần cần thi lại).'
+
+    UpdateExamCandidateRequest:
+      type: object
+      properties:
+        exam_parts:
+          type: array
+          items: { type: string }
+
+    SetExamResultRequest:
+      type: object
+      required: [result_status]
+      properties:
+        result_status:
+          $ref: '#/components/schemas/ExamResultStatus'
+        scores:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PartScore'
+        exam_parts:
+          type: array
+          items: { type: string }
+
+    EligibilityPreviewRow:
+      type: object
+      properties:
+        enrollment_id: { type: string, format: uuid }
+        student_code: { type: string }
+        full_name: { type: string }
+        workflow_step: { type: integer }
+        eligibility:
+          $ref: '#/components/schemas/EligibilityResult'
+
+    EligibilityPreview:
+      type: object
+      properties:
+        session_id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid }
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibilityPreviewRow'
+
+    ExamSessionStats:
+      type: object
+      properties:
+        session_id: { type: string, format: uuid }
+        session_type:
+          $ref: '#/components/schemas/ExamSessionType'
+        status:
+          $ref: '#/components/schemas/ExamSessionStatus'
+        total_candidates: { type: integer }
+        with_sbd: { type: integer }
+        with_result: { type: integer }
+        pass: { type: integer }
+        fail: { type: integer }
+        total_fee: { type: integer, format: int64 }
+        total_paid: { type: integer, format: int64 }
+        total_debt: { type: integer, format: int64 }
+
+    ExamFeeRow:
+      type: object
+      properties:
+        candidate_id: { type: string, format: uuid }
+        enrollment_id: { type: string, format: uuid }
+        student_code: { type: string }
+        full_name: { type: string }
+        fee_amount: { type: integer, format: int64 }
+        fee_paid: { type: integer, format: int64 }
+        debt: { type: integer, format: int64 }
+
+    ExamFeeSummary:
+      type: object
+      properties:
+        session_id: { type: string, format: uuid }
+        total_fee: { type: integer, format: int64 }
+        total_paid: { type: integer, format: int64 }
+        total_debt: { type: integer, format: int64 }
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamFeeRow'
+
+    PayExamFeeRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+        payment_method: { type: string, maxLength: 20 }
+        paid_by: { type: string, maxLength: 150 }
+        reference:
+          type: string
+          maxLength: 100
+          description: Idempotency key — số phiếu thu/mã giao dịch; trùng → 409.
+
+    FinancialTransaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tx_type:
+          type: string
+          enum: [SUBMISSION, EXAM_FEE, VEHICLE_INVOICE, EXPENSE, SALARY]
+        direction: { type: string, enum: [IN, OUT] }
+        amount: { type: integer, format: int64 }
+        payment_method: { type: string }
+        paid_by: { type: string }
+        ref_type: { type: string }
+        ref_id: { type: string, format: uuid }
+        approval_status: { type: string }
+        details: { type: object }
+        created_at: { type: string, format: date-time }
+
+    Report2Entry:
+      type: object
+      properties:
+        enrollment_id: { type: string, format: uuid }
+        student_code: { type: string }
+        full_name: { type: string }
+        cert_no: { type: string }
+        graduated:
+          type: boolean
+          description: Đã PASS trong một kỳ GRADUATION.
+        missing:
+          type: array
+          items: { type: string }
+          description: Hồ sơ còn thiếu (quy tắc Báo cáo 1).
+        sent: { type: boolean }
+        eligible:
+          type: boolean
+          description: graduated && !sent — đủ điều kiện đưa vào BC2.
+
+    Report2Preview:
+      type: object
+      properties:
+        course_id: { type: string, format: uuid }
+        total: { type: integer }
+        eligible_count: { type: integer }
+        sent_count: { type: integer }
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report2Entry'
+
+    CertificateView:
+      type: object
+      properties:
+        enrollment_id: { type: string, format: uuid }
+        student_code: { type: string }
+        full_name: { type: string }
+        cert_no: { type: string }
+        report2_sent: { type: boolean }
+        graduated: { type: boolean }
+        workflow_step: { type: integer }
+
+    IssueCertificateRequest:
+      type: object
+      required: [cert_no]
+      properties:
+        cert_no:
+          type: string
+          maxLength: 50
+          description: Số chứng chỉ do người dùng nhập — duy nhất toàn hệ thống.
+
+    ExamRetakeEntry:
+      type: object
+      properties:
+        candidate_id: { type: string, format: uuid }
+        enrollment_id: { type: string, format: uuid }
+        student_code: { type: string }
+        full_name: { type: string }
+        parts_to_retake:
+          type: array
+          items: { type: string }
+        retained_valid:
+          type: array
+          items: { type: string }
+          description: Phần thi PASS còn bảo lưu (< 12 tháng).
+        retained_expired:
+          type: array
+          items: { type: string }
+
+    ExamSessionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ExamSession'
+
+    ExamSessionListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamSession'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    ExamSessionStatsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ExamSessionStats'
+
+    EligibilityPreviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EligibilityPreview'
+
+    ExamCandidateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ExamCandidate'
+
+    ExamCandidateListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamCandidateView'
+
+    ExamFeeSummaryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ExamFeeSummary'
+
+    TransactionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FinancialTransaction'
+
+    TransactionListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinancialTransaction'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    Report2PreviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Report2Preview'
+
+    CertificateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CertificateView'
+
+    CertificateListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateView'
+
+    ExamRetakeListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamRetakeEntry'
+
+    ExamHistoryResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamCandidateView'
+
+    # ============================ FINANCE / DASHBOARD (Sprint 5) ============================
+    # FinancialTransaction schema đã khai báo ở phần Sprint 4 (dùng
+    # chung); approval_status enum: PENDING | PARTIAL | PAID |
+    # APPROVED | CANCELLED.
+
+    PaymentEntry:
+      type: object
+      properties:
+        amount: {type: integer, format: int64}
+        payment_method: {type: string}
+        paid_by: {type: string}
+        reference: {type: string}
+        paid_at: {type: string, format: date-time}
+        actor_id: {type: string, format: uuid}
+
+    SubmissionDetails:
+      type: object
+      properties:
+        course_id: {type: string, format: uuid}
+        course_code: {type: string}
+        enrollment_ids:
+          type: array
+          items: {type: string, format: uuid}
+        fee_per_student: {type: integer, format: int64}
+        fee_configured:
+          type: boolean
+          description: false khi fees.schedule.SUBMISSION_FEE chưa
+            cấu hình (không bịa phí)
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentEntry'
+        note: {type: string}
+
+    SubmissionView:
+      allOf:
+        - $ref: '#/components/schemas/FinancialTransaction'
+        - type: object
+          properties:
+            investor_code: {type: string}
+            investor_name: {type: string}
+            paid_amount:
+              type: integer
+              format: int64
+              description: thực thu = sum(details.payments[].amount)
+            outstanding: {type: integer, format: int64}
+
+    CreateSubmissionRequest:
+      type: object
+      required: [investor_id, course_id, enrollment_ids]
+      properties:
+        investor_id: {type: string, format: uuid}
+        course_id: {type: string, format: uuid}
+        enrollment_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {type: string, format: uuid}
+        note: {type: string, maxLength: 500}
+
+    PaymentRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: {type: integer, format: int64, minimum: 1}
+        payment_method: {type: string, enum: [CASH, TRANSFER]}
+        paid_by: {type: string, maxLength: 150}
+        reference:
+          type: string
+          maxLength: 100
+          description: idempotency key — trùng trên cùng phiếu → 409
+
+    VehicleInvoiceDetails:
+      type: object
+      properties:
+        kind: {type: string, enum: [FUEL, REPAIR]}
+        invoice_no: {type: string}
+        supplier: {type: string}
+        invoice_date: {type: string, format: date}
+        investor_id: {type: string, format: uuid}
+        description: {type: string}
+        file_key: {type: string, description: MinIO object key}
+
+    InvoiceView:
+      allOf:
+        - $ref: '#/components/schemas/FinancialTransaction'
+        - type: object
+          properties:
+            plate_number: {type: string}
+            investor_name: {type: string}
+            investor_id: {type: string, format: uuid}
+
+    CreateInvoiceRequest:
+      type: object
+      required: [vehicle_id, kind, invoice_no, amount, payment_method]
+      properties:
+        vehicle_id: {type: string, format: uuid}
+        kind: {type: string, enum: [FUEL, REPAIR]}
+        invoice_no: {type: string, maxLength: 50}
+        supplier: {type: string, maxLength: 150}
+        invoice_date: {type: string, format: date}
+        amount: {type: integer, format: int64, minimum: 1}
+        payment_method: {type: string, enum: [CASH, TRANSFER]}
+        paid_by: {type: string, maxLength: 150}
+        description: {type: string, maxLength: 500}
+
+    ReconcileRow:
+      type: object
+      properties:
+        candidate_id: {type: string, format: uuid}
+        enrollment_id: {type: string, format: uuid}
+        student_code: {type: string}
+        full_name: {type: string}
+        session_id: {type: string, format: uuid}
+        session_code: {type: string}
+        fee_amount: {type: integer, format: int64}
+        fee_paid: {type: integer, format: int64}
+        tx_sum: {type: integer, format: int64}
+        mismatch:
+          type: integer
+          format: int64
+          description: fee_paid − tx_sum; ≠0 = bất nhất dữ liệu
+
+    ReconcileSummary:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconcileRow'
+        candidates: {type: integer}
+        mismatched: {type: integer}
+        total_fee: {type: integer, format: int64}
+        total_paid: {type: integer, format: int64}
+        total_tx_sum: {type: integer, format: int64}
+        total_debt: {type: integer, format: int64}
+
+    FinancialAlert:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [cash_over_threshold, pending_approval,
+                 exam_fee_debt, submission_outstanding]
+        severity: {type: string, enum: [info, warning]}
+        entity_id: {type: string, format: uuid}
+        entity_type: {type: string}
+        amount: {type: integer, format: int64}
+        threshold: {type: integer, format: int64}
+        ref_code: {type: string}
+        count: {type: integer}
+        message: {type: string}
+        created_at: {type: string, format: date-time}
+
+    ExpenseRow:
+      type: object
+      properties:
+        kind: {type: string}
+        count: {type: integer}
+        total: {type: integer, format: int64}
+
+    FinanceSummary:
+      type: object
+      properties:
+        total_in:
+          type: integer
+          format: int64
+          description: tổng giao dịch IN ghi nhận hợp lệ
+        total_out: {type: integer, format: int64}
+        exam_fee_collected: {type: integer, format: int64}
+        exam_fee_debt: {type: integer, format: int64}
+        submission_expected: {type: integer, format: int64}
+        submission_paid: {type: integer, format: int64}
+        submission_count: {type: integer}
+        invoice_fuel: {type: integer, format: int64}
+        invoice_repair: {type: integer, format: int64}
+        expense_by_kind:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseRow'
+
+    ResourceStats:
+      type: object
+      properties:
+        investors_total: {type: integer}
+        investors_active: {type: integer}
+        vehicles_total: {type: integer}
+        vehicles_active: {type: integer}
+        vehicles_expiring: {type: integer}
+        instructors_total: {type: integer}
+        instructors_active: {type: integer}
+        instructor_certs_expiring: {type: integer}
+
+    TrainingStats:
+      type: object
+      properties:
+        courses_total: {type: integer}
+        courses_active: {type: integer}
+        students_total:
+          type: integer
+          description: hồ sơ học viên (khác lượt ghi danh)
+        enrollments_total:
+          type: integer
+          description: lượt ghi danh
+        by_license_class:
+          type: object
+          additionalProperties: {type: integer}
+        by_workflow_step:
+          type: object
+          additionalProperties: {type: integer}
+          description: enrollments theo bước 1–9
+        quota_allocated: {type: integer}
+        quota_submitted: {type: integer}
+        report1_submitted: {type: integer}
+        report1_approved: {type: integer}
+        report2_sent: {type: integer}
+        dossier_incomplete: {type: integer}
+        health_check_expired: {type: integer}
+        step9_waiting: {type: integer}
+
+    ExamStats:
+      type: object
+      properties:
+        graduation_sessions: {type: integer}
+        official_sessions: {type: integer}
+        confirmed_sessions: {type: integer}
+        attempts:
+          type: integer
+          description: lượt thi (candidate rows OFFICIAL_EXAM)
+        unique_students: {type: integer}
+        pass: {type: integer}
+        fail: {type: integer}
+        no_result: {type: integer}
+        retake: {type: integer}
+        waiting_license: {type: integer}
+
+    PassRateRow:
+      type: object
+      properties:
+        session_id: {type: string, format: uuid}
+        session_code: {type: string}
+        license_class: {type: string}
+        candidates: {type: integer}
+        pass: {type: integer}
+        fail: {type: integer}
+        pass_rate:
+          type: number
+          nullable: true
+          description: pass/(pass+fail)×100 — null khi chưa có kết quả
+
+    QuotaRow:
+      type: object
+      properties:
+        course_id: {type: string, format: uuid}
+        course_code: {type: string}
+        investor_id: {type: string, format: uuid}
+        allocated_slots: {type: integer}
+        submitted_slots: {type: integer}
+
+    InvestorDashboard:
+      type: object
+      properties:
+        vehicles:
+          $ref: '#/components/schemas/ResourceStats'
+        students: {type: integer}
+        enrollments: {type: integer}
+        quota:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotaRow'
+        submissions: {type: integer}
+        submissions_expected: {type: integer, format: int64}
+        submissions_paid: {type: integer, format: int64}
+        submissions_outstanding: {type: integer, format: int64}
+
+    TeacherDashboard:
+      type: object
+      properties:
+        assigned_students: {type: integer}
+        upcoming_sessions_7d: {type: integer}
+        by_workflow_step:
+          type: object
+          additionalProperties: {type: integer}
+
+    StudentDashboard:
+      type: object
+      properties:
+        enrollments: {type: integer}
+        step_min: {type: integer}
+        step_max: {type: integer}
+        candidates: {type: integer}
+        fee_amount: {type: integer, format: int64}
+        fee_paid: {type: integer, format: int64}
+        fee_debt: {type: integer, format: int64}
+
+    # ---- envelope wrappers ----
+
+    SubmissionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SubmissionView'
+
+    SubmissionListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionView'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    ReconcileResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ReconcileSummary'
+
+    InvoiceResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InvoiceView'
+
+    InvoiceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceView'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    FinancialAlertListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinancialAlert'
+
+    FinanceReportResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FinanceSummary'
+
+    DashboardOverviewResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            resources:
+              $ref: '#/components/schemas/ResourceStats'
+            training:
+              $ref: '#/components/schemas/TrainingStats'
+
+    DashboardTrainingResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TrainingStats'
+
+    DashboardExamResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            stats:
+              $ref: '#/components/schemas/ExamStats'
+            pass_rate:
+              type: array
+              items:
+                $ref: '#/components/schemas/PassRateRow'
+
+    InvestorDashboardResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/InvestorDashboard'
+
+    TeacherDashboardResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TeacherDashboard'
+
+    StudentDashboardResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/StudentDashboard'

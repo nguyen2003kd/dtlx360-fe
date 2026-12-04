@@ -2,6 +2,7 @@ import type { EntityKey, RecordRow, Records, AllocationLock } from './domain';
 import { initialSettings, usePreviewStore, type Audit, type Settings } from './preview-store';
 import { EMPTY_RECORDS } from './domain';
 import { sampleRecords } from './demo-fixtures';
+import { useAuthStore } from '@/stores/auth';
 
 export interface TrainingSnapshot {
   records: Records;
@@ -80,3 +81,8 @@ export const demoTrainingRepository: TrainingRepository = {
 };
 // Deliberately mock-only until a real API contract is provided.
 export const trainingRepository: TrainingRepository = demoTrainingRepository;
+
+// Isolate transient prototype records across real login/logout boundaries.
+useAuthStore.subscribe((state, previous) => {
+  if (state.sessionVersion !== previous.sessionVersion) usePreviewStore.getState().reset();
+});

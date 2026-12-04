@@ -69,8 +69,13 @@ export function DataTable<T>({
           </span>
         </div>
       </div>
-      <div className="ops-table-scroll">
-        <table>
+      <div
+        className="ops-table-scroll"
+        role="region"
+        aria-label="Bảng dữ liệu, cuộn ngang để xem thêm"
+        tabIndex={0}
+      >
+        <table aria-label="Danh sách bản ghi">
           <thead>
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
@@ -88,7 +93,7 @@ export function DataTable<T>({
                     }
                   >
                     {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                      <button onClick={header.column.getToggleSortingHandler()}>
+                      <button type="button" onClick={header.column.getToggleSortingHandler()}>
                         {flexRender(header.column.columnDef.header, header.getContext())}
                         {header.column.getIsSorted() === 'asc' ? (
                           <ArrowUp size={13} />

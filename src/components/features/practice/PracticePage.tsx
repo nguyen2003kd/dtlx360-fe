@@ -59,7 +59,7 @@ import './practice.css';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { parseBank, TOPICS, type Question } from './domain';
 type Mode = 'home' | 'study' | 'exam' | 'history' | ReferenceMode;
 type History = {
