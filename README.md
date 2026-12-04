@@ -15,16 +15,16 @@ Sao chép `.env.example` thành `.env.local` và cập nhật cấu hình. Dev s
 
 ## Scripts
 
-| Command | Purpose |
-| --- | --- |
-| npm run dev | Vite development server |
-| npm run build | TypeScript check + production bundle |
-| npm run preview | Preview production bundle |
-| npm run typecheck | TypeScript validation |
-| npm run lint | ESLint |
-| npm run format | Prettier |
-| npm run test | Vitest |
-| npm run gen:api | Generate React Query API client from OpenAPI |
+| Command           | Purpose                                      |
+| ----------------- | -------------------------------------------- |
+| npm run dev       | Vite development server                      |
+| npm run build     | TypeScript check + production bundle         |
+| npm run preview   | Preview production bundle                    |
+| npm run typecheck | TypeScript validation                        |
+| npm run lint      | ESLint                                       |
+| npm run format    | Prettier                                     |
+| npm run test      | Vitest                                       |
+| npm run gen:api   | Generate React Query API client from OpenAPI |
 
 ## Architecture
 

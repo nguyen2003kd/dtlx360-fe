@@ -4,5 +4,12 @@ import { Toaster } from 'sonner';
 import { queryClient } from '@/lib/query-client';
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
 export function AppProviders({ children }: { children: ReactNode }) {
-  return <ErrorBoundary><QueryClientProvider client={queryClient}>{children}<Toaster position="top-right" richColors /></QueryClientProvider></ErrorBoundary>;
+  return (
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        <Toaster position="top-right" richColors />
+      </QueryClientProvider>
+    </ErrorBoundary>
+  );
 }

@@ -1,11 +1,28 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, SOCIAL_IMAGE_PATH, normalizeSiteUrl, isPublicPage, pageTitle, robotsDirective, structuredData } from '@/lib/seo';
+import {
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+  SITE_NAME,
+  SOCIAL_IMAGE_PATH,
+  normalizeSiteUrl,
+  isPublicPage,
+  pageTitle,
+  robotsDirective,
+  structuredData,
+} from '@/lib/seo';
 
 function setMeta(attribute: 'name' | 'property', key: string, content: string | null) {
   let node = document.head.querySelector<HTMLMetaElement>('meta[' + attribute + '="' + key + '"]');
-  if (content === null) { node?.remove(); return; }
-  if (!node) { node = document.createElement('meta'); node.setAttribute(attribute, key); document.head.append(node); }
+  if (content === null) {
+    node?.remove();
+    return;
+  }
+  if (!node) {
+    node = document.createElement('meta');
+    node.setAttribute(attribute, key);
+    document.head.append(node);
+  }
   node.content = content;
 }
 export function RouteSeo() {
@@ -33,11 +50,23 @@ export function RouteSeo() {
     // Initial canonical and structured data are provided by the HTML build.
     let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (home && origin) {
-      if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
+      if (!canonical) {
+        canonical = document.createElement('link');
+        canonical.rel = 'canonical';
+        document.head.append(canonical);
+      }
       canonical.href = origin + '/';
     } else canonical?.remove();
     let schema = document.head.querySelector<HTMLScriptElement>('#dtlx-seo-schema');
-    if (home && origin) { if (!schema) { schema = document.createElement('script'); schema.id = 'dtlx-seo-schema'; schema.type = 'application/ld+json'; document.head.append(schema); } schema.textContent = JSON.stringify(structuredData(origin)); } else schema?.remove();
+    if (home && origin) {
+      if (!schema) {
+        schema = document.createElement('script');
+        schema.id = 'dtlx-seo-schema';
+        schema.type = 'application/ld+json';
+        document.head.append(schema);
+      }
+      schema.textContent = JSON.stringify(structuredData(origin));
+    } else schema?.remove();
   }, [pathname]);
   return null;
 }

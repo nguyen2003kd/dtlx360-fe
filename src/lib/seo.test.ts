@@ -1,17 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSiteUrl, robotsDirective, robotsTxt, sitemapXml, structuredData, pageTitle, verificationToken, HOME_TITLE, PRIVATE_ROBOTS, PUBLIC_ROBOTS } from './seo';
+import {
+  normalizeSiteUrl,
+  robotsDirective,
+  robotsTxt,
+  sitemapXml,
+  structuredData,
+  pageTitle,
+  verificationToken,
+  HOME_TITLE,
+  PRIVATE_ROBOTS,
+  PUBLIC_ROBOTS,
+} from './seo';
 describe('SEO configuration', () => {
   const origin = 'https://dtlx.example.com';
   it('normalizes a valid HTTPS deployment origin', () => {
     expect(normalizeSiteUrl(' https://DTLX.example.com/ ')).toBe(origin);
   });
-  it.each(['', 'http://example.com', 'https://localhost', 'https://127.0.0.1', 'https://app.local', 'https://example.com:5173', 'https://example.com/admin', 'https://example.com/?q=1', 'https://user:pass@example.com'])('rejects invalid or non-public origin %s', (url) => {
+  it.each([
+    '',
+    'http://example.com',
+    'https://localhost',
+    'https://127.0.0.1',
+    'https://app.local',
+    'https://example.com:5173',
+    'https://example.com/admin',
+    'https://example.com/?q=1',
+    'https://user:pass@example.com',
+  ])('rejects invalid or non-public origin %s', (url) => {
     expect(normalizeSiteUrl(url)).toBeNull();
   });
   it('indexes only the real public home route when configured', () => {
     expect(robotsDirective('/', true)).toBe(PUBLIC_ROBOTS);
     expect(robotsDirective('/', false)).toBe(PRIVATE_ROBOTS);
-    for (const route of ['/admin', '/admin/users', '/preview', '/preview/overview', '/login', '/practice', '/403', '/404', '/500', '/unknown']) expect(robotsDirective(route, true)).toBe(PRIVATE_ROBOTS);
+    for (const route of [
+      '/admin',
+      '/admin/users',
+      '/preview',
+      '/preview/overview',
+      '/login',
+      '/practice',
+      '/403',
+      '/404',
+      '/500',
+      '/unknown',
+    ])
+      expect(robotsDirective(route, true)).toBe(PRIVATE_ROBOTS);
   });
   it('creates an absolute sitemap without private routes or invented URLs', () => {
     const xml = sitemapXml(origin, true);

@@ -22,7 +22,20 @@ describe('admin route policy', () => {
     expect(adminReturnPath('/admin')).toBe('/admin');
     expect(adminReturnPath('/admin/students?search=test')).toBe('/admin/students?search=test');
   });
-  it.each([undefined, null, '/', '/login', '/admin/login', '/admin/login?next=x', '//example.com', 'https://example.com', '/admin/../login', '/admin/%2e%2e', '/admin\\evil', '/admin/LOGIN'])('rejects unsafe return path %s', value => {
+  it.each([
+    undefined,
+    null,
+    '/',
+    '/login',
+    '/admin/login',
+    '/admin/login?next=x',
+    '//example.com',
+    'https://example.com',
+    '/admin/../login',
+    '/admin/%2e%2e',
+    '/admin\\evil',
+    '/admin/LOGIN',
+  ])('rejects unsafe return path %s', (value) => {
     expect(adminReturnPath(value)).toBe('/admin');
   });
   it('excludes the admin login from public indexing', () => {

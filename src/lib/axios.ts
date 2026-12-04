@@ -8,10 +8,17 @@ apiClient.interceptors.request.use((config) => {
   if (token) config.headers.set('Authorization', 'Bearer ' + token);
   return config;
 });
-apiClient.interceptors.response.use((response) => response, (error: unknown) => {
-  if (axios.isAxiosError(error) && error.response?.status === 401 && useAuthStore.getState().session) {
-    useAuthStore.getState().resetStore();
-    queryClient.clear();
-  }
-  return Promise.reject(error);
-});
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      useAuthStore.getState().session
+    ) {
+      useAuthStore.getState().resetStore();
+      queryClient.clear();
+    }
+    return Promise.reject(error);
+  },
+);

@@ -1,6 +1,7 @@
 export const SITE_NAME = 'DTLX360';
 export const HOME_TITLE = 'Ôn thi GPLX 600 câu hỏi, thi thử sát hạch | DTLX360';
-export const HOME_DESCRIPTION = 'Ôn thi giấy phép lái xe trực tuyến với bộ 600 câu hỏi, 60 câu điểm liệt, thi thử theo hạng GPLX và hướng dẫn sa hình, đường trường. Học ngay không cần đăng nhập.';
+export const HOME_DESCRIPTION =
+  'Ôn thi giấy phép lái xe trực tuyến với bộ 600 câu hỏi, 60 câu điểm liệt, thi thử theo hạng GPLX và hướng dẫn sa hình, đường trường. Học ngay không cần đăng nhập.';
 export const SOCIAL_IMAGE_PATH = '/og-image.jpg';
 export const LOGO_PATH = '/practice/v16j/img/logo-t51.jpg';
 export const PRIVATE_ROBOTS = 'noindex, nofollow';
@@ -11,14 +12,26 @@ export function normalizeSiteUrl(value: string | undefined): string | null {
   try {
     const url = new URL(value?.trim() || '');
     const host = url.hostname.toLowerCase();
-    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
-        url.pathname !== '/' || url.search || url.hash ||
-        !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/i.test(host) ||
-        /\.(?:localhost|local|test|invalid|example|internal|lan)$/.test(host)) return null;
+    if (
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash ||
+      !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/i.test(host) ||
+      /\.(?:localhost|local|test|invalid|example|internal|lan)$/.test(host)
+    )
+      return null;
     return url.origin;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
-export function isPublicPage(pathname: string) { return pathname === '/'; }
+export function isPublicPage(pathname: string) {
+  return pathname === '/';
+}
 export function robotsDirective(pathname: string, indexable: boolean) {
   return indexable && isPublicPage(pathname) ? PUBLIC_ROBOTS : PRIVATE_ROBOTS;
 }
@@ -35,15 +48,45 @@ export function robotsTxt(origin: string | null, indexable: boolean) {
 }
 export function sitemapXml(origin: string | null, indexable: boolean): string | null {
   if (!origin || !indexable) return null;
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + origin + '/</loc></url>\n</urlset>\n';
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' +
+    origin +
+    '/</loc></url>\n</urlset>\n'
+  );
 }
 export function structuredData(origin: string) {
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/', name: SITE_NAME, description: HOME_DESCRIPTION, inLanguage: 'vi' },
-      { '@type': 'WebPage', '@id': origin + '/#webpage', url: origin + '/', name: HOME_TITLE, description: HOME_DESCRIPTION, inLanguage: 'vi', isPartOf: { '@id': origin + '/#website' }, primaryImageOfPage: { '@type': 'ImageObject', url: origin + SOCIAL_IMAGE_PATH } },
-      { '@type': 'WebApplication', '@id': origin + '/#app', name: SITE_NAME, url: origin + '/', description: HOME_DESCRIPTION, applicationCategory: 'EducationalApplication', operatingSystem: 'Web browser', inLanguage: 'vi', image: origin + SOCIAL_IMAGE_PATH },
+      {
+        '@type': 'WebSite',
+        '@id': origin + '/#website',
+        url: origin + '/',
+        name: SITE_NAME,
+        description: HOME_DESCRIPTION,
+        inLanguage: 'vi',
+      },
+      {
+        '@type': 'WebPage',
+        '@id': origin + '/#webpage',
+        url: origin + '/',
+        name: HOME_TITLE,
+        description: HOME_DESCRIPTION,
+        inLanguage: 'vi',
+        isPartOf: { '@id': origin + '/#website' },
+        primaryImageOfPage: { '@type': 'ImageObject', url: origin + SOCIAL_IMAGE_PATH },
+      },
+      {
+        '@type': 'WebApplication',
+        '@id': origin + '/#app',
+        name: SITE_NAME,
+        url: origin + '/',
+        description: HOME_DESCRIPTION,
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Web browser',
+        inLanguage: 'vi',
+        image: origin + SOCIAL_IMAGE_PATH,
+      },
     ],
   };
 }

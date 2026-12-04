@@ -29,7 +29,16 @@ export function AppRoutes() {
           <Route element={<GuestGuard />}>
             <Route path={appRoutes.login} element={<LoginPage />} />
           </Route>
-          <Route path="/admin/demo/:page?" element={canPreviewAdmin(appConfig.loginPath) ? <TrainingAdmin demoMode /> : <Navigate to={appRoutes.admin} replace />} />
+          <Route
+            path="/admin/demo/:page?"
+            element={
+              canPreviewAdmin(appConfig.loginPath) ? (
+                <TrainingAdmin demoMode />
+              ) : (
+                <Navigate to={appRoutes.admin} replace />
+              )
+            }
+          />
           <Route element={<AuthGuard />}>
             <Route path="/admin" element={<TrainingAdmin />} />
             <Route path="/admin/:page" element={<TrainingAdmin />} />
