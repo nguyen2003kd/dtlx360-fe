@@ -1,0 +1,802 @@
+import { useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { Field, Input, Select } from '@/components/shared/Field';
+import { FormDialog } from '@/components/shared/FormDialog';
+import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { Loading } from '@/components/shared/Feedback';
+import { Can } from '@/auth/PermissionGuard';
+import { hasPermission } from '@/auth/permissions';
+import { useServerList } from '@/hooks/use-server-list';
+import { applyServerValidation } from '@/lib/api-validation';
+import { toApiError } from '@/lib/api-error';
+import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
+import { useAuthStore } from '@/stores/auth';
+import {
+  downloadVehicleDocument,
+  getListVehiclesQueryKey,
+  getGetVehicleQueryKey,
+  moveInspectionStep,
+  useCreateVehicle,
+  useDeleteVehicle,
+  useGetVehicle,
+  useListVehicles,
+  useUpdateVehicle,
+  useUploadVehicleDocument,
+} from '@/api/endpoints/vehicles/vehicles';
+import { useListInvestors } from '@/api/endpoints/investors/investors';
+import type {
+  InspectionTransitionRequest,
+  Vehicle,
+  VehicleCreateRequest,
+  VehicleUpdateRequest,
+} from '@/api/models';
+import { cn } from '@/lib/utils';
+import { DetailRow, StatusBadge } from './common';
+import { fmtDate } from './format';
+import { DocumentsPanel } from './DocumentsPanel';
+
+const OWNERSHIP_LABELS: Record<string, string> = {
+  CENTER: 'Xe trung tâm',
+  INVESTOR: 'Xe nhà đầu tư',
+  RENTED: 'Xe thuê',
+};
+const VEHICLE_STATUS_LABELS: Record<
+  string,
+  { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }
+> = {
+  ACTIVE: { label: 'Hoạt động', tone: 'good' },
+  MAINTENANCE: { label: 'Bảo trì', tone: 'warn' },
+  INACTIVE: { label: 'Ngừng', tone: 'bad' },
+};
+const LICENSE_CLASSES = ['B', 'B1', 'C', 'C1', 'CE', 'D', 'D1', 'D2', 'DE', 'E', 'F'];
+
+const vehicleStatusBadge = (s?: string) => {
+  const meta = (s && VEHICLE_STATUS_LABELS[s]) || { label: s || '—', tone: 'muted' as const };
+  return <StatusBadge label={meta.label} tone={meta.tone} />;
+};
+
+const formSchema = z.object({
+  plate_number: z.string().trim().min(1, 'Vui lòng nhập biển số').max(20),
+  license_class: z.string().trim().min(1, 'Chọn hạng đào tạo').max(10),
+  ownership_type: z.string().min(1, 'Chọn loại sở hữu'),
+  investor_id: z.string(),
+  permit_no: z.string().max(50),
+  permit_expires_at: z.string(),
+  inspection_expires_at: z.string(),
+  insurance_expires_at: z.string(),
+  rental_expires_at: z.string(),
+  dat_imei: z.string().max(30),
+  dat_status: z.string().max(20),
+  status: z.string(),
+  note: z.string(),
+});
+type FormValues = z.infer<typeof formSchema>;
+
+function InvestorPicker({
+  value,
+  onChange,
+  disabled,
+  error,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  error?: string;
+}) {
+  const canRead = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'investor:read',
+  );
+  const investors = useListInvestors(
+    { per_page: 100, is_active: true, sort: 'code' },
+    { query: { enabled: canRead } },
+  );
+  if (!canRead) {
+    return (
+      <Field
+        label="Mã UUID nhà đầu tư"
+        error={error}
+        hint="Không có quyền investor:read — nhập UUID trực tiếp"
+      >
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          placeholder="uuid"
+        />
+      </Field>
+    );
+  }
+  return (
+    <Field label="Nhà đầu tư" required error={error}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+        <option value="">-- Chọn nhà đầu tư --</option>
+        {(investors.data?.data ?? []).map((i) => (
+          <option key={i.id} value={i.id}>
+            {i.code} — {i.full_name}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+function VehicleFormDialog({
+  vehicle,
+  onClose,
+}: {
+  vehicle: Vehicle | null | 'new';
+  onClose: () => void;
+}) {
+  const isNew = vehicle === 'new';
+  const editing = isNew ? null : vehicle;
+  const create = useCreateVehicle();
+  const update = useUpdateVehicle();
+  const pending = create.isPending || update.isPending;
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      plate_number: editing?.plate_number ?? '',
+      license_class: editing?.license_class ?? '',
+      ownership_type: editing?.ownership_type ?? '',
+      investor_id: editing?.investor_id ?? '',
+      permit_no: editing?.permit_no ?? '',
+      permit_expires_at: editing?.permit_expires_at?.slice(0, 10) ?? '',
+      inspection_expires_at: editing?.inspection_expires_at?.slice(0, 10) ?? '',
+      insurance_expires_at: editing?.insurance_expires_at?.slice(0, 10) ?? '',
+      rental_expires_at: editing?.rental_expires_at?.slice(0, 10) ?? '',
+      dat_imei: editing?.dat_imei ?? '',
+      dat_status: editing?.dat_status ?? '',
+      status: editing?.status ?? 'ACTIVE',
+      note: editing?.note ?? '',
+    },
+  });
+  const ownership = watch('ownership_type');
+
+  const onSubmit = handleSubmit((values) => {
+    if (pending) return;
+    if (values.ownership_type === 'INVESTOR' && !values.investor_id.trim()) {
+      setError('investor_id', {
+        type: 'server',
+        message: 'Xe nhà đầu tư bắt buộc chọn nhà đầu tư.',
+      });
+      return;
+    }
+    const dateOr = (v: string) => (v ? v : undefined);
+    const strOr = (v: string) => (v.trim() ? v.trim() : undefined);
+    const onError = (err: unknown) => {
+      const apiErr = toApiError(err);
+      if (apiErr.code === 'CONFLICT') {
+        setError('plate_number', { type: 'server', message: 'Biển số đã tồn tại.' });
+        return;
+      }
+      const mapped = applyServerValidation(err, setError);
+      if (!mapped) setError('root', { type: 'server', message: getErrorMessage(err) });
+    };
+    const done = (msg: string) => () => {
+      void queryClient.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
+      if (editing?.id)
+        void queryClient.invalidateQueries({ queryKey: getGetVehicleQueryKey(editing.id) });
+      toast.success(msg);
+      onClose();
+    };
+    if (isNew) {
+      const data: VehicleCreateRequest = {
+        plate_number: values.plate_number.trim(),
+        license_class: values.license_class,
+        ownership_type: values.ownership_type as VehicleCreateRequest['ownership_type'],
+        ...(values.investor_id ? { investor_id: values.investor_id } : {}),
+        ...(strOr(values.permit_no) ? { permit_no: values.permit_no } : {}),
+        ...(dateOr(values.permit_expires_at)
+          ? { permit_expires_at: values.permit_expires_at }
+          : {}),
+        ...(dateOr(values.inspection_expires_at)
+          ? { inspection_expires_at: values.inspection_expires_at }
+          : {}),
+        ...(dateOr(values.insurance_expires_at)
+          ? { insurance_expires_at: values.insurance_expires_at }
+          : {}),
+        ...(dateOr(values.rental_expires_at)
+          ? { rental_expires_at: values.rental_expires_at }
+          : {}),
+        ...(strOr(values.dat_imei) ? { dat_imei: values.dat_imei } : {}),
+        ...(strOr(values.dat_status) ? { dat_status: values.dat_status } : {}),
+        ...(values.status ? { status: values.status as VehicleCreateRequest['status'] } : {}),
+        ...(strOr(values.note) ? { note: values.note } : {}),
+      };
+      create.mutate({ data }, { onSuccess: done(`Đã tạo xe ${values.plate_number}`), onError });
+    } else if (editing?.id) {
+      const data: VehicleUpdateRequest = {
+        plate_number: values.plate_number.trim(),
+        license_class: values.license_class,
+        ownership_type: values.ownership_type as VehicleUpdateRequest['ownership_type'],
+        ...(values.ownership_type === 'INVESTOR' && values.investor_id
+          ? { investor_id: values.investor_id }
+          : { clear_investor: true }),
+        permit_no: values.permit_no || null,
+        ...(values.permit_expires_at ? { permit_expires_at: values.permit_expires_at } : {}),
+        ...(values.inspection_expires_at
+          ? { inspection_expires_at: values.inspection_expires_at }
+          : {}),
+        ...(values.insurance_expires_at
+          ? { insurance_expires_at: values.insurance_expires_at }
+          : {}),
+        ...(values.rental_expires_at ? { rental_expires_at: values.rental_expires_at } : {}),
+        dat_imei: values.dat_imei || null,
+        dat_status: values.dat_status || null,
+        status: values.status as VehicleUpdateRequest['status'],
+        note: values.note || null,
+      };
+      update.mutate({ id: editing.id, data }, { onSuccess: done('Đã cập nhật xe'), onError });
+    }
+  });
+
+  return (
+    <FormDialog
+      open={vehicle !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={isNew ? 'Thêm xe tập lái' : `Sửa xe ${editing?.plate_number ?? ''}`}
+      description="Bước xét xe (inspection_step) chỉ đổi qua quy trình xét xe riêng."
+    >
+      <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Biển số" required error={errors.plate_number?.message}>
+            <Input placeholder="51H-123.45" {...register('plate_number')} />
+          </Field>
+          <Field label="Hạng đào tạo" required error={errors.license_class?.message}>
+            <Select {...register('license_class')}>
+              <option value="">-- Hạng --</option>
+              {LICENSE_CLASSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Loại sở hữu" required error={errors.ownership_type?.message}>
+            <Select {...register('ownership_type')}>
+              <option value="">-- Loại sở hữu --</option>
+              {Object.entries(OWNERSHIP_LABELS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {ownership === 'INVESTOR' && (
+            <InvestorPicker
+              value={watch('investor_id')}
+              onChange={(v) => setValue('investor_id', v, { shouldValidate: true })}
+              error={errors.investor_id?.message}
+            />
+          )}
+          <Field label="Trạng thái" error={errors.status?.message}>
+            <Select {...register('status')}>
+              {Object.entries(VEHICLE_STATUS_LABELS).map(([v, m]) => (
+                <option key={v} value={v}>
+                  {m.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Số giấy phép tập lái" error={errors.permit_no?.message}>
+            <Input {...register('permit_no')} />
+          </Field>
+          <Field label="Hạn giấy phép" error={errors.permit_expires_at?.message}>
+            <Input type="date" {...register('permit_expires_at')} />
+          </Field>
+          <Field label="Hạn đăng kiểm" error={errors.inspection_expires_at?.message}>
+            <Input type="date" {...register('inspection_expires_at')} />
+          </Field>
+          <Field label="Hạn bảo hiểm" error={errors.insurance_expires_at?.message}>
+            <Input type="date" {...register('insurance_expires_at')} />
+          </Field>
+          {ownership === 'RENTED' && (
+            <Field label="Hạn hợp đồng thuê" error={errors.rental_expires_at?.message}>
+              <Input type="date" {...register('rental_expires_at')} />
+            </Field>
+          )}
+          <Field label="DAT IMEI" error={errors.dat_imei?.message}>
+            <Input {...register('dat_imei')} />
+          </Field>
+          <Field label="Trạng thái DAT" error={errors.dat_status?.message}>
+            <Input placeholder="ONLINE/OFFLINE" {...register('dat_status')} />
+          </Field>
+          <Field label="Ghi chú" error={errors.note?.message} className="sm:col-span-3">
+            <Input {...register('note')} />
+          </Field>
+        </div>
+        {errors.root?.message && (
+          <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">
+            {errors.root.message}
+          </p>
+        )}
+        <div className="ops-dialog-actions">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? 'Đang lưu...' : isNew ? 'Tạo xe' : 'Lưu thay đổi'}
+          </Button>
+        </div>
+      </form>
+    </FormDialog>
+  );
+}
+
+// ---------- Inspection (PARTIAL — tên/điều kiện bước chờ nghiệp vụ) ----------
+
+function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
+  const canInspect = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'vehicle:inspect',
+  );
+  const [step, setStep] = useState<number | ''>('');
+  const [note, setNote] = useState('');
+  const [pending, setPending] = useState(false);
+  const current = vehicle.inspection_step ?? 0;
+
+  const submit = async () => {
+    if (step === '' || !vehicle.id || pending) return;
+    setPending(true);
+    try {
+      const data: InspectionTransitionRequest = { step, ...(note ? { note } : {}) };
+      await moveInspectionStep(vehicle.id, data);
+      void queryClient.invalidateQueries({ queryKey: getGetVehicleQueryKey(vehicle.id) });
+      void queryClient.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
+      toast.success(`Đã chuyển bước xét xe: ${current} → ${step}`);
+      setStep('');
+      setNote('');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        PARTIAL — Backend chỉ ghi nhận bước 0–5 và audit chuyển bước; tên và điều kiện từng bước
+        đang chờ xác nhận nghiệp vụ, FE không tự đặt tên.
+      </div>
+      <div className="flex items-center gap-1">
+        {[0, 1, 2, 3, 4, 5].map((s) => (
+          <div key={s} className="flex flex-1 items-center gap-1">
+            <div
+              className={cn(
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold',
+                s < current
+                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                  : s === current
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-slate-300 bg-white text-slate-400',
+              )}
+            >
+              {s}
+            </div>
+            {s < 5 && (
+              <div
+                className={cn('h-0.5 flex-1', s < current ? 'bg-emerald-500' : 'bg-slate-200')}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="text-sm">
+        Bước hiện tại: <strong>{current}/5</strong>
+      </p>
+      {canInspect ? (
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label={`Chuyển đến bước (0–5)`}>
+            <Select
+              value={step === '' ? '' : String(step)}
+              onChange={(e) => setStep(e.target.value === '' ? '' : Number(e.target.value))}
+              disabled={pending}
+            >
+              <option value="">-- Chọn bước --</option>
+              {[0, 1, 2, 3, 4, 5].map((s) => (
+                <option key={s} value={s}>
+                  Bước {s}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Ghi chú (tối đa 500 ký tự)" className="min-w-56 flex-1">
+            <Input
+              value={note}
+              maxLength={500}
+              onChange={(e) => setNote(e.target.value)}
+              disabled={pending}
+            />
+          </Field>
+          <Button onClick={() => void submit()} disabled={pending || step === ''}>
+            {pending ? 'Đang chuyển...' : 'Chuyển bước'}
+          </Button>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Chỉ vai trò có vehicle:inspect (TECHNICIAN, DIRECTOR...) mới chuyển được bước.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------- Documents ----------
+
+function VehicleDocuments({
+  vehicleId,
+  documents,
+}: {
+  vehicleId: string;
+  documents: Vehicle['documents'];
+}) {
+  const permissions = useAuthStore((s) => s.permissions);
+  const canUpload =
+    hasPermission(permissions, 'vehicle:manage') || hasPermission(permissions, 'document:write');
+  const upload = useUploadVehicleDocument();
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  const onUpload = (file: File, docType: string) => {
+    if (upload.isPending) return;
+    upload.mutate(
+      { id: vehicleId, data: { file, doc_type: docType } },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: getGetVehicleQueryKey(vehicleId) });
+          toast.success(`Đã tải lên giấy tờ "${docType}"`);
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+      },
+    );
+  };
+
+  const onDownload = async (docType: string) => {
+    setDownloading(docType);
+    try {
+      // Presigned URL 900s — xin mới mỗi lần, không lưu lại.
+      const res = await downloadVehicleDocument(vehicleId, docType);
+      const url = res.data?.url;
+      if (url) window.open(url, '_blank', 'noopener');
+      else toast.error('Không nhận được URL tải xuống.');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  return (
+    <DocumentsPanel
+      documents={documents}
+      canUpload={canUpload}
+      canDownload
+      uploading={upload.isPending}
+      downloading={downloading}
+      onUpload={onUpload}
+      onDownload={(t) => void onDownload(t)}
+    />
+  );
+}
+
+// ---------- Detail dialog ----------
+
+function VehicleDetailDialog({ vehicleId, onClose }: { vehicleId: string; onClose: () => void }) {
+  const [tab, setTab] = useState<'info' | 'inspection' | 'documents'>('info');
+  const detail = useGetVehicle(vehicleId);
+  const v = detail.data?.data;
+  const tabs = [
+    ['info', 'Thông tin'],
+    ['inspection', 'Xét xe (0–5)'],
+    ['documents', 'Hồ sơ'],
+  ] as const;
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Xe ${v?.plate_number ?? ''}`}
+    >
+      <div className="mb-4 flex gap-1 border-b">
+        {tabs.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={cn(
+              'border-b-2 px-3 py-2 text-sm font-medium',
+              tab === key
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {detail.isPending && <Loading label="Đang tải chi tiết xe..." />}
+      {detail.isError && (
+        <p role="alert" className="p-3 text-sm text-destructive">
+          {getErrorMessage(detail.error)}
+        </p>
+      )}
+      {v && tab === 'info' && (
+        <div>
+          <DetailRow label="Biển số">{v.plate_number}</DetailRow>
+          <DetailRow label="Hạng đào tạo">{v.license_class || '—'}</DetailRow>
+          <DetailRow label="Loại sở hữu">
+            {v.ownership_type ? OWNERSHIP_LABELS[v.ownership_type] : '—'}
+          </DetailRow>
+          <DetailRow label="Nhà đầu tư (ID)">{v.investor_id || '—'}</DetailRow>
+          <DetailRow label="Số GPHĐ tập lái">{v.permit_no || '—'}</DetailRow>
+          <DetailRow label="Hạn giấy phép">{fmtDate(v.permit_expires_at)}</DetailRow>
+          <DetailRow label="Hạn đăng kiểm">{fmtDate(v.inspection_expires_at)}</DetailRow>
+          <DetailRow label="Hạn bảo hiểm">{fmtDate(v.insurance_expires_at)}</DetailRow>
+          <DetailRow label="Hạn HĐ thuê">{fmtDate(v.rental_expires_at)}</DetailRow>
+          <DetailRow label="DAT IMEI">{v.dat_imei || '—'}</DetailRow>
+          <DetailRow label="Trạng thái DAT">{v.dat_status || '—'}</DetailRow>
+          <DetailRow label="Trạng thái">{vehicleStatusBadge(v.status)}</DetailRow>
+          <DetailRow label="Bước xét xe">{v.inspection_step ?? 0}/5</DetailRow>
+          <DetailRow label="Ghi chú">{v.note || '—'}</DetailRow>
+        </div>
+      )}
+      {v && tab === 'inspection' && <InspectionPanel vehicle={v} />}
+      {v && tab === 'documents' && v.id && (
+        <VehicleDocuments vehicleId={v.id} documents={v.documents} />
+      )}
+    </FormDialog>
+  );
+}
+
+// ---------- List page ----------
+
+export default function VehiclesPage() {
+  const list = useServerList<{
+    status?: string;
+    ownership_type?: string;
+    license_class?: string;
+    investor_id?: string;
+  }>({ perPage: 10, sort: 'plate_number' });
+  const query = useListVehicles(list.params);
+  const [form, setForm] = useState<Vehicle | 'new' | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Vehicle | null>(null);
+  const del = useDeleteVehicle();
+  const permissions = useAuthStore((s) => s.permissions);
+  const canInvestorRead = hasPermission(permissions, 'investor:read');
+  const investors = useListInvestors(
+    { per_page: 100, is_active: true, sort: 'code' },
+    { query: { enabled: canInvestorRead } },
+  );
+  const investorName = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const i of investors.data?.data ?? []) if (i.id) m.set(i.id, `${i.code}`);
+    return m;
+  }, [investors.data]);
+
+  const columns: ServerColumn<Vehicle>[] = useMemo(
+    () => [
+      {
+        id: 'plate',
+        header: 'Biển số',
+        sortKey: 'plate_number',
+        cell: (v) => <span className="font-semibold text-slate-800">{v.plate_number}</span>,
+      },
+      {
+        id: 'class',
+        header: 'Hạng',
+        sortKey: 'license_class',
+        cell: (v) => v.license_class || '—',
+      },
+      {
+        id: 'ownership',
+        header: 'Sở hữu',
+        sortKey: 'ownership_type',
+        cell: (v) => (v.ownership_type ? OWNERSHIP_LABELS[v.ownership_type] : '—'),
+      },
+      {
+        id: 'investor',
+        header: 'Nhà đầu tư',
+        cell: (v) =>
+          v.investor_id
+            ? (investorName.get(v.investor_id) ?? `${v.investor_id.slice(0, 8)}…`)
+            : '—',
+      },
+      {
+        id: 'step',
+        header: 'Xét xe',
+        sortKey: 'inspection_step',
+        cell: (v) => <StatusBadge label={`${v.inspection_step ?? 0}/5`} tone="muted" />,
+      },
+      {
+        id: 'inspection',
+        header: 'Hạn đăng kiểm',
+        sortKey: 'inspection_expires_at',
+        cell: (v) => fmtDate(v.inspection_expires_at),
+      },
+      {
+        id: 'status',
+        header: 'Trạng thái',
+        sortKey: 'status',
+        cell: (v) => vehicleStatusBadge(v.status),
+      },
+      {
+        id: 'actions',
+        header: 'Thao tác',
+        cell: (v) => (
+          <div className="flex gap-1">
+            <Button
+              variant="ghost"
+              className="ops-row-action"
+              title="Chi tiết"
+              aria-label="Chi tiết"
+              onClick={() => v.id && setViewingId(v.id)}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Can permission="vehicle:manage">
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Chỉnh sửa"
+                aria-label="Chỉnh sửa"
+                onClick={() => setForm(v)}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Xoá"
+                aria-label="Xoá"
+                onClick={() => setDeleting(v)}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </Can>
+          </div>
+        ),
+      },
+    ],
+    [investorName],
+  );
+
+  return (
+    <section>
+      <header className="ops-page-heading">
+        <div>
+          <h1 className="text-2xl font-semibold">Xe tập lái</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Quản lý xe, quy trình xét xe 5 bước và hồ sơ giấy tờ trên MinIO.
+          </p>
+        </div>
+        <Can permission="vehicle:manage">
+          <Button onClick={() => setForm('new')}>
+            <Plus className="h-4 w-4" />
+            Thêm xe
+          </Button>
+        </Can>
+      </header>
+      <ServerTable
+        data={query.data?.data}
+        meta={query.data?.meta}
+        columns={columns}
+        rowKey={(v) => v.id ?? v.plate_number ?? ''}
+        isPending={query.isPending}
+        isError={query.isError}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        searchInput={list.searchInput}
+        onSearchInput={list.setSearchInput}
+        searchPlaceholder="Tìm biển số, IMEI DAT..."
+        sort={list.sort}
+        order={list.order}
+        onToggleSort={list.toggleSort}
+        page={list.page}
+        onPage={list.setPage}
+        perPage={list.perPage}
+        onPerPage={list.setPageSize}
+        toolbar={
+          <>
+            <Select
+              value={list.filters.status ?? ''}
+              onChange={(e) => list.setFilter('status', e.target.value || undefined)}
+              aria-label="Lọc trạng thái"
+              className="w-40"
+            >
+              <option value="">Mọi trạng thái</option>
+              {Object.entries(VEHICLE_STATUS_LABELS).map(([v, m]) => (
+                <option key={v} value={v}>
+                  {m.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={list.filters.ownership_type ?? ''}
+              onChange={(e) => list.setFilter('ownership_type', e.target.value || undefined)}
+              aria-label="Lọc loại sở hữu"
+              className="w-44"
+            >
+              <option value="">Mọi loại sở hữu</option>
+              {Object.entries(OWNERSHIP_LABELS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={list.filters.license_class ?? ''}
+              onChange={(e) => list.setFilter('license_class', e.target.value || undefined)}
+              aria-label="Lọc hạng đào tạo"
+              className="w-32"
+            >
+              <option value="">Mọi hạng</option>
+              {LICENSE_CLASSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+            {canInvestorRead && (
+              <Select
+                value={list.filters.investor_id ?? ''}
+                onChange={(e) => list.setFilter('investor_id', e.target.value || undefined)}
+                aria-label="Lọc nhà đầu tư"
+                className="w-44"
+              >
+                <option value="">Mọi nhà đầu tư</option>
+                {(investors.data?.data ?? []).map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.code}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </>
+        }
+      />
+
+      {form !== null && <VehicleFormDialog vehicle={form} onClose={() => setForm(null)} />}
+      {viewingId && (
+        <VehicleDetailDialog vehicleId={viewingId} onClose={() => setViewingId(null)} />
+      )}
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Xoá xe ${deleting?.plate_number ?? ''}?`}
+        description="Xoá mềm — không xoá được khi xe đang được phân công hoặc còn dữ liệu liên quan (409)."
+        pending={del.isPending}
+        onConfirm={() => {
+          if (!deleting?.id || del.isPending) return;
+          del.mutate(
+            { id: deleting.id },
+            {
+              onSuccess: () => {
+                void queryClient.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
+                toast.success('Đã xoá xe');
+                setDeleting(null);
+              },
+              onError: (err) => toast.error(getErrorMessage(err)),
+            },
+          );
+        }}
+      />
+    </section>
+  );
+}

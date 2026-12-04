@@ -1,6 +1,11 @@
 export const appConfig = {
   name: 'DTLX360',
   logoUrl: import.meta.env.BASE_URL + 'practice/v16j/img/logo-t51.jpg',
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '/api',
-  loginPath: import.meta.env.VITE_AUTH_LOGIN_PATH?.trim() || '',
+  // Backend origin only — endpoints carry their own /api/v1 prefix.
+  apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, ''),
+  apiTimeout: 30_000,
+  // Public, data-free admin preview route (/admin/demo).
+  adminDemo: ['1', 'true', 'yes'].includes(
+    (import.meta.env.VITE_ADMIN_DEMO || '').toLowerCase().trim(),
+  ),
 } as const;

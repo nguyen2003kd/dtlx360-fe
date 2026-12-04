@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import AuthGuard from '@/auth/AuthGuard';
 import GuestGuard from '@/auth/GuestGuard';
+import MustChangePasswordGuard from '@/auth/MustChangePasswordGuard';
 import { Loading } from '@/components/shared/Feedback';
 import ErrorPage from '@/pages/errors/ErrorPage';
 import { RouteSeo } from '@/components/shared/RouteSeo';
@@ -9,6 +10,7 @@ import { appConfig } from '@/configs/base';
 import { adminPagePath, appRoutes, canPreviewAdmin } from '@/configs/app-routes';
 
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
+const ChangePasswordPage = lazy(() => import('@/pages/auth/ChangePasswordPage'));
 const TrainingAdmin = lazy(() => import('@/components/features/training/TrainingPreview'));
 const PracticePage = lazy(() => import('@/components/features/practice/PracticePage'));
 
@@ -32,7 +34,7 @@ export function AppRoutes() {
           <Route
             path="/admin/demo/:page?"
             element={
-              canPreviewAdmin(appConfig.loginPath) ? (
+              canPreviewAdmin(!!appConfig.apiBaseUrl, appConfig.adminDemo) ? (
                 <TrainingAdmin demoMode />
               ) : (
                 <Navigate to={appRoutes.admin} replace />
@@ -40,8 +42,11 @@ export function AppRoutes() {
             }
           />
           <Route element={<AuthGuard />}>
-            <Route path="/admin" element={<TrainingAdmin />} />
-            <Route path="/admin/:page" element={<TrainingAdmin />} />
+            <Route path={appRoutes.changePassword} element={<ChangePasswordPage />} />
+            <Route element={<MustChangePasswordGuard />}>
+              <Route path="/admin" element={<TrainingAdmin />} />
+              <Route path="/admin/:page" element={<TrainingAdmin />} />
+            </Route>
           </Route>
           <Route path="/" element={<PracticePage />} />
           <Route path="/practice" element={<Navigate to="/" replace />} />

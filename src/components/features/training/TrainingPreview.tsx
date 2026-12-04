@@ -39,6 +39,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { canAccessPage, ROLE_LABELS } from '@/auth/permissions';
 import { cn } from '@/lib/utils';
 import { useTrainingSnapshot, useTrainingActions, useTrainingQuery } from './use-training';
 import {
@@ -49,6 +50,12 @@ import {
   BatchWorkflowPage,
   CertificatePage,
 } from './OperationsViews';
+import AlertsPage from '@/components/features/admin/AlertsPage';
+import InvestorsPage from '@/components/features/admin/InvestorsPage';
+import InstructorsPage from '@/components/features/admin/InstructorsPage';
+import SettingsPage from '@/components/features/admin/SettingsPage';
+import UsersPage from '@/components/features/admin/UsersPage';
+import VehiclesPage from '@/components/features/admin/VehiclesPage';
 import { toast } from 'sonner';
 import { MODULES, NAV_GROUPS, PAGE_MODULE_KEYS } from './modules';
 import {
@@ -749,33 +756,53 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     }
   }
   const logout = useLogout();
-  const user = useAuthStore((s) => s.session?.user);
+  const user = useAuthStore((s) => s.user);
+  const permissions = useAuthStore((s) => s.permissions);
   const { records, settings } = useTrainingSnapshot();
   const alertCount = getAlerts(records, localDate(), settings.warningDays).length;
   const module = MODULES.find((m) => m.key === (PAGE_MODULE_KEYS[page] || page));
+  // Mock-backed screens still respect the backend permission set —
+  // a page the role cannot access renders the forbidden view.
+  const pageAllowed = demoMode || canAccessPage(permissions, page);
+  // Phase-2 API-backed screens replace the mock views outside demo mode.
+  const REAL_PAGES: ReadonlySet<string> = demoMode
+    ? new Set()
+    : new Set(['alerts', 'settings', 'accounts', 'investors', 'vehicles', 'teachers']);
+  const pageIsReal = REAL_PAGES.has(page);
   const views: Record<string, React.ReactNode> = {
     overview: <Overview path={path} />,
-    alerts: <Alerts path={path} />,
+    alerts: pageIsReal ? <AlertsPage /> : <Alerts path={path} />,
     allocation: <Allocation />,
     workflow: <Workflow path={path} />,
     graduation: <Graduation />,
-    settings: <Settings />,
+    settings: pageIsReal ? <SettingsPage /> : <Settings />,
     audit: <Audit />,
     roadmap: <Roadmap />,
     quality: <QualityPage path={path} />,
+    // API-backed module pages — reached only when pageIsReal (non-demo),
+    // otherwise the mock module dispatch below handles them.
+    accounts: <UsersPage />,
+    investors: <InvestorsPage />,
+    vehicles: <VehiclesPage />,
+    teachers: <InstructorsPage />,
   };
   const current = NAV_GROUPS.find((g) => g.items.some((i) => i[0] === page));
   const title = current?.items.find((i) => i[0] === page)?.[1] || 'Phân hệ';
   const groups = NAV_GROUPS.map((g) => ({
     title: g.title,
-    items: g.items.map(([id, label]) => ({
-      id,
-      label,
-      to: path(id),
-      icon: navIcons[id] || FileText,
-      count: id === 'alerts' ? alertCount : undefined,
-    })),
-  }));
+    items: g.items
+      .filter(([id]) => demoMode || canAccessPage(permissions, id))
+      .map(([id, label]) => ({
+        id,
+        label,
+        to: path(id),
+        icon: navIcons[id] || FileText,
+        // Mock alert count only makes sense while the alerts page is mock.
+        count: id === 'alerts' && !REAL_PAGES.has('alerts') ? alertCount : undefined,
+      })),
+  })).filter((g) => g.items.length > 0);
+  const displayName = user?.full_name || user?.username;
+  const roleLabel = user?.role ? ROLE_LABELS[user.role] : undefined;
   return (
     <>
       <AdminShell
@@ -795,9 +822,16 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
               <History size={15} />
               Đặt lại
             </Button>
-            <span className="hidden items-center gap-2 text-xs sm:flex">
+            <span
+              className="hidden items-center gap-2 text-xs sm:flex"
+              title={roleLabel || undefined}
+            >
               <UserRound size={16} />
-              {demoMode ? 'Khách xem thử' : user?.name || 'Tài khoản'}
+              {demoMode
+                ? 'Khách xem thử'
+                : displayName
+                  ? `${displayName}${roleLabel ? ` · ${roleLabel}` : ''}`
+                  : 'Tài khoản'}
             </span>
             <Button
               variant="outline"
@@ -815,13 +849,16 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           </>
         }
       >
-        <div className="ops-demo-note">
-          <Info size={16} />
-          <span>
-            <strong>Dữ liệu thử nghiệm.</strong> Các phân hệ nghiệp vụ chưa kết nối backend. Chỉ
-            nhập dữ liệu giả lập; dữ liệu mất khi tải lại hoặc đăng xuất.
-          </span>
-        </div>
+        {!pageIsReal && (
+          <div className="ops-demo-note">
+            <Info size={16} />
+            <span>
+              <strong>Dữ liệu thử nghiệm (mock).</strong> Phân hệ này chưa tích hợp API — các phân
+              hệ Tài khoản, Cài đặt, Nhà đầu tư, Xe, Giáo viên và Cảnh báo đã chạy trên backend
+              thật. Dữ liệu nhập mất khi tải lại hoặc đăng xuất.
+            </span>
+          </div>
+        )}
         {query.isPending ? (
           <p role="status" className="p-6 text-sm">
             Đang tải dữ liệu...
@@ -830,6 +867,17 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           <div role="alert" className={panel}>
             <p>Không tải được dữ liệu.</p>
             <Button onClick={() => query.refetch()}>Thử lại</Button>
+          </div>
+        ) : !pageAllowed ? (
+          <div role="alert" className={panel}>
+            <h1 className="text-xl font-semibold">Không có quyền truy cập</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Tài khoản {displayName ? `(${displayName}) ` : ''}không được cấp quyền cho phân hệ này
+              {roleLabel ? ` — vai trò ${roleLabel}` : ''}.
+            </p>
+            <Button asChild className="mt-4" variant="outline">
+              <Link to={path('overview')}>Về tổng quan</Link>
+            </Button>
           </div>
         ) : (
           <>
@@ -851,7 +899,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
                 ]}
               />
             )}{' '}
-            {module ? (
+            {module && !pageIsReal ? (
               page === 'accounts' ? (
                 <AccountsPage key={page} module={module} />
               ) : page === 'report1' ? (
