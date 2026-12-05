@@ -14,6 +14,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 import type { OwnershipType } from './ownershipType';
+import type { DatStatus } from './datStatus';
 import type { VehicleStatus } from './vehicleStatus';
 import type { VehicleDocuments } from './vehicleDocuments';
 import type { VehicleCompliance } from './vehicleCompliance';
@@ -37,16 +38,25 @@ export interface Vehicle {
   rental_expires_at?: string | null;
   /** @nullable */
   dat_imei?: string | null;
-  /** @nullable */
-  dat_status?: string | null;
+  dat_status?: DatStatus;
   /**
+   * Trạng thái xét xe ([D] tr.15): 0 Còn hạn · 1 Chờ chủ xe
+nộp giấy tờ · 2 Đã nộp đủ – chờ đăng ký Sở · 3 Đã đăng ký
+Sở – chờ cấp · 4 Đã cấp giấy phép · 5 reserved (giá trị
+cũ đọc được; transition MỚI vào 5 bị từ chối 400). Chỉ
+thay đổi qua PATCH .../inspection (audit).
+
    * @minimum 0
    * @maximum 5
    */
   inspection_step?: number;
   status?: VehicleStatus;
   documents?: VehicleDocuments;
-  /** Checklist tuân thủ (JSON tự do dạng object). */
+  /** JSONB tuân thủ (BC-01): `brand` hiệu xe ·
+`permit_issued_at` ngày cấp GP · `dossier_checklist`
+map[hạng mục]bool · `dossier_complete` cờ suy ra
+(service duy trì).
+ */
   compliance?: VehicleCompliance;
   /** @nullable */
   note?: string | null;

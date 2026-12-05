@@ -34,12 +34,17 @@ import type {
 
 import type {
   AddParticipantRequest,
+  ConfirmPlanRequest,
   CreateScheduleRequest,
+  DatPlanRequest,
   ErrorResponse,
+  ExportSchedulesParams,
   ForbiddenResponse,
   ListSchedulesParams,
   NotFoundResponse,
   ParticipantResponse,
+  PlanDraftResponse,
+  PlanParams,
   ScheduleListResponse,
   ScheduleResponse,
   UnauthorizedResponse,
@@ -210,6 +215,321 @@ export const useCreateSchedule = <TError = ValidationErrorResponse | ForbiddenRe
       > => {
 
       const mutationOptions = getCreateScheduleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Cùng filter với GET /schedules (schedule_type/course_id/
+instructor_id/vehicle_id/from/to). Mỗi dòng = 1 participant
+(hoặc 1 dòng rỗng participant khi chưa ai đăng ký). CSV nội
+bộ — không phải biểu mẫu chính thức. _BC-03 §13._
+
+ * @summary Xuất CSV lịch đào tạo (nội bộ)
+ */
+export const exportSchedules = (
+    params?: ExportSchedulesParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<string>(
+      {url: `/api/v1/schedules/export`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getExportSchedulesQueryKey = (params?: ExportSchedulesParams,) => {
+    return [
+    `/api/v1/schedules/export`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getExportSchedulesQueryOptions = <TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportSchedulesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportSchedules>>> = ({ signal }) => exportSchedules(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportSchedulesQueryResult = NonNullable<Awaited<ReturnType<typeof exportSchedules>>>
+export type ExportSchedulesQueryError = UnauthorizedResponse | ForbiddenResponse
+
+
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params: undefined |  ExportSchedulesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSchedules>>,
+          TError,
+          Awaited<ReturnType<typeof exportSchedules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSchedules>>,
+          TError,
+          Awaited<ReturnType<typeof exportSchedules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Xuất CSV lịch đào tạo (nội bộ)
+ */
+
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportSchedulesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * BC-03 §11. Eligibility: enrollment step 3–4, đủ định mức LT,
+còn thiếu giờ cabin vs program_snapshot; gom theo giáo viên
+đầu mối (hoặc `instructor_id` override cho HV chưa phân
+công). Tham số vận hành (thời lượng ca, sức chứa, số ca/ngày,
+khung giờ) do caller truyền — giá trị chính thức chờ G2.
+Quy ước: 1 HV tối đa 1 slot/ngày, liên tiếp các ngày.
+`excluded[]` giải thích từng HV bị loại; `conflicts[]` trên
+mỗi entry là cảnh báo mềm so với lịch đã có. Perm:
+`schedule:manage`.
+
+ * @summary Sinh nháp lịch Cabin (không ghi DB)
+ */
+export const previewCabinPlan = (
+    id: string,
+    planParams: PlanParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<PlanDraftResponse>(
+      {url: `/api/v1/courses/${id}/cabin-plan/preview`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: planParams, signal
+    },
+      options);
+    }
+  
+
+
+export const getPreviewCabinPlanMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCabinPlan>>, TError,{id: string;data: PlanParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCabinPlan>>, TError,{id: string;data: PlanParams}, TContext> => {
+
+const mutationKey = ['previewCabinPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCabinPlan>>, {id: string;data: PlanParams}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  previewCabinPlan(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCabinPlanMutationResult = NonNullable<Awaited<ReturnType<typeof previewCabinPlan>>>
+    export type PreviewCabinPlanMutationBody = PlanParams
+    export type PreviewCabinPlanMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
+ * @summary Sinh nháp lịch Cabin (không ghi DB)
+ */
+export const usePreviewCabinPlan = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCabinPlan>>, TError,{id: string;data: PlanParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewCabinPlan>>,
+        TError,
+        {id: string;data: PlanParams},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewCabinPlanMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * BC-03 §12. Xe đủ điều kiện: ACTIVE + dat_status ACTIVE + đúng
+hạng khóa + GP còn hạn (auto-pick, hoặc `vehicle_ids` chọn
+sẵn). HV: step 3–4 chưa đủ `dat_km` vs snapshot; lọc theo
+NĐT (`investor_id`) hoặc danh sách `enrollment_ids`.
+`days_per_student` ngày/HV, 1 HV/xe/slot. Lịch dự kiến
+KHÔNG tự cộng tiến độ. Perm: `schedule:manage`.
+
+ * @summary Sinh nháp lịch DAT (không ghi DB)
+ */
+export const previewDatPlan = (
+    id: string,
+    datPlanRequest: DatPlanRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<PlanDraftResponse>(
+      {url: `/api/v1/courses/${id}/dat-plan/preview`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: datPlanRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getPreviewDatPlanMutationOptions = <TError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewDatPlan>>, TError,{id: string;data: DatPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewDatPlan>>, TError,{id: string;data: DatPlanRequest}, TContext> => {
+
+const mutationKey = ['previewDatPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewDatPlan>>, {id: string;data: DatPlanRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  previewDatPlan(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewDatPlanMutationResult = NonNullable<Awaited<ReturnType<typeof previewDatPlan>>>
+    export type PreviewDatPlanMutationBody = DatPlanRequest
+    export type PreviewDatPlanMutationError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
+ * @summary Sinh nháp lịch DAT (không ghi DB)
+ */
+export const usePreviewDatPlan = <TError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewDatPlan>>, TError,{id: string;data: DatPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewDatPlan>>,
+        TError,
+        {id: string;data: DatPlanRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewDatPlanMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Draft (có thể đã chỉnh) được re-check dưới advisory locks:
+instructor + vehicle + từng enrollment — race booking giữa
+preview và confirm → 409 kèm `conflicts`. Enrollment khóa
+khác → 409. Perm: `schedule:manage`. _BC-03 §11–§12._
+
+ * @summary Confirm kế hoạch → tạo lịch + participants (1 tx)
+ */
+export const confirmPlan = (
+    id: string,
+    confirmPlanRequest: ConfirmPlanRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<PlanDraftResponse>(
+      {url: `/api/v1/courses/${id}/plan-confirm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: confirmPlanRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getConfirmPlanMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPlan>>, TError,{id: string;data: ConfirmPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmPlan>>, TError,{id: string;data: ConfirmPlanRequest}, TContext> => {
+
+const mutationKey = ['confirmPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmPlan>>, {id: string;data: ConfirmPlanRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  confirmPlan(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmPlanMutationResult = NonNullable<Awaited<ReturnType<typeof confirmPlan>>>
+    export type ConfirmPlanMutationBody = ConfirmPlanRequest
+    export type ConfirmPlanMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse
+
+    /**
+ * @summary Confirm kế hoạch → tạo lịch + participants (1 tx)
+ */
+export const useConfirmPlan = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPlan>>, TError,{id: string;data: ConfirmPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmPlan>>,
+        TError,
+        {id: string;data: ConfirmPlanRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getConfirmPlanMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

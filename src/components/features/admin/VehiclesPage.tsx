@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -20,17 +20,21 @@ import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import {
   downloadVehicleDocument,
+  exportVehicles,
   getListVehiclesQueryKey,
   getGetVehicleQueryKey,
   moveInspectionStep,
+  updateVehicle,
   useCreateVehicle,
   useDeleteVehicle,
   useGetVehicle,
+  useGetVehicleMaintenance,
   useListVehicles,
   useUpdateVehicle,
   useUploadVehicleDocument,
 } from '@/api/endpoints/vehicles/vehicles';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
+import { DatStatus } from '@/api/models';
 import type {
   InspectionTransitionRequest,
   Vehicle,
@@ -56,6 +60,16 @@ const VEHICLE_STATUS_LABELS: Record<
   INACTIVE: { label: 'Ngừng', tone: 'bad' },
 };
 const LICENSE_CLASSES = ['B', 'B1', 'C', 'C1', 'CE', 'D', 'D1', 'D2', 'DE', 'E', 'F'];
+// Typed DAT vocabulary (BC-01 §6) — mirror DatStatus enum; giá trị
+// legacy free-text đọc nguyên trạng (không ép về enum).
+const DAT_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Đang hoạt động',
+  MOUNTED_UNCHECKED: 'Đã gắn chưa kiểm tra',
+  NOT_MOUNTED: 'Chưa gắn',
+  NOT_TRANSMITTING: 'Chưa truyền',
+  LOCKED: 'Đã khóa',
+};
+const datStatusLabel = (s?: string | null) => (s ? (DAT_STATUS_LABELS[s] ?? s) : '—');
 
 const vehicleStatusBadge = (s?: string) => {
   const meta = (s && VEHICLE_STATUS_LABELS[s]) || { label: s || '—', tone: 'muted' as const };
@@ -74,6 +88,8 @@ const formSchema = z.object({
   rental_expires_at: z.string(),
   dat_imei: z.string().max(30),
   dat_status: z.string().max(20),
+  brand: z.string().max(50),
+  permit_issued_at: z.string(),
   status: z.string(),
   note: z.string(),
 });
@@ -161,6 +177,14 @@ function VehicleFormDialog({
       rental_expires_at: editing?.rental_expires_at?.slice(0, 10) ?? '',
       dat_imei: editing?.dat_imei ?? '',
       dat_status: editing?.dat_status ?? '',
+      brand:
+        editing?.compliance && typeof editing.compliance.brand === 'string'
+          ? editing.compliance.brand
+          : '',
+      permit_issued_at:
+        editing?.compliance && typeof editing.compliance.permit_issued_at === 'string'
+          ? editing.compliance.permit_issued_at.slice(0, 10)
+          : '',
       status: editing?.status ?? 'ACTIVE',
       note: editing?.note ?? '',
     },
@@ -214,7 +238,13 @@ function VehicleFormDialog({
           ? { rental_expires_at: values.rental_expires_at }
           : {}),
         ...(strOr(values.dat_imei) ? { dat_imei: values.dat_imei } : {}),
-        ...(strOr(values.dat_status) ? { dat_status: values.dat_status } : {}),
+        ...(strOr(values.dat_status)
+          ? { dat_status: values.dat_status as DatStatus }
+          : {}),
+        ...(strOr(values.brand) ? { brand: values.brand } : {}),
+        ...(dateOr(values.permit_issued_at)
+          ? { permit_issued_at: values.permit_issued_at }
+          : {}),
         ...(values.status ? { status: values.status as VehicleCreateRequest['status'] } : {}),
         ...(strOr(values.note) ? { note: values.note } : {}),
       };
@@ -237,7 +267,11 @@ function VehicleFormDialog({
           : {}),
         ...(values.rental_expires_at ? { rental_expires_at: values.rental_expires_at } : {}),
         dat_imei: values.dat_imei || null,
-        dat_status: values.dat_status || null,
+        dat_status: (values.dat_status || null) as DatStatus,
+        brand: values.brand || null,
+        ...(values.permit_issued_at
+          ? { permit_issued_at: values.permit_issued_at }
+          : {}),
         status: values.status as VehicleUpdateRequest['status'],
         note: values.note || null,
       };
@@ -293,8 +327,14 @@ function VehicleFormDialog({
               ))}
             </Select>
           </Field>
+          <Field label="Hiệu xe" error={errors.brand?.message}>
+            <Input placeholder="KIA Morning..." {...register('brand')} />
+          </Field>
           <Field label="Số giấy phép tập lái" error={errors.permit_no?.message}>
             <Input {...register('permit_no')} />
+          </Field>
+          <Field label="Ngày cấp giấy phép" error={errors.permit_issued_at?.message}>
+            <Input type="date" {...register('permit_issued_at')} />
           </Field>
           <Field label="Hạn giấy phép" error={errors.permit_expires_at?.message}>
             <Input type="date" {...register('permit_expires_at')} />
@@ -314,7 +354,14 @@ function VehicleFormDialog({
             <Input {...register('dat_imei')} />
           </Field>
           <Field label="Trạng thái DAT" error={errors.dat_status?.message}>
-            <Input placeholder="ONLINE/OFFLINE" {...register('dat_status')} />
+            <Select {...register('dat_status')}>
+              <option value="">-- Chưa gắn/không rõ --</option>
+              {Object.entries(DAT_STATUS_LABELS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field label="Ghi chú" error={errors.note?.message} className="sm:col-span-3">
             <Input {...register('note')} />
@@ -338,7 +385,23 @@ function VehicleFormDialog({
   );
 }
 
-// ---------- Inspection (PARTIAL — tên/điều kiện bước chờ nghiệp vụ) ----------
+// ---------- Inspection ----------
+// 5 trạng thái theo tài liệu hướng dẫn [D] tr.15, mirror
+// internal/modules/resource/model.go (InspectionStepConHan…DaCap).
+// Step 5 hợp lệ trong DB nhưng chưa có tên nghiệp vụ — không hiển thị.
+
+const INSPECTION_STEPS: readonly { value: number; label: string }[] = [
+  { value: 0, label: 'Còn hạn' },
+  { value: 1, label: 'Chờ chủ xe nộp giấy tờ' },
+  { value: 2, label: 'Đã nộp đủ – chờ đăng ký Sở' },
+  { value: 3, label: 'Đã đăng ký Sở – chờ cấp' },
+  { value: 4, label: 'Đã cấp giấy phép' },
+];
+
+function inspectionStepLabel(step: number | undefined): string {
+  const found = INSPECTION_STEPS.find((s) => s.value === step);
+  return found ? `${step} — ${found.label}` : `${step ?? 0}/5`;
+}
 
 function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
   const canInspect = hasPermission(
@@ -358,7 +421,9 @@ function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
       await moveInspectionStep(vehicle.id, data);
       void queryClient.invalidateQueries({ queryKey: getGetVehicleQueryKey(vehicle.id) });
       void queryClient.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
-      toast.success(`Đã chuyển bước xét xe: ${current} → ${step}`);
+      toast.success(
+        `Đã chuyển bước xét xe: ${inspectionStepLabel(current)} → ${inspectionStepLabel(step)}`,
+      );
       setStep('');
       setNote('');
     } catch (err) {
@@ -370,48 +435,47 @@ function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-        PARTIAL — Backend chỉ ghi nhận bước 0–5 và audit chuyển bước; tên và điều kiện từng bước
-        đang chờ xác nhận nghiệp vụ, FE không tự đặt tên.
-      </div>
       <div className="flex items-center gap-1">
-        {[0, 1, 2, 3, 4, 5].map((s) => (
-          <div key={s} className="flex flex-1 items-center gap-1">
+        {INSPECTION_STEPS.map((s, i) => (
+          <div key={s.value} className="flex flex-1 items-center gap-1">
             <div
               className={cn(
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold',
-                s < current
+                s.value < current
                   ? 'border-emerald-500 bg-emerald-500 text-white'
-                  : s === current
+                  : s.value === current
                     ? 'border-primary bg-primary text-white'
                     : 'border-slate-300 bg-white text-slate-400',
               )}
             >
-              {s}
+              {s.value}
             </div>
-            {s < 5 && (
+            {i < INSPECTION_STEPS.length - 1 && (
               <div
-                className={cn('h-0.5 flex-1', s < current ? 'bg-emerald-500' : 'bg-slate-200')}
+                className={cn(
+                  'h-0.5 flex-1',
+                  s.value < current ? 'bg-emerald-500' : 'bg-slate-200',
+                )}
               />
             )}
           </div>
         ))}
       </div>
       <p className="text-sm">
-        Bước hiện tại: <strong>{current}/5</strong>
+        Trạng thái hiện tại: <strong>{inspectionStepLabel(current)}</strong>
       </p>
       {canInspect ? (
         <div className="flex flex-wrap items-end gap-3">
-          <Field label={`Chuyển đến bước (0–5)`}>
+          <Field label="Chuyển đến trạng thái">
             <Select
               value={step === '' ? '' : String(step)}
               onChange={(e) => setStep(e.target.value === '' ? '' : Number(e.target.value))}
               disabled={pending}
             >
-              <option value="">-- Chọn bước --</option>
-              {[0, 1, 2, 3, 4, 5].map((s) => (
-                <option key={s} value={s}>
-                  Bước {s}
+              <option value="">-- Chọn trạng thái --</option>
+              {INSPECTION_STEPS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.value} — {s.label}
                 </option>
               ))}
             </Select>
@@ -432,6 +496,195 @@ function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
         <p className="text-xs text-muted-foreground">
           Chỉ vai trò có vehicle:inspect (TECHNICIAN, DIRECTOR...) mới chuyển được bước.
         </p>
+      )}
+    </div>
+  );
+}
+
+// ---------- Dossier checklist ----------
+// Checklist hồ sơ giấy tờ — map[hạng mục]bool trong
+// compliance.dossier_checklist; BE suy ra dossier_complete.
+
+function DossierChecklist({ vehicle }: { vehicle: Vehicle }) {
+  const permissions = useAuthStore((s) => s.permissions);
+  const canManage = hasPermission(permissions, 'vehicle:manage');
+  const [pending, setPending] = useState(false);
+  const [newItem, setNewItem] = useState('');
+  const raw = vehicle.compliance?.dossier_checklist;
+  const checklist: Record<string, boolean> =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, boolean>)
+      : {};
+  const complete = vehicle.compliance?.dossier_complete === true;
+
+  const save = async (next: Record<string, boolean>) => {
+    if (!vehicle.id || pending) return;
+    setPending(true);
+    try {
+      await updateVehicle(vehicle.id, { dossier_checklist: next });
+      void queryClient.invalidateQueries({ queryKey: getGetVehicleQueryKey(vehicle.id) });
+      void queryClient.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
+      toast.success('Đã cập nhật checklist hồ sơ');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <h3 className="text-sm font-semibold">Checklist hồ sơ giấy tờ</h3>
+        {Object.keys(checklist).length ? (
+          complete ? (
+            <StatusBadge label="Đủ hồ sơ" tone="good" />
+          ) : (
+            <StatusBadge label="Chưa đủ" tone="warn" />
+          )
+        ) : (
+          <StatusBadge label="Chưa cấu hình" tone="muted" />
+        )}
+      </div>
+      {Object.keys(checklist).length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          Chưa có hạng mục kiểm tra nào — thêm hạng mục để bắt đầu checklist.
+        </p>
+      )}
+      <ul className="space-y-1.5">
+        {Object.entries(checklist).map(([item, done]) => (
+          <li key={item} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={done}
+              disabled={!canManage || pending}
+              onChange={(e) => void save({ ...checklist, [item]: e.target.checked })}
+              className="h-4 w-4"
+              aria-label={item}
+            />
+            <span className={done ? 'text-slate-500 line-through' : ''}>{item}</span>
+            {canManage && (
+              <button
+                type="button"
+                aria-label={`Xoá ${item}`}
+                disabled={pending}
+                onClick={() => {
+                  const next = { ...checklist };
+                  delete next[item];
+                  void save(next);
+                }}
+                className="ml-auto text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canManage && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = newItem.trim();
+            if (!name) return;
+            void save({ ...checklist, [name]: false });
+            setNewItem('');
+          }}
+        >
+          <Input
+            value={newItem}
+            onChange={(e) => setNewItem(e.target.value)}
+            placeholder="Tên hạng mục giấy tờ..."
+            className="flex-1"
+            disabled={pending}
+          />
+          <Button type="submit" variant="outline" disabled={pending || !newItem.trim()}>
+            <Plus className="h-4 w-4" /> Thêm
+          </Button>
+        </form>
+      )}
+      {!canManage && Object.keys(checklist).length > 0 && (
+        <p className="text-xs text-muted-foreground">Chỉ xem — cần quyền vehicle:manage.</p>
+      )}
+    </div>
+  );
+}
+
+// ---------- Maintenance history ----------
+
+const KIND_LABELS: Record<string, string> = {
+  FUEL: 'Nhiên liệu',
+  REPAIR: 'Sửa chữa',
+  MAINTENANCE: 'Bảo dưỡng',
+  PARTS: 'Phụ tùng',
+  OTHER: 'Khác',
+};
+
+function MaintenancePanel({ vehicleId }: { vehicleId: string }) {
+  const permissions = useAuthStore((s) => s.permissions);
+  const canRead =
+    hasPermission(permissions, 'vehicle:read') && hasPermission(permissions, 'finance:read');
+  const q = useGetVehicleMaintenance(vehicleId, { query: { enabled: canRead } });
+  const rows = q.data?.data ?? [];
+
+  if (!canRead) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Cần quyền vehicle:read + finance:read để xem lịch sử bảo dưỡng.
+      </p>
+    );
+  }
+  if (q.isPending) return <Loading label="Đang tải lịch sử bảo dưỡng..." />;
+  if (q.isError) {
+    return (
+      <p role="alert" className="p-3 text-sm text-destructive">
+        {getErrorMessage(q.error)}
+      </p>
+    );
+  }
+  const total = rows.reduce((s, r) => s + (r.amount ?? 0), 0);
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Nguồn: sổ tài chính (hóa đơn xe) — chi phí ghi một lần, không trùng lặp.
+      </p>
+      {rows.length === 0 ? (
+        <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
+          Chưa có hạng mục bảo dưỡng/sửa chữa nào.
+        </p>
+      ) : (
+        <>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th className="py-2 pr-2 font-medium">Ngày</th>
+                <th className="py-2 pr-2 font-medium">Hạng mục</th>
+                <th className="py-2 pr-2 font-medium">Số HĐ / Nhà cung cấp</th>
+                <th className="py-2 pr-2 font-medium">Mô tả</th>
+                <th className="py-2 text-right font-medium">Chi phí</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-b last:border-0">
+                  <td className="py-2 pr-2">{fmtDate(r.invoice_date)}</td>
+                  <td className="py-2 pr-2">{r.kind ? (KIND_LABELS[r.kind] ?? r.kind) : '—'}</td>
+                  <td className="py-2 pr-2">
+                    {[r.invoice_no, r.supplier].filter(Boolean).join(' · ') || '—'}
+                  </td>
+                  <td className="py-2 pr-2 text-muted-foreground">{r.description || '—'}</td>
+                  <td className="py-2 text-right font-medium">
+                    {(r.amount ?? 0).toLocaleString('vi-VN')}đ
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-right text-sm font-semibold">
+            Tổng: {total.toLocaleString('vi-VN')}đ
+          </p>
+        </>
       )}
     </div>
   );
@@ -497,13 +750,14 @@ function VehicleDocuments({
 // ---------- Detail dialog ----------
 
 function VehicleDetailDialog({ vehicleId, onClose }: { vehicleId: string; onClose: () => void }) {
-  const [tab, setTab] = useState<'info' | 'inspection' | 'documents'>('info');
+  const [tab, setTab] = useState<'info' | 'inspection' | 'documents' | 'maintenance'>('info');
   const detail = useGetVehicle(vehicleId);
   const v = detail.data?.data;
   const tabs = [
     ['info', 'Thông tin'],
-    ['inspection', 'Xét xe (0–5)'],
+    ['inspection', 'Xét xe (5 trạng thái)'],
     ['documents', 'Hồ sơ'],
+    ['maintenance', 'Bảo dưỡng'],
   ] as const;
 
   return (
@@ -536,29 +790,43 @@ function VehicleDetailDialog({ vehicleId, onClose }: { vehicleId: string; onClos
         </p>
       )}
       {v && tab === 'info' && (
-        <div>
-          <DetailRow label="Biển số">{v.plate_number}</DetailRow>
-          <DetailRow label="Hạng đào tạo">{v.license_class || '—'}</DetailRow>
-          <DetailRow label="Loại sở hữu">
-            {v.ownership_type ? OWNERSHIP_LABELS[v.ownership_type] : '—'}
-          </DetailRow>
-          <DetailRow label="Nhà đầu tư (ID)">{v.investor_id || '—'}</DetailRow>
-          <DetailRow label="Số GPHĐ tập lái">{v.permit_no || '—'}</DetailRow>
-          <DetailRow label="Hạn giấy phép">{fmtDate(v.permit_expires_at)}</DetailRow>
-          <DetailRow label="Hạn đăng kiểm">{fmtDate(v.inspection_expires_at)}</DetailRow>
-          <DetailRow label="Hạn bảo hiểm">{fmtDate(v.insurance_expires_at)}</DetailRow>
-          <DetailRow label="Hạn HĐ thuê">{fmtDate(v.rental_expires_at)}</DetailRow>
-          <DetailRow label="DAT IMEI">{v.dat_imei || '—'}</DetailRow>
-          <DetailRow label="Trạng thái DAT">{v.dat_status || '—'}</DetailRow>
-          <DetailRow label="Trạng thái">{vehicleStatusBadge(v.status)}</DetailRow>
-          <DetailRow label="Bước xét xe">{v.inspection_step ?? 0}/5</DetailRow>
-          <DetailRow label="Ghi chú">{v.note || '—'}</DetailRow>
+        <div className="space-y-4">
+          <div>
+            <DetailRow label="Biển số">{v.plate_number}</DetailRow>
+            <DetailRow label="Hiệu xe">
+              {typeof v.compliance?.brand === 'string' && v.compliance.brand
+                ? v.compliance.brand
+                : 'Chưa cấu hình'}
+            </DetailRow>
+            <DetailRow label="Hạng đào tạo">{v.license_class || '—'}</DetailRow>
+            <DetailRow label="Loại sở hữu">
+              {v.ownership_type ? OWNERSHIP_LABELS[v.ownership_type] : '—'}
+            </DetailRow>
+            <DetailRow label="Nhà đầu tư (ID)">{v.investor_id || '—'}</DetailRow>
+            <DetailRow label="Số GPHĐ tập lái">{v.permit_no || '—'}</DetailRow>
+            <DetailRow label="Ngày cấp GP">
+              {typeof v.compliance?.permit_issued_at === 'string'
+                ? fmtDate(v.compliance.permit_issued_at)
+                : 'Chưa cấu hình'}
+            </DetailRow>
+            <DetailRow label="Hạn giấy phép">{fmtDate(v.permit_expires_at)}</DetailRow>
+            <DetailRow label="Hạn đăng kiểm">{fmtDate(v.inspection_expires_at)}</DetailRow>
+            <DetailRow label="Hạn bảo hiểm">{fmtDate(v.insurance_expires_at)}</DetailRow>
+            <DetailRow label="Hạn HĐ thuê">{fmtDate(v.rental_expires_at)}</DetailRow>
+            <DetailRow label="DAT IMEI">{v.dat_imei || '—'}</DetailRow>
+            <DetailRow label="Trạng thái DAT">{datStatusLabel(v.dat_status)}</DetailRow>
+            <DetailRow label="Trạng thái">{vehicleStatusBadge(v.status)}</DetailRow>
+            <DetailRow label="Bước xét xe">{inspectionStepLabel(v.inspection_step)}</DetailRow>
+            <DetailRow label="Ghi chú">{v.note || '—'}</DetailRow>
+          </div>
+          <DossierChecklist vehicle={v} />
         </div>
       )}
       {v && tab === 'inspection' && <InspectionPanel vehicle={v} />}
       {v && tab === 'documents' && v.id && (
         <VehicleDocuments vehicleId={v.id} documents={v.documents} />
       )}
+      {v && tab === 'maintenance' && v.id && <MaintenancePanel vehicleId={v.id} />}
     </FormDialog>
   );
 }
@@ -571,6 +839,8 @@ export default function VehiclesPage() {
     ownership_type?: string;
     license_class?: string;
     investor_id?: string;
+    dat_status?: string;
+    dossier?: string;
   }>({ perPage: 10, sort: 'plate_number' });
   const query = useListVehicles(list.params);
   const [form, setForm] = useState<Vehicle | 'new' | null>(null);
@@ -588,6 +858,34 @@ export default function VehiclesPage() {
     for (const i of investors.data?.data ?? []) if (i.id) m.set(i.id, `${i.code}`);
     return m;
   }, [investors.data]);
+
+  const [exporting, setExporting] = useState(false);
+  const onExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const csv = await exportVehicles({
+        status: list.filters.status || undefined,
+        ownership_type: list.filters.ownership_type || undefined,
+        license_class: list.filters.license_class || undefined,
+        investor_id: list.filters.investor_id || undefined,
+        dat_status: (list.filters.dat_status || undefined) as DatStatus | undefined,
+        dossier: list.filters.dossier === 'true' ? true : undefined,
+      });
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `danh-sach-xe-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Đã xuất danh sách xe (CSV)');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const columns: ServerColumn<Vehicle>[] = useMemo(
     () => [
@@ -621,7 +919,7 @@ export default function VehiclesPage() {
         id: 'step',
         header: 'Xét xe',
         sortKey: 'inspection_step',
-        cell: (v) => <StatusBadge label={`${v.inspection_step ?? 0}/5`} tone="muted" />,
+        cell: (v) => <StatusBadge label={inspectionStepLabel(v.inspection_step)} tone="muted" />,
       },
       {
         id: 'inspection',
@@ -685,12 +983,23 @@ export default function VehiclesPage() {
             Quản lý xe, quy trình xét xe 5 bước và hồ sơ giấy tờ trên MinIO.
           </p>
         </div>
-        <Can permission="vehicle:manage">
-          <Button onClick={() => setForm('new')}>
-            <Plus className="h-4 w-4" />
-            Thêm xe
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            disabled={exporting}
+            onClick={() => void onExport()}
+            title="Xuất danh sách xe theo bộ lọc hiện tại (CSV)"
+          >
+            <Download className="h-4 w-4" />
+            {exporting ? 'Đang xuất...' : 'Xuất CSV'}
           </Button>
-        </Can>
+          <Can permission="vehicle:manage">
+            <Button onClick={() => setForm('new')}>
+              <Plus className="h-4 w-4" />
+              Thêm xe
+            </Button>
+          </Can>
+        </div>
       </header>
       <ServerTable
         data={query.data?.data}
@@ -767,6 +1076,28 @@ export default function VehiclesPage() {
                 ))}
               </Select>
             )}
+            <Select
+              value={list.filters.dat_status ?? ''}
+              onChange={(e) => list.setFilter('dat_status', e.target.value || undefined)}
+              aria-label="Lọc trạng thái DAT"
+              className="w-44"
+            >
+              <option value="">Mọi trạng thái DAT</option>
+              {Object.entries(DAT_STATUS_LABELS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={list.filters.dossier ?? ''}
+              onChange={(e) => list.setFilter('dossier', e.target.value || undefined)}
+              aria-label="Lọc hồ sơ"
+              className="w-40"
+            >
+              <option value="">Mọi hồ sơ</option>
+              <option value="true">Đủ hồ sơ</option>
+            </Select>
           </>
         }
       />

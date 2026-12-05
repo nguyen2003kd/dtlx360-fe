@@ -26,5 +26,7 @@ export interface ImportReport {
   invalid_count?: number;
   applied?: number;
   skipped_duplicates?: number;
+  /** C08: dòng đã có ngày trả lại — không lưu vi phạm. */
+  skipped_returned?: number;
   errors?: ImportRowError[];
 }

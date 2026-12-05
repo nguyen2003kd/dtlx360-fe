@@ -18,6 +18,15 @@ import type { SetExamResultRequestScores } from './setExamResultRequestScores';
 
 export interface SetExamResultRequest {
   result_status: ExamResultStatus;
+  /** OFFICIAL_EXAM: kiểm tra thứ tự phần thi L→H→Đ theo catalog —
+một phần chỉ có kết quả khi các phần trước PASS hoặc còn
+bảo lưu (BC-05.2). Vi phạm → 409.
+ */
   scores?: SetExamResultRequestScores;
   exam_parts?: string[];
+  /**
+   * Lý do vắng thi (ghi cùng result_status=ABSENT).
+   * @maxLength 300
+   */
+  reason?: string;
 }

@@ -15,7 +15,11 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 
 /**
- * Ghi verbatim — hệ thống không suy diễn công thức đạt.
+ * Ghi verbatim — hệ thống không suy diễn công thức đạt. ABSENT =
+vắng cả kỳ (BC-05.3): → step 8 như FAIL nhưng không sinh bảo
+lưu mới và không xoá bảo lưu cũ; gắn phí vắng thi khi đã cấu
+hình.
+
  */
 export type ExamResultStatus = typeof ExamResultStatus[keyof typeof ExamResultStatus];
 
@@ -24,4 +28,5 @@ export type ExamResultStatus = typeof ExamResultStatus[keyof typeof ExamResultSt
 export const ExamResultStatus = {
   PASS: 'PASS',
   FAIL: 'FAIL',
+  ABSENT: 'ABSENT',
 } as const;

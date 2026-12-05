@@ -16,6 +16,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
 export interface InspectionTransitionRequest {
   /**
+   * 0 Còn hạn · 1 Chờ chủ xe nộp giấy tờ · 2 Đã nộp đủ – chờ đăng ký Sở · 3 Đã đăng ký Sở – chờ cấp · 4 Đã cấp giấy phép · 5 reserved → 400 (chưa có nghiệp vụ). Giá trị 0 hợp lệ (xe quay về Còn hạn sau khi được cấp lại giấy phép).
    * @minimum 0
    * @maximum 5
    */

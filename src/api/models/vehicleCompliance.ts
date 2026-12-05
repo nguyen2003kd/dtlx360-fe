@@ -15,6 +15,10 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 
 /**
- * Checklist tuân thủ (JSON tự do dạng object).
+ * JSONB tuân thủ (BC-01): `brand` hiệu xe ·
+`permit_issued_at` ngày cấp GP · `dossier_checklist`
+map[hạng mục]bool · `dossier_complete` cờ suy ra
+(service duy trì).
+
  */
 export type VehicleCompliance = { [key: string]: unknown };

@@ -42,6 +42,10 @@ course_id?: string;
 student_id?: string;
 investor_id?: string;
 /**
+ * Lọc theo giáo viên (instructor_id hoặc contact_instructor_id).
+ */
+instructor_id?: string;
+/**
  * @minimum 1
  * @maximum 9
  */

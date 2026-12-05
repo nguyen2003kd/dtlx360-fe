@@ -21,4 +21,7 @@ export type ListInvoicesKind = typeof ListInvoicesKind[keyof typeof ListInvoices
 export const ListInvoicesKind = {
   FUEL: 'FUEL',
   REPAIR: 'REPAIR',
+  MAINTENANCE: 'MAINTENANCE',
+  PARTS: 'PARTS',
+  OTHER: 'OTHER',
 } as const;

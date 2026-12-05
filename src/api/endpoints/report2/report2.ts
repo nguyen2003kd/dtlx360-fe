@@ -33,6 +33,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CertPreview200,
   CertificateListResponse,
   CertificateResponse,
   ConflictResponse,
@@ -40,6 +41,8 @@ import type {
   IssueCertificateRequest,
   ListCertificatesParams,
   NotFoundResponse,
+  PrintCertificate200,
+  PrintCertificateBody,
   Report2PreviewResponse,
   ValidationErrorResponse
 } from '../../models';
@@ -474,6 +477,177 @@ export const useIssueCertificate = <TError = ValidationErrorResponse | Forbidden
       > => {
 
       const mutationOptions = getIssueCertificateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Trả về đầy đủ dữ liệu cần để in giấy xác nhận hoàn thành khóa
+học / chứng chỉ / thẻ học viên đi đường trường. Đọc-only —
+KHÔNG cấp số chứng chỉ. Biểu mẫu pháp lý chưa có phôi chính
+thức → NOT VERIFIED. Perm: `exam:read`. _Đã triển khai (BC-05.6)._
+
+ * @summary Preview dữ liệu in chứng chỉ/thẻ học viên (không cấp số)
+ */
+export const certPreview = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<CertPreview200>(
+      {url: `/api/v1/enrollments/${id}/cert/preview`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getCertPreviewQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/enrollments/${id}/cert/preview`
+    ] as const;
+    }
+
+    
+export const getCertPreviewQueryOptions = <TData = Awaited<ReturnType<typeof certPreview>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCertPreviewQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof certPreview>>> = ({ signal }) => certPreview(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CertPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof certPreview>>>
+export type CertPreviewQueryError = ForbiddenResponse | NotFoundResponse
+
+
+export function useCertPreview<TData = Awaited<ReturnType<typeof certPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof certPreview>>,
+          TError,
+          Awaited<ReturnType<typeof certPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCertPreview<TData = Awaited<ReturnType<typeof certPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof certPreview>>,
+          TError,
+          Awaited<ReturnType<typeof certPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCertPreview<TData = Awaited<ReturnType<typeof certPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Preview dữ liệu in chứng chỉ/thẻ học viên (không cấp số)
+ */
+
+export function useCertPreview<TData = Awaited<ReturnType<typeof certPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCertPreviewQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Quy tắc cấp số khi in theo hướng dẫn sử dụng:
+- Lần in đầu tiên: `cert_no` bắt buộc trong body — phát hành
+  (ghi `meta.cert_no` của enrollment) rồi trả dữ liệu in.
+- In lại: sử dụng lại số đã cấp, `reprint=true` — KHÔNG sinh
+  số mới; `cert_no` khác số đã cấp → 409.
+- Chưa đạt tốt nghiệp → 409. Concurrent issuance: advisory
+  lock per `cert_no` + unique-check → 409 nếu trùng. Perm:
+  `exam:manage`. _Đã triển khai._
+
+ * @summary In chứng chỉ — cấp số LẦN ĐẦU hoặc in lại số cũ (BC-05.6)
+ */
+export const printCertificate = (
+    id: string,
+    printCertificateBody: PrintCertificateBody,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<PrintCertificate200>(
+      {url: `/api/v1/enrollments/${id}/cert/print`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: printCertificateBody, signal
+    },
+      options);
+    }
+  
+
+
+export const getPrintCertificateMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printCertificate>>, TError,{id: string;data: PrintCertificateBody}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof printCertificate>>, TError,{id: string;data: PrintCertificateBody}, TContext> => {
+
+const mutationKey = ['printCertificate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof printCertificate>>, {id: string;data: PrintCertificateBody}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  printCertificate(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrintCertificateMutationResult = NonNullable<Awaited<ReturnType<typeof printCertificate>>>
+    export type PrintCertificateMutationBody = PrintCertificateBody
+    export type PrintCertificateMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
+
+    /**
+ * @summary In chứng chỉ — cấp số LẦN ĐẦU hoặc in lại số cũ (BC-05.6)
+ */
+export const usePrintCertificate = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof printCertificate>>, TError,{id: string;data: PrintCertificateBody}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof printCertificate>>,
+        TError,
+        {id: string;data: PrintCertificateBody},
+        TContext
+      > => {
+
+      const mutationOptions = getPrintCertificateMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

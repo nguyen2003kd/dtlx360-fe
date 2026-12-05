@@ -18,6 +18,7 @@ import type { PerPageParamParameter } from './perPageParamParameter';
 import type { SearchParamParameter } from './searchParamParameter';
 import type { SortParamParameter } from './sortParamParameter';
 import type { OrderParamParameter } from './orderParamParameter';
+import type { ListStudentsAlert } from './listStudentsAlert';
 
 export type ListStudentsParams = {
 /**
@@ -44,4 +45,20 @@ sort?: SortParamParameter;
  */
 order?: OrderParamParameter;
 cccd_number?: string;
+/**
+ * Tìm theo 4 số cuối CCCD.
+ * @pattern ^[0-9]{4}$
+ */
+cccd_last4?: string;
+/**
+ * Chỉ học viên đang mang nhóm cảnh báo này.
+ */
+alert?: ListStudentsAlert;
+/**
+ * `true` = chỉ học viên có bản ghi vi phạm C08 trong
+`violations[]`; `false` = học viên chưa có vi phạm
+(BC-07 §3 — trang Danh sách vi phạm).
+
+ */
+has_violations?: boolean;
 };

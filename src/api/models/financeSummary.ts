@@ -16,14 +16,28 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 import type { ExpenseRow } from './expenseRow';
 
 export interface FinanceSummary {
-  /** tổng giao dịch IN ghi nhận hợp lệ */
+  /** tổng THỰC THU (payments đã ghi) */
   total_in?: number;
+  /** THỰC CHI — hóa đơn chỉ tính payments[] đã ghi */
   total_out?: number;
+  /** hóa đơn chờ duyệt — chưa phải chi */
+  invoice_pending?: number;
+  /** phải chi = hóa đơn APPROVED + PENDING */
+  invoice_expected?: number;
+  /** đã duyệt chưa thực chi (BC-05 §8 — APPROVED ≠ đã trả;
+hóa đơn lịch sử nằm ở đây, không tự đánh dấu đã trả) */
+  approved_unpaid?: number;
   exam_fee_collected?: number;
   exam_fee_debt?: number;
   submission_expected?: number;
   submission_paid?: number;
   submission_count?: number;
+  /** tập sân — HV phải trả (hours × đơn giá) */
+  yard_expected?: number;
+  /** tập sân — GV đã thu hộ (chưa phải thực thu TT) */
+  yard_collected?: number;
+  /** tập sân — GV đã nộp TT (thực thu) */
+  yard_remitted?: number;
   invoice_fuel?: number;
   invoice_repair?: number;
   expense_by_kind?: ExpenseRow[];

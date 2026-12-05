@@ -21,5 +21,7 @@ export interface ProgramRequirements {
   theory_hours?: number;
   cabin_hours?: number;
   dat_km?: number;
+  dat_night_hours?: number;
+  dat_auto_hours?: number;
   passing_score?: number;
 }

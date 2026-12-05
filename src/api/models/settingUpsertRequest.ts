@@ -18,10 +18,19 @@ import type { SettingUpsertRequestValue } from './settingUpsertRequestValue';
 export interface SettingUpsertRequest {
   /** JSON payload theo schema của key:
 - center.info: {name*, address?, phone?, email?, license_no?, director_name?}
-- training.programs: {"<license_class>": {theory_hours, cabin_hours, dat_km, passing_score}}
+- training.programs: {"<license_class>": {theory_hours, cabin_hours, dat_km, dat_night_hours, dat_auto_hours, passing_score}}
 - fees.schedule: {"<fee_code>": {name*, amount>=0}}
 - spending.limits: {"<ROLE_CODE>": max_amount>=0}
-- alerts.config: {vehicle_expiry_warn_days, cert_expiry_warn_days, health_check_months, cash_warn_amount}
+- alerts.config: {vehicle_expiry_warn_days, cert_expiry_warn_days, health_check_months, cash_warn_amount, deferment_months, deferment_warn_days}
+- exam.config (BC-05.x — catalog phần thi + mapping phí):
+  {passing_scores?: {"<part>": 0-100},
+   fee_codes: {"<purpose>": "<fee_code trong fees.schedule>"},
+   parts?: {"GRADUATION"|"OFFICIAL_EXAM"|"OFFICIAL_EXAM:<class>":
+            [{code, label, fee_code, max_score?, pass_score?}]}}
+  Fee purposes: exam_L | exam_H | exam_D | exam_LH | exam_LD |
+  exam_HD | exam_LHD | exam_<code>… | absent | extra |
+  retake_<part>. Thứ tự thi L→H→Đ = thứ tự trong mảng
+  parts. Số tiền chỉ nằm trong fees.schedule.
  */
   value: SettingUpsertRequestValue;
   /** @nullable */

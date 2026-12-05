@@ -15,6 +15,6 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 
 /**
- * `course_id` của kỳ GRADUATION lưu tại `meta.course_id`.
+ * `course_id`, `license_classes`, `exam_date_2`, `exam_time`, `name`.
  */
 export type ExamSessionMeta = { [key: string]: unknown };

@@ -15,6 +15,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 import type { CreateInvoiceRequestKind } from './createInvoiceRequestKind';
 import type { CreateInvoiceRequestPaymentMethod } from './createInvoiceRequestPaymentMethod';
+import type { CreateInvoiceRequestPayer } from './createInvoiceRequestPayer';
 
 export interface CreateInvoiceRequest {
   vehicle_id: string;
@@ -29,6 +30,11 @@ export interface CreateInvoiceRequest {
   payment_method: CreateInvoiceRequestPaymentMethod;
   /** @maxLength 150 */
   paid_by?: string;
+  payer: CreateInvoiceRequestPayer;
+  /** chỉ áp cho FUEL */
+  liters?: number;
+  /** @minimum 0 */
+  tax_amount?: number;
   /** @maxLength 500 */
   description?: string;
 }

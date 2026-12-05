@@ -142,7 +142,7 @@ export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResour
 
 
 /**
- * _Trạng thái: đã triển khai._ Nhóm: health_check_expired (theo alerts.config.health_check_months, mặc định 12), dossier_incomplete (cùng quy tắc Report 1), c08_violations, ekyc_unverified, progress_below_standard (so snapshot, step 3–4). `group` lọc một nhóm. OWNER không có quyền (aggregate qua dashboard).
+ * _Trạng thái: đã triển khai._ Nhóm: health_check_expired (theo alerts.config.health_check_months, mặc định 12), dossier_incomplete (cùng quy tắc Report 1), c08_violations, ekyc_unverified, progress_below_standard (so snapshot, step 3–4), cccd_address_changed, **exam_absent** (vắng kỳ sát hạch — từ exam-state thực, BC-05.3), **retention_expiring** / **retention_expired** (bảo lưu sắp hết/đã hết hạn theo alerts.config.deferment_months + deferment_warn_days — không hardcode mốc). `group` lọc một nhóm. OWNER không có quyền (aggregate qua dashboard).
  * @summary Cảnh báo học viên (computed on read)
  */
 export const listStudentAlerts = (

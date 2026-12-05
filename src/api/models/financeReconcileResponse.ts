@@ -13,13 +13,8 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { FinanceReconcile } from './financeReconcile';
 
-export type UploadDocumentBodyCategory = typeof UploadDocumentBodyCategory[keyof typeof UploadDocumentBodyCategory];
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const UploadDocumentBodyCategory = {
-  LESSON_PLAN: 'LESSON_PLAN',
-  TEMPLATE: 'TEMPLATE',
-  ATTACHMENT: 'ATTACHMENT',
-} as const;
+export interface FinanceReconcileResponse {
+  data?: FinanceReconcile;
+}

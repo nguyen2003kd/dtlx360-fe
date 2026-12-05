@@ -21,4 +21,6 @@ export type ListInvoicesStatus = typeof ListInvoicesStatus[keyof typeof ListInvo
 export const ListInvoicesStatus = {
   PENDING: 'PENDING',
   APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  CANCELLED: 'CANCELLED',
 } as const;

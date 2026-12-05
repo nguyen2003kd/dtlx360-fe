@@ -24,7 +24,27 @@ export interface Report1Entry {
   birth_year?: number | null;
   /** @nullable */
   investor_id?: string | null;
-  /** Các mục hồ sơ còn thiếu. */
+  /** @nullable */
+  investor_code?: string | null;
+  /** @nullable */
+  investor_name?: string | null;
+  /**
+   * Giáo viên phân công (sổ phân công).
+   * @nullable
+   */
+  instructor_id?: string | null;
+  /** @nullable */
+  instructor_name?: string | null;
+  /**
+   * Biển số xe của GV phân công (sổ phân công).
+   * @nullable
+   */
+  vehicle_plate?: string | null;
+  /** @nullable */
+  health_check_date?: string | null;
+  /** Các mục hồ sơ còn thiếu (cả hồ sơ giấy `has_paper` và
+file `file_key` đều được tính đã nộp).
+ */
   missing?: string[];
   complete?: boolean;
 }

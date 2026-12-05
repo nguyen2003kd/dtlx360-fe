@@ -19,6 +19,10 @@ export interface ExamRetakeEntry {
   enrollment_id?: string;
   student_code?: string;
   full_name?: string;
+  /** true = vắng kỳ thi (BC-05.3) — thi lại toàn bộ phần đã
+đăng ký; bảo lưu cũ vẫn được giữ.
+ */
+  absent?: boolean;
   parts_to_retake?: string[];
   /** Phần thi PASS còn bảo lưu (< 12 tháng). */
   retained_valid?: string[];

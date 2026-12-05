@@ -27,7 +27,8 @@ import type {
   ForbiddenResponse,
   ImportReportResponse,
   ImportUploadRequest,
-  ValidationErrorResponse
+  ValidationErrorResponse,
+  VehicleImportReportResponse
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
@@ -38,7 +39,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * _Trạng thái: đã triển khai — TEMPLATE NỘI BỘ chưa có file mẫu chính thức._ Cột: student_code, course_code, content, total_hours, result, recorded_at.
+ * _Trạng thái: đã triển khai — TEMPLATE NỘI BỘ chưa có file mẫu chính thức (file LMS thật PENDING)._ Cột: student_code (chấp nhận mã HV **hoặc** CCCD), course_code, content, total_hours, result, recorded_at, session_date (tuỳ chọn — có `session_date` = file từng phiên, vắng = file tổng tích luỹ theo nội dung; dedup key tương ứng). Giờ âm → lỗi dòng.
  * @summary Preview import tiến độ lý thuyết (không ghi DB)
  */
 export const previewTheoryImport = (
@@ -171,7 +172,7 @@ export const useConfirmTheoryImport = <TError = ValidationErrorResponse | Forbid
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * _Trạng thái: đã triển khai — layout GIẢ ĐỊNH pending file BA GPS thật._ Cột: student_code, course_code, instructor_code, plate_number, session_date, hours, km.
+ * _Trạng thái: đã triển khai — layout GIẢ ĐỊNH pending file BA GPS thật (mapping cột PENDING)._ Cột: student_code (mã HV/CCCD), course_code, instructor_code, plate_number, session_date, start_time (tuỳ chọn — phân biệt nhiều phiên/ngày), hours, km, night_hours, auto_hours. Giá trị âm → lỗi dòng.
  * @summary Preview import DAT (BA GPS — template nội bộ)
  */
 export const previewDatImport = (
@@ -304,7 +305,7 @@ export const useConfirmDatImport = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * _Trạng thái: đã triển khai — template nội bộ._ Cột: student_code|cccd_number, violation_code, description, decision_no, violated_at. Dedup theo decision_no.
+ * _Trạng thái: đã triển khai — template nội bộ._ Cột: student_code|cccd_number, violation_code, description, decision_no, violated_at, returned_at. Dedup theo decision_no; dòng có `returned_at` (ngày trả lại) → bỏ qua, đếm `skipped_returned`. Vi phạm đã ghi giữ nguyên — file mới không chứa học viên KHÔNG xoá cảnh báo cũ. C08 chỉ là cảnh báo, không tự chặn xét tốt nghiệp.
  * @summary Preview import vi phạm C08
  */
 export const previewC08Import = (
@@ -433,6 +434,148 @@ export const useConfirmC08Import = <TError = unknown,
       > => {
 
       const mutationOptions = getConfirmC08ImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * _Trạng thái: đã triển khai (BC-01) — template nội bộ, KHÔNG
+tuyên bố tương thích file Sở GTVT khi chưa có mẫu chính
+thức._ Cột: plate_number*, license_class*, ownership_type*,
+investor_code, brand, permit_no, permit_issued_at,
+permit_expires_at, inspection_expires_at,
+insurance_expires_at, rental_expires_at, dat_imei,
+dat_status, status (header tiếng Việt được map). Dedup theo
+plate_number; preview chạy trong tx rollback — không ghi.
+Yêu cầu `data:import`.
+
+ * @summary Preview import danh sách xe
+ */
+export const previewVehicleImport = (
+    importUploadRequest: ImportUploadRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`file`, importUploadRequest.file)
+
+      return customInstance<VehicleImportReportResponse>(
+      {url: `/api/v1/import/vehicles/preview`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getPreviewVehicleImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewVehicleImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewVehicleImport>>, TError,{data: ImportUploadRequest}, TContext> => {
+
+const mutationKey = ['previewVehicleImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewVehicleImport>>, {data: ImportUploadRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewVehicleImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewVehicleImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewVehicleImport>>>
+    export type PreviewVehicleImportMutationBody = ImportUploadRequest
+    export type PreviewVehicleImportMutationError = ValidationErrorResponse | ForbiddenResponse
+
+    /**
+ * @summary Preview import danh sách xe
+ */
+export const usePreviewVehicleImport = <TError = ValidationErrorResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewVehicleImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewVehicleImport>>,
+        TError,
+        {data: ImportUploadRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewVehicleImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Confirm import danh sách xe (1 transaction + audit)
+ */
+export const confirmVehicleImport = (
+    importUploadRequest: ImportUploadRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`file`, importUploadRequest.file)
+
+      return customInstance<VehicleImportReportResponse>(
+      {url: `/api/v1/import/vehicles/confirm`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getConfirmVehicleImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmVehicleImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmVehicleImport>>, TError,{data: ImportUploadRequest}, TContext> => {
+
+const mutationKey = ['confirmVehicleImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmVehicleImport>>, {data: ImportUploadRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmVehicleImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmVehicleImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmVehicleImport>>>
+    export type ConfirmVehicleImportMutationBody = ImportUploadRequest
+    export type ConfirmVehicleImportMutationError = ValidationErrorResponse | ForbiddenResponse
+
+    /**
+ * @summary Confirm import danh sách xe (1 transaction + audit)
+ */
+export const useConfirmVehicleImport = <TError = ValidationErrorResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmVehicleImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmVehicleImport>>,
+        TError,
+        {data: ImportUploadRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getConfirmVehicleImportMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

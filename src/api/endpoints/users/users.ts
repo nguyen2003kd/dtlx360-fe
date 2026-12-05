@@ -38,6 +38,7 @@ import type {
   InternalErrorResponse,
   ListUsersParams,
   NotFoundResponse,
+  ResetPasswordRequest,
   TooManyRequestsResponse,
   UnauthorizedResponse,
   UserCreateRequest,
@@ -444,6 +445,87 @@ export const useDeleteUser = <TError = UnauthorizedResponse | ForbiddenResponse 
       > => {
 
       const mutationOptions = getDeleteUserMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Đặt mật khẩu tạm cho tài khoản (yêu cầu `user:manage`,
+baseline SYSTEM_ADMIN) — tài liệu hướng dẫn §2.1: "Quên mật
+khẩu: liên hệ Quản trị hệ thống để đặt lại".
+
+Hiệu ứng:
+- `password_hash` = Argon2id(mật khẩu tạm);
+- `must_change_pwd = true` — user bắt buộc đổi ở lần đăng
+  nhập kế tiếp (MustChangePasswordGuard phía FE);
+- `refresh_token_hash` bị thu hồi — phiên hiện tại không
+  rotate được nữa. Access token còn hạn vẫn dùng được tới
+  khi hết hạn (không có cơ chế thu hồi tức thời);
+- audit `USER_PASSWORD_RESET` — payload không chứa mật khẩu.
+
+Response không bao giờ chứa password_hash.
+_Trạng thái: đã triển khai (Business Correction 00)._
+
+ * @summary Quản trị đặt lại mật khẩu
+ */
+export const resetUserPassword = (
+    id: string,
+    resetPasswordRequest: ResetPasswordRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<UserResponse>(
+      {url: `/api/v1/users/${id}/reset-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: resetPasswordRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getResetUserPasswordMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: string;data: ResetPasswordRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: string;data: ResetPasswordRequest}, TContext> => {
+
+const mutationKey = ['resetUserPassword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetUserPassword>>, {id: string;data: ResetPasswordRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resetUserPassword(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetUserPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetUserPassword>>>
+    export type ResetUserPasswordMutationBody = ResetPasswordRequest
+    export type ResetUserPasswordMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse
+
+    /**
+ * @summary Quản trị đặt lại mật khẩu
+ */
+export const useResetUserPassword = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: string;data: ResetPasswordRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetUserPassword>>,
+        TError,
+        {id: string;data: ResetPasswordRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getResetUserPasswordMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

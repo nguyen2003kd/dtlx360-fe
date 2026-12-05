@@ -18,4 +18,8 @@ export type InvoiceViewAllOf = {
   plate_number?: string;
   investor_name?: string;
   investor_id?: string;
+  /** thực chi đã ghi = sum(details.payments[]) */
+  paid_amount?: number;
+  /** amount − paid_amount */
+  outstanding?: number;
 };

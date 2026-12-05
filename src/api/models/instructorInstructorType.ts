@@ -14,6 +14,9 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * Lý thuyết / Thực hành / LT+TH ([D] tr.19).
+ */
 export type InstructorInstructorType = typeof InstructorInstructorType[keyof typeof InstructorInstructorType];
 
 
@@ -21,4 +24,5 @@ export type InstructorInstructorType = typeof InstructorInstructorType[keyof typ
 export const InstructorInstructorType = {
   THEORY: 'THEORY',
   PRACTICE: 'PRACTICE',
+  BOTH: 'BOTH',
 } as const;

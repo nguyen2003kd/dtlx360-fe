@@ -14,4 +14,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * Thay thế toàn bộ map compliance (ghi đè).
+ */
 export type VehicleUpdateRequestCompliance = { [key: string]: unknown };

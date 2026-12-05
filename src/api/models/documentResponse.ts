@@ -13,8 +13,8 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import type { DocumentResponseData } from './documentResponseData';
+import type { Document } from './document';
 
 export interface DocumentResponse {
-  data?: DocumentResponseData;
+  data?: Document;
 }
