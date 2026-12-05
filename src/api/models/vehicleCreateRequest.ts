@@ -14,6 +14,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 import type { OwnershipType } from './ownershipType';
+import type { DatStatus } from './datStatus';
 import type { VehicleStatus } from './vehicleStatus';
 
 export interface VehicleCreateRequest {
@@ -32,8 +33,14 @@ export interface VehicleCreateRequest {
   rental_expires_at?: string;
   /** @maxLength 30 */
   dat_imei?: string;
-  /** @maxLength 20 */
-  dat_status?: string;
+  dat_status?: DatStatus;
   status?: VehicleStatus;
   note?: string;
+  /**
+   * Hiệu xe — lưu vào compliance.brand.
+   * @maxLength 50
+   */
+  brand?: string;
+  /** Ngày cấp GP — lưu vào compliance.permit_issued_at. */
+  permit_issued_at?: string;
 }

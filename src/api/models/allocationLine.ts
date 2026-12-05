@@ -18,8 +18,17 @@ export interface AllocationLine {
   investor_id?: string;
   code?: string;
   full_name?: string;
-  /** Số GV ACTIVE gắn xe còn hạn GP tập lái. */
+  /** Số GV ACTIVE, loại PRACTICE/BOTH, chứng chỉ còn hạn, gắn
+xe còn hạn GP tập lái của NĐT đó, hạng xe phù hợp khóa.
+ */
   points?: number;
+  /**
+   * Hệ số lưu lượng theo hạng từ `quota.config`; null khi
+chưa cấu hình — KHÔNG hiển thị giả lập hệ số 1.
+
+   * @nullable
+   */
+  coefficient?: number | null;
   valid_instructors?: number;
   /** Phần lẻ khóa trước (carryover_quota, 2 số lẻ). */
   prev_remainder?: number;

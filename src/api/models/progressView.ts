@@ -23,9 +23,17 @@ export interface ProgressView {
   full_name?: string;
   workflow_step?: number;
   requirements?: ProgramRequirements;
+  /** 5 chỉ số BC-03 §6: theory, cabin, dat_km, dat_night,
+dat_auto (+ practice khi snapshot có practice_hours).
+ */
   domains?: ProgressViewDomains;
-  /** Domain keys chưa đạt định mức. */
+  /** Domain keys chưa đạt định mức (đã cấu hình). */
   missing?: string[];
+  /** Domain keys chưa cấu hình trong program_snapshot —
+cũng chặn ready_for_exam (không tuyên bố đủ điều kiện
+khi thiếu định mức).
+ */
+  config_missing?: string[];
   /** View only — XTN thực tế Sprint 4. */
   ready_for_exam?: boolean;
   progress?: Progress;

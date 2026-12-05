@@ -21,4 +21,7 @@ export type VehicleInvoiceDetailsKind = typeof VehicleInvoiceDetailsKind[keyof t
 export const VehicleInvoiceDetailsKind = {
   FUEL: 'FUEL',
   REPAIR: 'REPAIR',
+  MAINTENANCE: 'MAINTENANCE',
+  PARTS: 'PARTS',
+  OTHER: 'OTHER',
 } as const;

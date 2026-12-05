@@ -10,3 +10,42 @@ export function fmtDateTime(value?: string | null): string {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString('vi-VN');
 }
+
+/** VNĐ nguyên — BE trả int64; không dùng số thực để tính tiền. */
+export function fmtMoney(value?: number | null): string {
+  return `${(value ?? 0).toLocaleString('vi-VN')}đ`;
+}
+
+/** Phương thức thanh toán nội bộ (BC-05 §9) — mirror enum BE/OpenAPI. */
+export const PAYMENT_METHODS: Record<string, string> = {
+  CASH: 'Tiền mặt',
+  TRANSFER: 'Chuyển khoản',
+  CARD: 'Thẻ',
+  EWALLET: 'Ví điện tử',
+};
+
+/** Nhãn 5 chỉ số tiến độ BC-03 §6 (+ practice khi snapshot có practice_hours). */
+export const DOMAIN_LABELS: Record<string, string> = {
+  theory: 'Lý thuyết (giờ)',
+  cabin: 'Cabin (giờ)',
+  dat_km: 'Đường trường (km)',
+  dat_night: 'DAT ban đêm (giờ)',
+  dat_auto: 'ĐT số tự động (giờ)',
+  practice: 'Thực hành (giờ)',
+};
+export const DOMAIN_ORDER = ['theory', 'cabin', 'dat_km', 'dat_night', 'dat_auto', 'practice'];
+
+export function domainLabel(key: string): string {
+  return DOMAIN_LABELS[key] ?? key;
+}
+
+/** Document category → nhãn hiển thị (dùng chung documents + portal). */
+export const CATEGORY_LABELS: Record<string, string> = {
+  LESSON_PLAN: 'Giáo án',
+  TEXTBOOK: 'Giáo trình',
+  FORM_TEMPLATE: 'Mẫu biểu',
+  REGULATION: 'Văn bản quy định',
+  ATTACHMENT: 'Tài liệu đính kèm',
+  OTHER: 'Khác',
+  TEMPLATE: 'Mẫu (cũ)',
+};

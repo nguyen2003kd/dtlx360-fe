@@ -245,6 +245,14 @@ export const MODULES: Module[] = [
 ];
 export const NAV_GROUPS = [
   {
+    title: 'Cổng của tôi',
+    items: [
+      ['my-group', 'Nhóm của tôi (NĐT)'],
+      ['my-teaching', 'Cổng giáo viên'],
+      ['my-learning', 'Cổng học viên'],
+    ],
+  },
+  {
     title: 'Điều hành',
     items: [
       ['overview', 'Tổng quan'],
@@ -268,7 +276,6 @@ export const NAV_GROUPS = [
       ['courses', 'Khoá học'],
       ['report1', 'Quản lý báo cáo 1'],
       ['students', 'Học viên – hồ sơ'],
-      ['submissions', 'Phiếu nộp hồ sơ'],
       ['violations', 'Danh sách vi phạm'],
       ['cabins', 'Lịch cabin'],
       ['dat', 'Lịch DAT'],
@@ -287,7 +294,17 @@ export const NAV_GROUPS = [
       ['yard-bookings', 'Giờ tập sân sát hạch'],
     ],
   },
-  { title: 'Tài chính', items: [['expenses', 'Hóa đơn xăng dầu, sửa chữa']] },
+  {
+    title: 'Tài chính',
+    items: [
+      ['finance', 'Tổng quan tài chính'],
+      ['submissions', 'Phiếu nộp hồ sơ'],
+      ['expenses', 'Hóa đơn phương tiện'],
+      ['transactions', 'Sổ cái giao dịch'],
+      ['reconcile', 'Đối soát tài chính'],
+      ['finance-alerts', 'Cảnh báo tài chính'],
+    ],
+  },
   {
     title: 'Tài liệu & chất lượng',
     items: [

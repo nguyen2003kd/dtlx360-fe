@@ -13,15 +13,19 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { SubmissionFeeItem } from './submissionFeeItem';
 import type { PaymentEntry } from './paymentEntry';
 
 export interface SubmissionDetails {
   course_id?: string;
   course_code?: string;
   enrollment_ids?: string[];
+  /** legacy path khi không gửi fee_items */
   fee_per_student?: number;
   /** false khi fees.schedule.SUBMISSION_FEE chưa cấu hình (không bịa phí) */
   fee_configured?: boolean;
+  /** BC-05 — nhiều khoản thu theo biểu phí */
+  fee_items?: SubmissionFeeItem[];
   payments?: PaymentEntry[];
   note?: string;
 }

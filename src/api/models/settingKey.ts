@@ -24,4 +24,8 @@ export const SettingKey = {
   feesschedule: 'fees.schedule',
   spendinglimits: 'spending.limits',
   alertsconfig: 'alerts.config',
+  quotaconfig: 'quota.config',
+  examconfig: 'exam.config',
+  documentsrules: 'documents.rules',
+  qualitytargets: 'quality.targets',
 } as const;

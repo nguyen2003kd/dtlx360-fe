@@ -17,7 +17,10 @@ import type { InstructorCreateRequestInstructorType } from './instructorCreateRe
 import type { InstructorCreateRequestEmploymentType } from './instructorCreateRequestEmploymentType';
 
 export interface InstructorCreateRequest {
-  /** @maxLength 50 */
+  /**
+   * Mã giáo viên do Sở cấp.
+   * @maxLength 50
+   */
   code: string;
   /** @maxLength 150 */
   full_name: string;

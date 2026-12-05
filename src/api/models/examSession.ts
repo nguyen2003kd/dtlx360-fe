@@ -21,12 +21,21 @@ export interface ExamSession {
   id?: string;
   session_type?: ExamSessionType;
   code?: string;
+  name?: string;
   exam_date?: string;
-  /** Ngày/hạn đăng ký sát hạch. */
+  /** Ngày thi thứ hai (nếu kỳ kéo dài 2 ngày — [D] tr.37). */
+  exam_date_2?: string;
+  /** Giờ bắt đầu, HH:MM. */
+  exam_time?: string;
+  /** Ngày đăng ký hồ sơ với Phòng CSGT (BRP-B2 đã giải quyết
+theo hướng dẫn — KHÔNG phải deadline chặn đăng ký).
+ */
   reg_date?: string;
   location?: string;
+  /** Hạng đào tạo/sát hạch của kỳ — rỗng = không ràng buộc. */
+  license_classes?: string[];
   status?: ExamSessionStatus;
-  /** `course_id` của kỳ GRADUATION lưu tại `meta.course_id`. */
+  /** `course_id`, `license_classes`, `exam_date_2`, `exam_time`, `name`. */
   meta?: ExamSessionMeta;
   created_at?: string;
   updated_at?: string;

@@ -18,6 +18,7 @@ export interface QuotaAllocation {
   id?: string;
   course_id?: string;
   investor_id?: string;
+  investor_code?: string;
   points?: number;
   prev_remainder?: number;
   allocated_slots?: number;

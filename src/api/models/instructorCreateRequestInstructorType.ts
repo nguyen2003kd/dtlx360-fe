@@ -21,4 +21,5 @@ export type InstructorCreateRequestInstructorType = typeof InstructorCreateReque
 export const InstructorCreateRequestInstructorType = {
   THEORY: 'THEORY',
   PRACTICE: 'PRACTICE',
+  BOTH: 'BOTH',
 } as const;

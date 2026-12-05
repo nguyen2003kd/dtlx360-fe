@@ -13,6 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { SubmissionFeeItemInput } from './submissionFeeItemInput';
 
 export interface CreateSubmissionRequest {
   investor_id: string;
@@ -22,6 +23,13 @@ export interface CreateSubmissionRequest {
    * @maxItems 500
    */
   enrollment_ids: string[];
+  /**
+   * Nhiều khoản thu theo biểu phí (BC-05). Rỗng → legacy
+SUBMISSION_FEE × số hồ sơ. Mã phí không cấu hình →
+409 CONFIGURATION_REQUIRED.
+   * @maxItems 30
+   */
+  fee_items?: SubmissionFeeItemInput[];
   /** @maxLength 500 */
   note?: string;
 }

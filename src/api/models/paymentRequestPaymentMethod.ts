@@ -21,4 +21,6 @@ export type PaymentRequestPaymentMethod = typeof PaymentRequestPaymentMethod[key
 export const PaymentRequestPaymentMethod = {
   CASH: 'CASH',
   TRANSFER: 'TRANSFER',
+  CARD: 'CARD',
+  EWALLET: 'EWALLET',
 } as const;

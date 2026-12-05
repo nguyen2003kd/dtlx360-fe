@@ -14,8 +14,10 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 import type { OwnershipType } from './ownershipType';
+import type { DatStatus } from './datStatus';
 import type { VehicleStatus } from './vehicleStatus';
 import type { VehicleUpdateRequestCompliance } from './vehicleUpdateRequestCompliance';
+import type { VehicleUpdateRequestDossierChecklist } from './vehicleUpdateRequestDossierChecklist';
 
 /**
  * inspection_step không được phép — chỉ qua endpoint chuyên dụng.
@@ -43,13 +45,23 @@ export interface VehicleUpdateRequest {
    * @nullable
    */
   dat_imei?: string | null;
-  /**
-   * @maxLength 20
-   * @nullable
-   */
-  dat_status?: string | null;
+  dat_status?: DatStatus;
   status?: VehicleStatus;
+  /** Thay thế toàn bộ map compliance (ghi đè). */
   compliance?: VehicleUpdateRequestCompliance;
   /** @nullable */
   note?: string | null;
+  /**
+   * Merge vào compliance.brand (khi không gửi compliance).
+   * @maxLength 50
+   * @nullable
+   */
+  brand?: string | null;
+  /** Merge vào compliance.permit_issued_at. */
+  permit_issued_at?: string;
+  /** Checklist hồ sơ giấy tờ — merge vào
+compliance.dossier_checklist, service tự suy ra
+compliance.dossier_complete (mọi hạng mục = true).
+ */
+  dossier_checklist?: VehicleUpdateRequestDossierChecklist;
 }

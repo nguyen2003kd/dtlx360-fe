@@ -23,4 +23,5 @@ export const TrainingPlanStageType = {
   CABIN: 'CABIN',
   DAT: 'DAT',
   PRACTICE_YARD: 'PRACTICE_YARD',
+  GRADUATION: 'GRADUATION',
 } as const;

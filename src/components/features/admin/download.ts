@@ -1,0 +1,11 @@
+/** Tải CSV xuống — BOM UTF-8 do BE đã thêm (giữ thêm 1 BOM tại
+ * đây an toàn cho file CSV lấy từ endpoint nội bộ). */
+export function downloadCsv(csv: string, filename: string) {
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

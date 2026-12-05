@@ -33,7 +33,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AuditLogListResponse,
   ForbiddenResponse,
+  ListAuditLogsParams,
   NotFoundResponse,
   SettingKeyListResponse,
   SettingResponse,
@@ -147,7 +149,11 @@ export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>
 
 /**
  * `key` là một trong: `center.info`, `training.programs`,
-`fees.schedule`, `spending.limits`, `alerts.config`.
+`fees.schedule`, `spending.limits`, `alerts.config`,
+`quota.config`, `exam.config`, `documents.rules`,
+`quality.targets` (`documents.rules`/`quality.targets` —
+cấu trúc cài đặt trống = chưa xác nhận nghiệp vụ, xem
+BUSINESS_RULES_PENDING).
 `value` là JSONB đã qua validation theo schema của key.
 404 khi key hợp lệ nhưng chưa cấu hình.
 _Trạng thái: đã triển khai._
@@ -155,7 +161,7 @@ _Trạng thái: đã triển khai._
  * @summary Đọc một nhóm cấu hình
  */
 export const getSetting = (
-    key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config',
+    key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets',
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
@@ -169,14 +175,14 @@ export const getSetting = (
 
 
 
-export const getGetSettingQueryKey = (key?: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config',) => {
+export const getGetSettingQueryKey = (key?: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets',) => {
     return [
     `/api/v1/settings/${key}`
     ] as const;
     }
 
     
-export const getGetSettingQueryOptions = <TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetSettingQueryOptions = <TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -199,7 +205,7 @@ export type GetSettingQueryError = ValidationErrorResponse | UnauthorizedRespons
 
 
 export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>> & Pick<
+ key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSetting>>,
           TError,
@@ -209,7 +215,7 @@ export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>> & Pick<
+ key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSetting>>,
           TError,
@@ -219,7 +225,7 @@ export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -227,7 +233,7 @@ export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TE
  */
 
 export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -252,7 +258,7 @@ _Trạng thái: đã triển khai._
  * @summary Tạo/cập nhật cấu hình (có validation)
  */
 export const upsertSetting = (
-    key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config',
+    key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets',
     settingUpsertRequest: SettingUpsertRequest,
  options?: SecondParameter<typeof customInstance>,) => {
       
@@ -268,8 +274,8 @@ export const upsertSetting = (
 
 
 export const getUpsertSettingMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets';data: SettingUpsertRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets';data: SettingUpsertRequest}, TContext> => {
 
 const mutationKey = ['upsertSetting'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -281,7 +287,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertSetting>>, {key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertSetting>>, {key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets';data: SettingUpsertRequest}> = (props) => {
           const {key,data} = props ?? {};
 
           return  upsertSetting(key,data,requestOptions)
@@ -300,11 +306,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Tạo/cập nhật cấu hình (có validation)
  */
 export const useUpsertSetting = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets';data: SettingUpsertRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof upsertSetting>>,
         TError,
-        {key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest},
+        {key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config' | 'quota.config' | 'exam.config' | 'documents.rules' | 'quality.targets';data: SettingUpsertRequest},
         TContext
       > => {
 
@@ -312,4 +318,103 @@ export const useUpsertSetting = <TError = ValidationErrorResponse | Unauthorized
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * Audit trail toàn hệ thống — bảng `audit_logs` append-only
+(trigger DB). Mặc định mới nhất trước (`order=desc` khi không
+truyền `order`). Lọc `entity_type`, `action` (ILIKE),
+`actor_id`, `from`, `to` (ngày); `search` quét
+action/entity_type/username. Quyền `audit:read`
+(SYSTEM_ADMIN). _Trạng thái: đã triển khai (BC-07 §3)._
+
+ * @summary Nhật ký audit (append-only, read-only)
+ */
+export const listAuditLogs = (
+    params?: ListAuditLogsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<AuditLogListResponse>(
+      {url: `/api/v1/audit-logs`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListAuditLogsQueryKey = (params?: ListAuditLogsParams,) => {
+    return [
+    `/api/v1/audit-logs`, ...(params ? [params]: [])
+    ] as const;
+    }
+
     
+export const getListAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>(params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuditLogsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuditLogs>>> = ({ signal }) => listAuditLogs(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAuditLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listAuditLogs>>>
+export type ListAuditLogsQueryError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse
+
+
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>(
+ params: undefined |  ListAuditLogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuditLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listAuditLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuditLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listAuditLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Nhật ký audit (append-only, read-only)
+ */
+
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAuditLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+

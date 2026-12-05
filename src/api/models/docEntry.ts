@@ -20,4 +20,9 @@ export interface DocEntry {
   file_size?: number;
   uploaded_at?: string;
   uploaded_by?: string;
+  /** Đã nộp bản giấy (độc lập với file_key — BC-02). */
+  has_paper?: boolean;
+  paper_at?: string;
+  paper_by?: string;
+  updated_at?: string;
 }

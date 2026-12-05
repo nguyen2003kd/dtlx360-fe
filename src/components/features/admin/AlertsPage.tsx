@@ -5,7 +5,7 @@ import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { adminPagePath } from '@/configs/app-routes';
 import { getErrorMessage } from '@/utils/error';
 import { cn } from '@/lib/utils';
-import { useGetResourceAlerts } from '@/api/endpoints/alerts/alerts';
+import { useGetResourceAlerts, useListStudentAlerts } from '@/api/endpoints/alerts/alerts';
 import type { InstructorAlert, VehicleAlert } from '@/api/models';
 import { StatusBadge } from './common';
 import { fmtDate } from './format';
@@ -169,6 +169,100 @@ export default function AlertsPage() {
                   <InstructorAlertRow key={`${a.instructor_id}-${i}`} alert={a} />
                 ))}
             </div>
+          )}
+        </>
+      )}
+
+      <StudentAlertsSection />
+    </section>
+  );
+}
+
+const STUDENT_GROUP_LABELS: Record<string, string> = {
+  health_check_expired: 'Giấy khám SK hết hạn',
+  dossier_incomplete: 'Hồ sơ chưa đủ',
+  c08_violations: 'Vi phạm C08',
+  ekyc_unverified: 'Chưa xác thực định danh',
+  progress_below_standard: 'Tiến độ chưa đạt',
+  cccd_address_changed: 'CCCD đổi địa chỉ',
+  exam_absent: 'Vắng thi sát hạch',
+  retention_expiring: 'Bảo lưu sắp hết hạn',
+  retention_expired: 'Bảo lưu đã hết hạn',
+};
+
+/** GET /api/v1/alerts/students — cảnh báo học viên (§14 + exam-state BC-05.3). */
+function StudentAlertsSection() {
+  const query = useListStudentAlerts();
+  const data = query.data?.data;
+  const summary = data?.summary ?? {};
+  const groups = data?.groups ?? {};
+  const groupKeys = Object.keys(summary);
+  return (
+    <section className="space-y-4">
+      <header className="ops-page-heading">
+        <div>
+          <h2 className="text-xl font-semibold">Cảnh báo học viên</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Nhóm cảnh báo theo dữ liệu thực tế — không suy diễn trạng thái vắng thi/bảo lưu khi
+            chưa có nguồn dữ liệu.
+          </p>
+        </div>
+      </header>
+      {query.isPending && <Loading label="Đang tải cảnh báo học viên..." />}
+      {query.isError && (
+        <div role="alert" className={`${panel} text-sm text-destructive`}>
+          {getErrorMessage(query.error)}
+        </div>
+      )}
+      {data && (
+        <>
+          {!groupKeys.length ? (
+            <div className={panel}>
+              <EmptyState title="Không có cảnh báo học viên" />
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                {groupKeys.map((key) => (
+                  <div key={key} className={`${panel} text-center`}>
+                    <p className="text-2xl font-semibold">{summary[key] ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {STUDENT_GROUP_LABELS[key] ?? key}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              {groupKeys.map((key) => {
+                const items = groups[key] ?? [];
+                if (!items.length) return null;
+                return (
+                  <div key={key} className={panel}>
+                    <h3 className="mb-2 font-semibold">
+                      {STUDENT_GROUP_LABELS[key] ?? key} ({items.length})
+                    </h3>
+                    {items.map((item, i) => (
+                      <Link
+                        key={`${item.enrollment_id}-${i}`}
+                        to={adminPagePath('students')}
+                        className="flex items-start gap-3 border-b py-2 last:border-none"
+                      >
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <div className="flex-1 text-sm">
+                          <p className="font-medium">
+                            {item.student_code ?? ''} {item.full_name}
+                          </p>
+                          <p className="text-muted-foreground">
+                            {item.detail}
+                            {item.missing?.length ? ` — thiếu: ${item.missing.join(', ')}` : ''}
+                          </p>
+                        </div>
+                        <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                    ))}
+                  </div>
+                );
+              })}
+            </>
           )}
         </>
       )}

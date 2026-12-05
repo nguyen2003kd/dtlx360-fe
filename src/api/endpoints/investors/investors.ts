@@ -38,6 +38,7 @@ import type {
   InstructorListResponse,
   InvestorCreateRequest,
   InvestorListResponse,
+  InvestorOverviewResponse,
   InvestorResponse,
   InvestorUpdateRequest,
   ListInvestorInstructorsParams,
@@ -637,6 +638,108 @@ export function useListInvestorInstructors<TData = Awaited<ReturnType<typeof lis
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListInvestorInstructorsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Đội xe (tổng/còn hạn/hết hạn GP), đội ngũ GV (tổng/ACTIVE/
+thực hành hợp lệ theo [D]), điểm lưu lượng theo công thức
+phân bổ hiện hành, phần lẻ chuyển khóa và số cảnh báo giấy
+tờ. `practice_instructors_valid` là metric mới (GV THỰC
+HÀNH hợp lệ) chuẩn bị cho BC-02 — công thức phân bổ chính
+thức KHÔNG đổi trước Gate G1. Yêu cầu `investor:read`;
+scoped INVESTOR chỉ xem nhóm của mình; OWNER xem được (toàn
+số liệu tổng hợp, không PII).
+_Trạng thái: đã triển khai (BC-01)._
+
+ * @summary Tổng hợp nguồn lực của một nhà đầu tư
+ */
+export const getInvestorOverview = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<InvestorOverviewResponse>(
+      {url: `/api/v1/investors/${id}/overview`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetInvestorOverviewQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/investors/${id}/overview`
+    ] as const;
+    }
+
+    
+export const getGetInvestorOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInvestorOverviewQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorOverview>>> = ({ signal }) => getInvestorOverview(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInvestorOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getInvestorOverview>>>
+export type GetInvestorOverviewQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInvestorOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getInvestorOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInvestorOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getInvestorOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Tổng hợp nguồn lực của một nhà đầu tư
+ */
+
+export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInvestorOverviewQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -15,4 +15,9 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 import type { DomainStatus } from './domainStatus';
 
+/**
+ * 5 chỉ số BC-03 §6: theory, cabin, dat_km, dat_night,
+dat_auto (+ practice khi snapshot có practice_hours).
+
+ */
 export type ProgressViewDomains = {[key: string]: DomainStatus};

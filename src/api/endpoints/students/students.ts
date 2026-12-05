@@ -40,6 +40,9 @@ import type {
   ListStudentEnrollmentsParams,
   ListStudentsParams,
   NotFoundResponse,
+  ParseQRRequest,
+  ParseQRResponse,
+  ParseStudentQRImageBody,
   StudentListResponse,
   StudentResponse,
   UnauthorizedResponse,
@@ -55,7 +58,11 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Tìm kiếm (code/full_name), lọc `cccd_number`, phân trang +
+ * Tìm kiếm (code/full_name/phone/CCCD), lọc `cccd_number`,
+`cccd_last4` (4 số cuối), `alert` (nhóm cảnh báo:
+`health_check_expired|dossier_incomplete|c08_violations|
+ekyc_unverified|progress_below_standard|
+cccd_address_changed`), phân trang +
 sắp xếp. Data Scope: INVESTOR/TEACHER/STUDENT chỉ thấy hồ sơ
 thuộc phạm vi mình. _Trạng thái: đã triển khai._
 
@@ -442,6 +449,151 @@ export const useDeleteStudent = <TError = UnauthorizedResponse | ForbiddenRespon
       > => {
 
       const mutationOptions = getDeleteStudentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Giải mã payload QR trên thẻ CCCD (`cccd|cmnd_cũ|họ tên|
+ddMMyyyy|giới tính|địa chỉ|ddMMyyyy`) → trường form tiếp nhận
++ cờ `cccd_exists` khi số đã tồn tại. Parse hoàn toàn phía
+server — không OCR, không gửi dữ liệu ra bên thứ ba, không
+log nội dung QR. Parse thành công KHÔNG đồng nghĩa xác thực
+định danh điện tử (ekyc). Perm: `student:read`.
+_Trạng thái: đã triển khai (BC-02)._
+
+ * @summary Parse mã QR CCCD (tiếp nhận hồ sơ)
+ */
+export const parseStudentQR = (
+    parseQRRequest: ParseQRRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ParseQRResponse>(
+      {url: `/api/v1/students/ekyc/parse-qr`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: parseQRRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getParseStudentQRMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQR>>, TError,{data: ParseQRRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseStudentQR>>, TError,{data: ParseQRRequest}, TContext> => {
+
+const mutationKey = ['parseStudentQR'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseStudentQR>>, {data: ParseQRRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  parseStudentQR(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseStudentQRMutationResult = NonNullable<Awaited<ReturnType<typeof parseStudentQR>>>
+    export type ParseStudentQRMutationBody = ParseQRRequest
+    export type ParseStudentQRMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse
+
+    /**
+ * @summary Parse mã QR CCCD (tiếp nhận hồ sơ)
+ */
+export const useParseStudentQR = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQR>>, TError,{data: ParseQRRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof parseStudentQR>>,
+        TError,
+        {data: ParseQRRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getParseStudentQRMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Multipart `file` (JPEG/PNG ≤ 10 MB) → giải mã QR hoàn toàn
+trong bộ nhớ (ZXing local — ảnh không được lưu, không gửi ra
+bên thứ ba), rồi chạy pipeline parse + dedup giống
+`parse-qr`. Trùng CCCD ngoài Data Scope chỉ trả
+`cccd_exists=true` (không lộ id/code). Perm: `student:read`.
+_Trạng thái: đã triển khai (BC-03 §5)._
+
+ * @summary Đọc mã QR CCCD từ ảnh chụp thẻ
+ */
+export const parseStudentQRImage = (
+    parseStudentQRImageBody: ParseStudentQRImageBody,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`file`, parseStudentQRImageBody.file)
+
+      return customInstance<ParseQRResponse>(
+      {url: `/api/v1/students/ekyc/parse-qr-image`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getParseStudentQRImageMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQRImage>>, TError,{data: ParseStudentQRImageBody}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseStudentQRImage>>, TError,{data: ParseStudentQRImageBody}, TContext> => {
+
+const mutationKey = ['parseStudentQRImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseStudentQRImage>>, {data: ParseStudentQRImageBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  parseStudentQRImage(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseStudentQRImageMutationResult = NonNullable<Awaited<ReturnType<typeof parseStudentQRImage>>>
+    export type ParseStudentQRImageMutationBody = ParseStudentQRImageBody
+    export type ParseStudentQRImageMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse
+
+    /**
+ * @summary Đọc mã QR CCCD từ ảnh chụp thẻ
+ */
+export const useParseStudentQRImage = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQRImage>>, TError,{data: ParseStudentQRImageBody}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof parseStudentQRImage>>,
+        TError,
+        {data: ParseStudentQRImageBody},
+        TContext
+      > => {
+
+      const mutationOptions = getParseStudentQRImageMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

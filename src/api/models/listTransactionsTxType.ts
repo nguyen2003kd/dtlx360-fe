@@ -22,6 +22,7 @@ export const ListTransactionsTxType = {
   SUBMISSION: 'SUBMISSION',
   EXAM_FEE: 'EXAM_FEE',
   VEHICLE_INVOICE: 'VEHICLE_INVOICE',
+  PRACTICE_FEE: 'PRACTICE_FEE',
   EXPENSE: 'EXPENSE',
   SALARY: 'SALARY',
 } as const;

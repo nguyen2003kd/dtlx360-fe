@@ -34,6 +34,8 @@ import type {
 
 import type {
   AddExamCandidateRequest,
+  BulkAddCandidatesRequest,
+  BulkAddExamCandidates200,
   ConflictResponse,
   CreateExamSessionRequest,
   ExamCandidateListResponse,
@@ -642,10 +644,16 @@ export function useListExamCandidates<TData = Awaited<ReturnType<typeof listExam
   phải cùng `course_id` của kỳ, chống trùng trong kỳ và trùng
   kỳ xét khác đang hoạt động.
 - OFFICIAL_EXAM: đăng ký sát hạch — gate: đã đạt tốt nghiệp +
-  `report2_sent` + step ∈ {6,8}; session phải OPEN và trong
-  hạn `reg_date`; thi lại tự tính phần thi còn lại + bảo lưu;
-  `fee_amount` từ `fees.schedule`. Chống đăng ký trùng bằng
-  unique index. Perm: `exam:manage`. _Đã triển khai._
+  `report2_sent` + step ∈ {6,8}; session phải OPEN; `reg_date`
+  là NGÀY ĐĂNG KÝ VỚI PHÒNG CSGT (theo hướng dẫn sử dụng),
+  không còn là hạn chặn đăng ký. `license_class` của HV phải
+  thuộc `license_classes` của kỳ (nếu kỳ có khai báo). Phần
+  thi đăng ký theo catalog `exam.config.parts` (L→H→Đ); thi
+  lại chỉ phần chưa đạt + hết bảo lưu; `fee_amount` theo tổ
+  hợp trong `exam.config.fee_codes` (exam_LH/…, fallback
+  `EXAM_FEE` trong `fees.schedule`); chưa cấu hình → lỗi cấu hình, không giả
+  lập 0. Chống đăng ký trùng bằng unique index. Perm:
+  `exam:manage`. _Đã triển khai (BC-05.1–05.4)._
 
  * @summary Thêm học viên vào kỳ (graduation) hoặc đăng ký thi (official)
  */
@@ -712,6 +720,172 @@ export const useAddExamCandidate = <TError = ValidationErrorResponse | Forbidden
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Chỉ GRADUATION. `all_eligible=true` → thêm toàn bộ enrollment
+ELIGIBLE của khóa qua shared evaluator; `enrollment_ids` →
+danh sách chỉ định (cùng gates với thêm lẻ). Một dòng lỗi →
+`skipped[]` + lý do, không fail cả batch. 1 tx. Perm:
+`exam:manage`. _Đã triển khai (BC-05.1)._
+
+ * @summary Thêm hàng loạt học viên vào kỳ xét tốt nghiệp
+ */
+export const bulkAddExamCandidates = (
+    id: string,
+    bulkAddCandidatesRequest: BulkAddCandidatesRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<BulkAddExamCandidates200>(
+      {url: `/api/v1/exam-sessions/${id}/candidates/bulk`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: bulkAddCandidatesRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getBulkAddExamCandidatesMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAddExamCandidates>>, TError,{id: string;data: BulkAddCandidatesRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkAddExamCandidates>>, TError,{id: string;data: BulkAddCandidatesRequest}, TContext> => {
+
+const mutationKey = ['bulkAddExamCandidates'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkAddExamCandidates>>, {id: string;data: BulkAddCandidatesRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  bulkAddExamCandidates(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkAddExamCandidatesMutationResult = NonNullable<Awaited<ReturnType<typeof bulkAddExamCandidates>>>
+    export type BulkAddExamCandidatesMutationBody = BulkAddCandidatesRequest
+    export type BulkAddExamCandidatesMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
+
+    /**
+ * @summary Thêm hàng loạt học viên vào kỳ xét tốt nghiệp
+ */
+export const useBulkAddExamCandidates = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAddExamCandidates>>, TError,{id: string;data: BulkAddCandidatesRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkAddExamCandidates>>,
+        TError,
+        {id: string;data: BulkAddCandidatesRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getBulkAddExamCandidatesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * CSV trao đổi nội bộ (không phải biểu mẫu chính thức). Perm:
+`exam:read`. _Đã triển khai (BC-05.1)._
+
+ * @summary Xuất CSV nội bộ danh sách học viên/thí sinh của kỳ
+ */
+export const exportExamCandidates = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<string>(
+      {url: `/api/v1/exam-sessions/${id}/candidates/export`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getExportExamCandidatesQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/exam-sessions/${id}/candidates/export`
+    ] as const;
+    }
+
+    
+export const getExportExamCandidatesQueryOptions = <TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportExamCandidatesQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportExamCandidates>>> = ({ signal }) => exportExamCandidates(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportExamCandidatesQueryResult = NonNullable<Awaited<ReturnType<typeof exportExamCandidates>>>
+export type ExportExamCandidatesQueryError = ForbiddenResponse | NotFoundResponse
+
+
+export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportExamCandidates>>,
+          TError,
+          Awaited<ReturnType<typeof exportExamCandidates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportExamCandidates>>,
+          TError,
+          Awaited<ReturnType<typeof exportExamCandidates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Xuất CSV nội bộ danh sách học viên/thí sinh của kỳ
+ */
+
+export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportExamCandidatesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Sửa phần thi của thí sinh (trước khi chốt/có kết quả)
  */
 export const updateExamCandidate = (
@@ -843,8 +1017,12 @@ export const useRemoveExamCandidate = <TError = ForbiddenResponse | NotFoundResp
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Chỉ khi session OPEN. `result_status` ∈ PASS|FAIL — không
-suy diễn công thức đạt; `scores` (per-part) ghi verbatim.
+ * Chỉ khi session OPEN. `result_status` ∈ PASS|FAIL|ABSENT —
+không suy diễn công thức đạt; `scores` (per-part) ghi verbatim,
+hỗ trợ PASS/FAIL/ABSENT/NOT_TAKEN per phần. OFFICIAL_EXAM: một
+phần chỉ được ghi kết quả khi các phần trước trong catalog đã
+PASS hoặc còn bảo lưu (thứ tự L→H→Đ, BC-05.2 — import kết quả
+dùng chung validation này). `reason` ghi lý do vắng khi ABSENT.
 Perm: `exam:manage`. _Đã triển khai._
 
  * @summary Ghi nhận kết quả xét/kết quả thi của candidate
@@ -983,7 +1161,12 @@ export const useConfirmExamSession = <TError = ForbiddenResponse | NotFoundRespo
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Danh sách thi lại của kỳ (FAIL + phần phải thi lại)
+ * `retained_valid`/`retained_expired` theo `deferment_months`
+trong `alerts.config` (mặc định 12 tháng theo tài liệu giới
+thiệu — G3 chưa xác nhận). `absent=true` = vắng kỳ này; bảo
+lưu cũ không bị xoá.
+
+ * @summary Danh sách thi lại của kỳ (FAIL/ABSENT + phần phải thi lại)
  */
 export const listExamRetakes = (
     id: string,
@@ -1054,7 +1237,7 @@ export function useListExamRetakes<TData = Awaited<ReturnType<typeof listExamRet
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Danh sách thi lại của kỳ (FAIL + phần phải thi lại)
+ * @summary Danh sách thi lại của kỳ (FAIL/ABSENT + phần phải thi lại)
  */
 
 export function useListExamRetakes<TData = Awaited<ReturnType<typeof listExamRetakes>>, TError = ForbiddenResponse | NotFoundResponse>(
@@ -1075,7 +1258,7 @@ export function useListExamRetakes<TData = Awaited<ReturnType<typeof listExamRet
 
 
 /**
- * _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức của Sở._ Cột: student_code, sbd. Chặn khi session đã CONFIRMED. Perm: `data:import`.
+ * _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức của Sở._ Cột: student_code (mã HV **hoặc** CCCD — không đối chiếu chỉ bằng họ tên), sbd; cột tùy chọn `cccd`/`cccd_number` để đối chiếu khi thiếu/khác student_code. Chặn khi session đã CONFIRMED. Perm: `data:import`.
  * @summary Preview import số báo danh (không ghi DB)
  */
 export const previewSbdImport = (
@@ -1210,7 +1393,7 @@ export const useConfirmSbdImport = <TError = ValidationErrorResponse | Forbidden
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức._ Đối chiếu candidate theo `sbd` (ưu tiên) hoặc `student_code`; cột điểm/ kết quả phần thi nội bộ: score_lt/sh/dt/mp, result_lt/sh/dt/mp (PASS|FAIL); `result_status` bắt buộc PASS|FAIL — không suy diễn điểm đạt. Perm: `data:import`.
+ * _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức._ Đối chiếu candidate theo `sbd` (ưu tiên), `student_code` hoặc `cccd`; cột điểm/kết quả phần thi nội bộ: score_lt/sh/dt/mp, result_lt/sh/dt/mp (PASS|FAIL|ABSENT|NOT_TAKEN); `result_status` bắt buộc PASS|FAIL|ABSENT — không suy diễn điểm đạt. Áp dụng CHUNG validation thứ tự L→H→Đ với nhập tay (BC-05.2). Perm: `data:import`.
  * @summary Preview import kết quả sát hạch (không ghi DB)
  */
 export const previewExamResultsImport = (

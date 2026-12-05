@@ -35,14 +35,18 @@ import type {
 import type {
   ConflictResponse,
   CreateEnrollmentRequest,
+  DossierStatusResponse,
   DownloadUrlResponse,
   EnrollmentListResponse,
   EnrollmentResponse,
   ErrorResponse,
   ForbiddenResponse,
   ListEnrollmentsParams,
+  MarkDocumentRequest,
   NotFoundResponse,
   ProgressViewResponse,
+  SatisfactionRequest,
+  SatisfactionResponse,
   TransitionRequest,
   UnauthorizedResponse,
   UpdateEnrollmentRequest,
@@ -528,6 +532,76 @@ export const useUploadEnrollmentDocument = <TError = ValidationErrorResponse | U
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Body `{has_paper: bool}` — ghi `has_paper`/`paper_at`/`paper_by`
+vào entry `documents[doc_type]` mà không upload file. Giấy tờ
+được tính "đã nộp" khi có `file_key` HOẶC `has_paper`.
+Perm: `enrollment:write`. _Trạng thái: đã triển khai (BC-02)._
+
+ * @summary Đánh dấu đã nộp bản giấy (has_paper)
+ */
+export const markEnrollmentDocument = (
+    id: string,
+    docType: 'portrait' | 'cccd' | 'health_check' | 'application_form' | 'commitment' | 'training_contract' | 'dat_photo' | 'gplx' | 'other',
+    markDocumentRequest: MarkDocumentRequest,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<EnrollmentResponse>(
+      {url: `/api/v1/enrollments/${id}/documents/${docType}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: markDocumentRequest
+    },
+      options);
+    }
+  
+
+
+export const getMarkEnrollmentDocumentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markEnrollmentDocument>>, TError,{id: string;docType: 'portrait' | 'cccd' | 'health_check' | 'application_form' | 'commitment' | 'training_contract' | 'dat_photo' | 'gplx' | 'other';data: MarkDocumentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof markEnrollmentDocument>>, TError,{id: string;docType: 'portrait' | 'cccd' | 'health_check' | 'application_form' | 'commitment' | 'training_contract' | 'dat_photo' | 'gplx' | 'other';data: MarkDocumentRequest}, TContext> => {
+
+const mutationKey = ['markEnrollmentDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markEnrollmentDocument>>, {id: string;docType: 'portrait' | 'cccd' | 'health_check' | 'application_form' | 'commitment' | 'training_contract' | 'dat_photo' | 'gplx' | 'other';data: MarkDocumentRequest}> = (props) => {
+          const {id,docType,data} = props ?? {};
+
+          return  markEnrollmentDocument(id,docType,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkEnrollmentDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof markEnrollmentDocument>>>
+    export type MarkEnrollmentDocumentMutationBody = MarkDocumentRequest
+    export type MarkEnrollmentDocumentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
+ * @summary Đánh dấu đã nộp bản giấy (has_paper)
+ */
+export const useMarkEnrollmentDocument = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markEnrollmentDocument>>, TError,{id: string;docType: 'portrait' | 'cccd' | 'health_check' | 'application_form' | 'commitment' | 'training_contract' | 'dat_photo' | 'gplx' | 'other';data: MarkDocumentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markEnrollmentDocument>>,
+        TError,
+        {id: string;docType: 'portrait' | 'cccd' | 'health_check' | 'application_form' | 'commitment' | 'training_contract' | 'dat_photo' | 'gplx' | 'other';data: MarkDocumentRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkEnrollmentDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * _Trạng thái: đã triển khai (cần MinIO)._
  * @summary Presigned URL tải giấy tờ hồ sơ
  */
@@ -786,3 +860,170 @@ export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEn
 
 
 
+/**
+ * Đánh giá từng mục trong danh mục hồ sơ (catalog + các key đã
+lưu thêm) theo quy tắc `settings.documents.rules`: `counts`
+= có file HOẶC có bản giấy — trừ loại nằm trong
+`paper_not_allowed` (bắt buộc file). `rules_configured=false`
+khi chưa cấu hình quy tắc — không suy diễn mặc định; khi đó
+`missing_required` rỗng. Perm: `enrollment:read`.
+_Trạng thái: đã triển khai (BC-03 §5)._
+
+ * @summary Trạng thái hồ sơ giấy tờ theo từng doc_type
+ */
+export const getEnrollmentDossierStatus = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<DossierStatusResponse>(
+      {url: `/api/v1/enrollments/${id}/dossier-status`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetEnrollmentDossierStatusQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/enrollments/${id}/dossier-status`
+    ] as const;
+    }
+
+    
+export const getGetEnrollmentDossierStatusQueryOptions = <TData = Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEnrollmentDossierStatusQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>> = ({ signal }) => getEnrollmentDossierStatus(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEnrollmentDossierStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>>
+export type GetEnrollmentDossierStatusQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+export function useGetEnrollmentDossierStatus<TData = Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEnrollmentDossierStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getEnrollmentDossierStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEnrollmentDossierStatus<TData = Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEnrollmentDossierStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getEnrollmentDossierStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEnrollmentDossierStatus<TData = Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Trạng thái hồ sơ giấy tờ theo từng doc_type
+ */
+
+export function useGetEnrollmentDossierStatus<TData = Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentDossierStatus>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEnrollmentDossierStatusQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * STUDENT chỉ đánh giá enrollment của chính mình (scope fail-closed → 404 cho enrollment người khác); staff ghi hộ cần `enrollment:write`. Một cột satisfaction_score → gửi lại là cập nhật (chính sách sửa sau gửi chờ xác nhận), mọi lần ghi audit SATISFACTION_SET.
+ * @summary Đánh giá mức độ hài lòng 1–5 (BC-06 §8)
+ */
+export const setSatisfaction = (
+    id: string,
+    satisfactionRequest: SatisfactionRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<SatisfactionResponse>(
+      {url: `/api/v1/enrollments/${id}/satisfaction`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: satisfactionRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getSetSatisfactionMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSatisfaction>>, TError,{id: string;data: SatisfactionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSatisfaction>>, TError,{id: string;data: SatisfactionRequest}, TContext> => {
+
+const mutationKey = ['setSatisfaction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSatisfaction>>, {id: string;data: SatisfactionRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setSatisfaction(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSatisfactionMutationResult = NonNullable<Awaited<ReturnType<typeof setSatisfaction>>>
+    export type SetSatisfactionMutationBody = SatisfactionRequest
+    export type SetSatisfactionMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
+ * @summary Đánh giá mức độ hài lòng 1–5 (BC-06 §8)
+ */
+export const useSetSatisfaction = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSatisfaction>>, TError,{id: string;data: SatisfactionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setSatisfaction>>,
+        TError,
+        {id: string;data: SatisfactionRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getSetSatisfactionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

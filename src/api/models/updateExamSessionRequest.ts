@@ -18,10 +18,16 @@ import type { ExamSessionStatus } from './examSessionStatus';
 export interface UpdateExamSessionRequest {
   /** @maxLength 50 */
   code?: string;
+  /** @maxLength 200 */
+  name?: string;
   exam_date?: string;
+  exam_date_2?: string;
+  /** @maxLength 10 */
+  exam_time?: string;
   reg_date?: string;
   /** @maxLength 200 */
   location?: string;
+  license_classes?: string[];
   /** Chỉ PLANNED↔OPEN/→CANCELLED; CONFIRMED qua confirm endpoint. */
   status?: ExamSessionStatus;
 }

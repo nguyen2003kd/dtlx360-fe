@@ -39,11 +39,13 @@ import type {
   CourseResponse,
   CourseStatsResponse,
   CreateCourseRequest,
+  ErrorResponse,
   ForbiddenResponse,
   ListCoursesParams,
   NotFoundResponse,
   ProgressViewListResponse,
   SetTrainingPlanRequest,
+  TrainingPlanDraftResponse,
   UnauthorizedResponse,
   UpdateCourseRequest,
   ValidationErrorResponse
@@ -599,6 +601,108 @@ export function useGetCourseStats<TData = Awaited<ReturnType<typeof getCourseSta
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCourseStatsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Đọc `program_snapshot` đã đóng băng → dàn stage THEORY /
+PRACTICE_YARD / CABIN / DAT (+ `night_hours`, `auto_hours`) /
+GRADUATION (`expected_end_date` = `start_date` +
+`duration_months`). Không ghi DB — người dùng rà soát/chỉnh
+sửa rồi `PUT /training-plan` để lưu. Thiếu `theory_hours` →
+`409 CONFIGURATION_REQUIRED`; thiếu trường phụ → draft có
+`partial=true` + `missing[]`. Không tự đặt quy tắc chia
+ngày/ca khi chưa xác nhận. Perm `course:manage`.
+_Trạng thái: đã triển khai (BC-02)._
+
+ * @summary Sinh nháp kế hoạch đào tạo từ program_snapshot
+ */
+export const generateTrainingPlan = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<TrainingPlanDraftResponse>(
+      {url: `/api/v1/courses/${id}/training-plan/generate`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGenerateTrainingPlanQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/courses/${id}/training-plan/generate`
+    ] as const;
+    }
+
+    
+export const getGenerateTrainingPlanQueryOptions = <TData = Awaited<ReturnType<typeof generateTrainingPlan>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generateTrainingPlan>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGenerateTrainingPlanQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof generateTrainingPlan>>> = ({ signal }) => generateTrainingPlan(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof generateTrainingPlan>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GenerateTrainingPlanQueryResult = NonNullable<Awaited<ReturnType<typeof generateTrainingPlan>>>
+export type GenerateTrainingPlanQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse
+
+
+export function useGenerateTrainingPlan<TData = Awaited<ReturnType<typeof generateTrainingPlan>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof generateTrainingPlan>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof generateTrainingPlan>>,
+          TError,
+          Awaited<ReturnType<typeof generateTrainingPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGenerateTrainingPlan<TData = Awaited<ReturnType<typeof generateTrainingPlan>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generateTrainingPlan>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof generateTrainingPlan>>,
+          TError,
+          Awaited<ReturnType<typeof generateTrainingPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGenerateTrainingPlan<TData = Awaited<ReturnType<typeof generateTrainingPlan>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generateTrainingPlan>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Sinh nháp kế hoạch đào tạo từ program_snapshot
+ */
+
+export function useGenerateTrainingPlan<TData = Awaited<ReturnType<typeof generateTrainingPlan>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof generateTrainingPlan>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGenerateTrainingPlanQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

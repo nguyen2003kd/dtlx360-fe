@@ -18,6 +18,10 @@ import type { ProgressRecord } from './progressRecord';
 export interface ProgressDomain {
   hours?: number;
   km?: number;
+  /** Giờ DAT ban đêm (chỉ domain `dat`). */
+  night_hours?: number;
+  /** Giờ đường trường số tự động (chỉ domain `dat`). */
+  auto_hours?: number;
   result?: string;
   source?: string;
   updated_at?: string;
