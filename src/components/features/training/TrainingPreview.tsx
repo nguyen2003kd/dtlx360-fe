@@ -49,6 +49,12 @@ import {
   BatchWorkflowPage,
   CertificatePage,
 } from './OperationsViews';
+import AlertsPage from '@/components/features/admin/AlertsPage';
+import InvestorsPage from '@/components/features/admin/InvestorsPage';
+import InstructorsPage from '@/components/features/admin/InstructorsPage';
+import SettingsPage from '@/components/features/admin/SettingsPage';
+import UsersPage from '@/components/features/admin/UsersPage';
+import VehiclesPage from '@/components/features/admin/VehiclesPage';
 import { toast } from 'sonner';
 import { MODULES, NAV_GROUPS, PAGE_MODULE_KEYS } from './modules';
 import {
@@ -66,8 +72,9 @@ import { AdminShell } from '@/components/layout/AdminShell';
 import { adminPagePath, appRoutes } from '@/configs/app-routes';
 import { useLogout } from '@/hooks/use-auth';
 import { useAuthStore } from '@/stores/auth';
-import { canAccessPage, defaultAdminPage, hasPermission } from '@/auth/permissions';
-import { appConfig } from '@/configs/base';
+import { canAccessPage, defaultAdminPage, hasPermission, ROLE_LABELS } from '@/auth/permissions';
+import { useDemoMode } from './use-demo-mode';
+import type { UserRole } from '@/api/models';
 import ProfilePage from '@/pages/auth/ProfilePage';
 type PageLink = (page: string) => string;
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
@@ -107,7 +114,8 @@ const navIcons: Record<string, LucideIcon> = {
 };
 function usePageAccess() {
   const user = useAuthStore((state) => state.session?.user);
-  return (page: string) => !appConfig.loginPath || canAccessPage(user, page);
+  const demoMode = useDemoMode();
+  return (page: string) => demoMode || canAccessPage(user, page);
 }
 
 function PageAction({
@@ -427,9 +435,8 @@ function Alerts({ path }: { path: PageLink }) {
   );
 }
 function Allocation() {
-  const canLock = useAuthStore(
-    (s) => !appConfig.loginPath || hasPermission(s.session?.user, 'quota:lock'),
-  );
+  const demoMode = useDemoMode();
+  const canLock = useAuthStore((s) => demoMode || hasPermission(s.session?.user, 'quota:lock'));
   const { records, settings, allocations } = useTrainingSnapshot();
   const mutation = useTrainingActions();
   const [courseId, setCourseId] = useState('');
@@ -638,9 +645,8 @@ function Graduation() {
   );
 }
 function Settings() {
-  const canManage = useAuthStore(
-    (s) => !appConfig.loginPath || hasPermission(s.session?.user, 'setting:manage'),
-  );
+  const demoMode = useDemoMode();
+  const canManage = useAuthStore((s) => demoMode || hasPermission(s.session?.user, 'setting:manage'));
   const { settings } = useTrainingSnapshot();
   const mutation = useTrainingActions();
   const [value, setValue] = useState(settings);
@@ -805,16 +811,30 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
   const { records, settings } = useTrainingSnapshot();
   const alertCount = getAlerts(records, localDate(), settings.warningDays).length;
   const module = MODULES.find((m) => m.key === (PAGE_MODULE_KEYS[page] || page));
+  // Mock-backed screens still respect the backend permission set —
+  // a page the role cannot access renders the forbidden view.
+  const pageAllowed = demoMode || canAccessPage(user, page);
+  // Phase-2 API-backed screens replace the mock views outside demo mode.
+  const REAL_PAGES: ReadonlySet<string> = demoMode
+    ? new Set()
+    : new Set(['alerts', 'settings', 'accounts', 'investors', 'vehicles', 'teachers']);
+  const pageIsReal = REAL_PAGES.has(page);
   const views: Record<string, React.ReactNode> = {
     overview: <Overview path={path} />,
-    alerts: <Alerts path={path} />,
+    alerts: pageIsReal ? <AlertsPage /> : <Alerts path={path} />,
     allocation: <Allocation />,
     workflow: <Workflow path={path} />,
     graduation: <Graduation />,
-    settings: <Settings />,
+    settings: pageIsReal ? <SettingsPage /> : <Settings />,
     audit: <Audit />,
     roadmap: <Roadmap />,
     quality: <QualityPage path={path} />,
+    // API-backed module pages — reached only when pageIsReal (non-demo),
+    // otherwise the mock module dispatch below handles them.
+    accounts: <UsersPage />,
+    investors: <InvestorsPage />,
+    vehicles: <VehiclesPage />,
+    teachers: <InstructorsPage />,
   };
   const current = NAV_GROUPS.find((g) => g.items.some((i) => i[0] === page));
   const title =
@@ -830,7 +850,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
         label,
         to: path(id),
         icon: navIcons[id] || FileText,
-        count: id === 'alerts' ? alertCount : undefined,
+        count: id === 'alerts' && !REAL_PAGES.has('alerts') ? alertCount : undefined,
       })),
   })).filter((g) => g.items.length > 0);
   if (!demoMode)
@@ -846,6 +866,8 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
         },
       ],
     });
+  const displayName = user?.name || user?.username;
+  const roleLabel = user?.role ? ROLE_LABELS[user.role as UserRole] : undefined;
   return (
     <>
       <AdminShell
@@ -856,7 +878,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
         preview={demoMode}
         identity={{
           name: demoMode ? 'Khách xem thử' : user?.name || 'Tài khoản',
-          role: demoMode ? 'Môi trường demo' : user?.role || 'Người dùng',
+          role: demoMode ? 'Môi trường demo' : roleLabel || 'Người dùng',
         }}
         actions={
           <>
@@ -890,17 +912,19 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           </>
         }
       >
-        {page !== 'profile' && (
+        {page !== 'profile' && !pageIsReal && (
           <div className="ops-demo-note">
             <Info size={16} />
             <span>
-              <strong>Dữ liệu nghiệp vụ thử nghiệm.</strong> Chưa kết nối API nghiệp vụ. Chỉ nhập dữ
+              <strong>Dữ liệu nghiệp vụ thử nghiệm.</strong> Phân hệ này chưa kết nối API. Chỉ nhập dữ
               liệu giả lập; dữ liệu mất khi tải lại hoặc đăng xuất.
             </span>
           </div>
         )}
         {page === 'profile' ? (
           <ProfilePage />
+        ) : pageIsReal && pageAllowed ? (
+          views[page]
         ) : query.isPending ? (
           <p role="status" className="p-6 text-sm">
             Đang tải dữ liệu...
@@ -909,6 +933,17 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           <div role="alert" className={panel}>
             <p>Không tải được dữ liệu.</p>
             <Button onClick={() => query.refetch()}>Thử lại</Button>
+          </div>
+        ) : !pageAllowed ? (
+          <div role="alert" className={panel}>
+            <h1 className="text-xl font-semibold">Không có quyền truy cập</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Tài khoản {displayName ? `(${displayName}) ` : ''}không được cấp quyền cho phân hệ này
+              {roleLabel ? ` — vai trò ${roleLabel}` : ''}.
+            </p>
+            <Button asChild className="mt-4" variant="outline">
+              <Link to={path(defaultAdminPage(user))}>Về tổng quan</Link>
+            </Button>
           </div>
         ) : (
           <>
@@ -930,7 +965,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
                 ]}
               />
             )}{' '}
-            {module ? (
+            {module && !pageIsReal ? (
               page === 'accounts' ? (
                 <AccountsPage key={page} module={module} />
               ) : page === 'report1' ? (

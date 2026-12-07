@@ -31,7 +31,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -60,7 +59,7 @@ formData.append(`file`, importUploadRequest.file)
   
 
 
-export const getPreviewTheoryImportMutationOptions = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse>,
+export const getPreviewTheoryImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewTheoryImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof previewTheoryImport>>, TError,{data: ImportUploadRequest}, TContext> => {
 
@@ -87,12 +86,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PreviewTheoryImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewTheoryImport>>>
     export type PreviewTheoryImportMutationBody = ImportUploadRequest
-    export type PreviewTheoryImportMutationError = ErrorType<ValidationErrorResponse | ForbiddenResponse>
+    export type PreviewTheoryImportMutationError = ValidationErrorResponse | ForbiddenResponse
 
     /**
  * @summary Preview import tiến độ lý thuyết (không ghi DB)
  */
-export const usePreviewTheoryImport = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse>,
+export const usePreviewTheoryImport = <TError = ValidationErrorResponse | ForbiddenResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewTheoryImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof previewTheoryImport>>,
@@ -126,7 +125,7 @@ formData.append(`file`, importUploadRequest.file)
   
 
 
-export const getConfirmTheoryImportMutationOptions = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse>,
+export const getConfirmTheoryImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmTheoryImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof confirmTheoryImport>>, TError,{data: ImportUploadRequest}, TContext> => {
 
@@ -153,12 +152,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ConfirmTheoryImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmTheoryImport>>>
     export type ConfirmTheoryImportMutationBody = ImportUploadRequest
-    export type ConfirmTheoryImportMutationError = ErrorType<ValidationErrorResponse | ForbiddenResponse>
+    export type ConfirmTheoryImportMutationError = ValidationErrorResponse | ForbiddenResponse
 
     /**
  * @summary Confirm import tiến độ lý thuyết (ghi DB, idempotent)
  */
-export const useConfirmTheoryImport = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse>,
+export const useConfirmTheoryImport = <TError = ValidationErrorResponse | ForbiddenResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmTheoryImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof confirmTheoryImport>>,
@@ -193,7 +192,7 @@ formData.append(`file`, importUploadRequest.file)
   
 
 
-export const getPreviewDatImportMutationOptions = <TError = ErrorType<unknown>,
+export const getPreviewDatImportMutationOptions = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewDatImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof previewDatImport>>, TError,{data: ImportUploadRequest}, TContext> => {
 
@@ -220,12 +219,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PreviewDatImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewDatImport>>>
     export type PreviewDatImportMutationBody = ImportUploadRequest
-    export type PreviewDatImportMutationError = ErrorType<unknown>
+    export type PreviewDatImportMutationError = unknown
 
     /**
  * @summary Preview import DAT (BA GPS — template nội bộ)
  */
-export const usePreviewDatImport = <TError = ErrorType<unknown>,
+export const usePreviewDatImport = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewDatImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof previewDatImport>>,
@@ -259,7 +258,7 @@ formData.append(`file`, importUploadRequest.file)
   
 
 
-export const getConfirmDatImportMutationOptions = <TError = ErrorType<unknown>,
+export const getConfirmDatImportMutationOptions = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDatImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof confirmDatImport>>, TError,{data: ImportUploadRequest}, TContext> => {
 
@@ -286,12 +285,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ConfirmDatImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmDatImport>>>
     export type ConfirmDatImportMutationBody = ImportUploadRequest
-    export type ConfirmDatImportMutationError = ErrorType<unknown>
+    export type ConfirmDatImportMutationError = unknown
 
     /**
  * @summary Confirm import DAT
  */
-export const useConfirmDatImport = <TError = ErrorType<unknown>,
+export const useConfirmDatImport = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDatImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof confirmDatImport>>,
@@ -326,7 +325,7 @@ formData.append(`file`, importUploadRequest.file)
   
 
 
-export const getPreviewC08ImportMutationOptions = <TError = ErrorType<unknown>,
+export const getPreviewC08ImportMutationOptions = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewC08Import>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof previewC08Import>>, TError,{data: ImportUploadRequest}, TContext> => {
 
@@ -353,12 +352,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PreviewC08ImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewC08Import>>>
     export type PreviewC08ImportMutationBody = ImportUploadRequest
-    export type PreviewC08ImportMutationError = ErrorType<unknown>
+    export type PreviewC08ImportMutationError = unknown
 
     /**
  * @summary Preview import vi phạm C08
  */
-export const usePreviewC08Import = <TError = ErrorType<unknown>,
+export const usePreviewC08Import = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewC08Import>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof previewC08Import>>,
@@ -392,7 +391,7 @@ formData.append(`file`, importUploadRequest.file)
   
 
 
-export const getConfirmC08ImportMutationOptions = <TError = ErrorType<unknown>,
+export const getConfirmC08ImportMutationOptions = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmC08Import>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof confirmC08Import>>, TError,{data: ImportUploadRequest}, TContext> => {
 
@@ -419,12 +418,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ConfirmC08ImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmC08Import>>>
     export type ConfirmC08ImportMutationBody = ImportUploadRequest
-    export type ConfirmC08ImportMutationError = ErrorType<unknown>
+    export type ConfirmC08ImportMutationError = unknown
 
     /**
  * @summary Confirm import vi phạm C08
  */
-export const useConfirmC08Import = <TError = ErrorType<unknown>,
+export const useConfirmC08Import = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmC08Import>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof confirmC08Import>>,

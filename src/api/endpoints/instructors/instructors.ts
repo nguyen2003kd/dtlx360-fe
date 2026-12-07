@@ -48,7 +48,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -86,7 +85,7 @@ export const getListInstructorsQueryKey = (params?: ListInstructorsParams,) => {
     }
 
     
-export const getListInstructorsQueryOptions = <TData = Awaited<ReturnType<typeof listInstructors>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(params?: ListInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstructors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListInstructorsQueryOptions = <TData = Awaited<ReturnType<typeof listInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstructors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -105,10 +104,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListInstructorsQueryResult = NonNullable<Awaited<ReturnType<typeof listInstructors>>>
-export type ListInstructorsQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+export type ListInstructorsQueryError = UnauthorizedResponse | ForbiddenResponse
 
 
-export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params: undefined |  ListInstructorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstructors>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInstructors>>,
@@ -118,7 +117,7 @@ export function useListInstructors<TData = Awaited<ReturnType<typeof listInstruc
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstructors>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInstructors>>,
@@ -128,7 +127,7 @@ export function useListInstructors<TData = Awaited<ReturnType<typeof listInstruc
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstructors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -136,7 +135,7 @@ export function useListInstructors<TData = Awaited<ReturnType<typeof listInstruc
  * @summary Danh sách giáo viên
  */
 
-export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListInstructors<TData = Awaited<ReturnType<typeof listInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstructors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -176,7 +175,7 @@ export const createInstructor = (
   
 
 
-export const getCreateInstructorMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+export const getCreateInstructorMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInstructor>>, TError,{data: InstructorCreateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createInstructor>>, TError,{data: InstructorCreateRequest}, TContext> => {
 
@@ -203,12 +202,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateInstructorMutationResult = NonNullable<Awaited<ReturnType<typeof createInstructor>>>
     export type CreateInstructorMutationBody = InstructorCreateRequest
-    export type CreateInstructorMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>
+    export type CreateInstructorMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse
 
     /**
  * @summary Thêm hồ sơ giáo viên
  */
-export const useCreateInstructor = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse>,
+export const useCreateInstructor = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInstructor>>, TError,{data: InstructorCreateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createInstructor>>,
@@ -247,7 +246,7 @@ export const getGetInstructorQueryKey = (id?: string,) => {
     }
 
     
-export const getGetInstructorQueryOptions = <TData = Awaited<ReturnType<typeof getInstructor>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstructor>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetInstructorQueryOptions = <TData = Awaited<ReturnType<typeof getInstructor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstructor>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -266,10 +265,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetInstructorQueryResult = NonNullable<Awaited<ReturnType<typeof getInstructor>>>
-export type GetInstructorQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type GetInstructorQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstructor>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInstructor>>,
@@ -279,7 +278,7 @@ export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstructor>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInstructor>>,
@@ -289,7 +288,7 @@ export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstructor>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -297,7 +296,7 @@ export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor
  * @summary Chi tiết giáo viên
  */
 
-export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetInstructor<TData = Awaited<ReturnType<typeof getInstructor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstructor>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -337,7 +336,7 @@ export const updateInstructor = (
   
 
 
-export const getUpdateInstructorMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getUpdateInstructorMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInstructor>>, TError,{id: string;data: InstructorUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateInstructor>>, TError,{id: string;data: InstructorUpdateRequest}, TContext> => {
 
@@ -364,12 +363,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateInstructorMutationResult = NonNullable<Awaited<ReturnType<typeof updateInstructor>>>
     export type UpdateInstructorMutationBody = InstructorUpdateRequest
-    export type UpdateInstructorMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UpdateInstructorMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
     /**
  * @summary Cập nhật hồ sơ giáo viên
  */
-export const useUpdateInstructor = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useUpdateInstructor = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInstructor>>, TError,{id: string;data: InstructorUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateInstructor>>,
@@ -399,7 +398,7 @@ export const deleteInstructor = (
   
 
 
-export const getDeleteInstructorMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getDeleteInstructorMutationOptions = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInstructor>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteInstructor>>, TError,{id: string}, TContext> => {
 
@@ -426,12 +425,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteInstructorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteInstructor>>>
     
-    export type DeleteInstructorMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type DeleteInstructorMutationError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
     /**
  * @summary Xóa mềm giáo viên
  */
-export const useDeleteInstructor = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useDeleteInstructor = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInstructor>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteInstructor>>,
@@ -468,7 +467,7 @@ formData.append(`doc_type`, uploadInstructorDocumentBody.doc_type)
   
 
 
-export const getUploadInstructorDocumentMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getUploadInstructorDocumentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadInstructorDocument>>, TError,{id: string;data: UploadInstructorDocumentBody}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uploadInstructorDocument>>, TError,{id: string;data: UploadInstructorDocumentBody}, TContext> => {
 
@@ -495,12 +494,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UploadInstructorDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadInstructorDocument>>>
     export type UploadInstructorDocumentMutationBody = UploadInstructorDocumentBody
-    export type UploadInstructorDocumentMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UploadInstructorDocumentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
     /**
  * @summary Upload giấy tờ giáo viên (MinIO)
  */
-export const useUploadInstructorDocument = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useUploadInstructorDocument = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadInstructorDocument>>, TError,{id: string;data: UploadInstructorDocumentBody}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof uploadInstructorDocument>>,
@@ -541,7 +540,7 @@ export const getDownloadInstructorDocumentQueryKey = (id?: string,
     }
 
     
-export const getDownloadInstructorDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string,
+export const getDownloadInstructorDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadInstructorDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
@@ -561,10 +560,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type DownloadInstructorDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadInstructorDocument>>>
-export type DownloadInstructorDocumentQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type DownloadInstructorDocumentQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadInstructorDocument>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -575,7 +574,7 @@ export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadInstructorDocument>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -586,7 +585,7 @@ export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadInstructorDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -595,7 +594,7 @@ export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof 
  * @summary Presigned URL tải giấy tờ giáo viên
  */
 
-export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadInstructorDocument<TData = Awaited<ReturnType<typeof downloadInstructorDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadInstructorDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 

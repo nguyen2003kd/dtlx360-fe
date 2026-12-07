@@ -16,13 +16,13 @@ describe('admin route policy', () => {
     expect(adminPagePath('overview')).toBe('/admin');
     expect(adminPagePath('students')).toBe('/admin/students');
   });
-  it('allows isolated demo only while the login API is not configured', () => {
-    expect(canPreviewAdmin('')).toBe(true);
-    expect(canPreviewAdmin('  ')).toBe(true);
-    expect(canPreviewAdmin('/api/auth/login')).toBe(false);
+  it('allows isolated demo only when explicitly enabled', () => {
+    expect(canPreviewAdmin(true)).toBe(true);
+    expect(canPreviewAdmin(false)).toBe(false);
     expect(adminPagePath('overview', true)).toBe('/admin/demo');
     expect(adminPagePath('students', true)).toBe('/admin/demo/students');
     expect(adminReturnPath('/admin/demo')).toBe('/admin');
+    expect(adminReturnPath('/admin/change-password')).toBe('/admin');
     expect(robotsDirective('/admin/demo', true)).toBe('noindex, nofollow');
   });
   it('preserves valid admin return paths and query strings', () => {

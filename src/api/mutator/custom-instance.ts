@@ -1,14 +1,20 @@
-import type { AxiosError, AxiosRequestConfig } from 'axios';
+import type { AxiosRequestConfig } from 'axios';
 import { apiClient, isPublicAuthRequest, publicApiClient } from '@/lib/axios';
-
-export type ErrorType<T> = AxiosError<T>;
+import { toApiError } from '@/lib/api-error';
+import axios from 'axios';
 
 export const customInstance = async <T>(
   config: AxiosRequestConfig,
   options?: AxiosRequestConfig,
 ): Promise<T> => {
-  const request = { ...config, ...options };
+  const request = { ...config, ...options, signal: options?.signal ?? config.signal,
+    headers: { ...config.headers, ...options?.headers } };
   const client = isPublicAuthRequest(request.url) ? publicApiClient : apiClient;
-  const response = await client.request<T>(request);
-  return response.data;
+  try {
+    const response = await client.request<T>(request);
+    return response.data;
+  } catch (error) {
+    if (axios.isCancel(error)) throw error;
+    throw toApiError(error);
+  }
 };

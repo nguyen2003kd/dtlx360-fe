@@ -193,3 +193,54 @@ describe('session-aware Axios client', () => {
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
 });
+describe('proactive refresh and session termination', () => {
+  beforeEach(() => { useAuthStore.getState().resetStore(); queryClient.clear(); });
+  afterEach(() => {
+    apiClient.defaults.adapter = defaultApiAdapter;
+    publicApiClient.defaults.adapter = defaultPublicAdapter;
+    useAuthStore.getState().resetStore();
+    queryClient.clear();
+  });
+  it('shares proactive rotation across concurrent requests before expiry', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old-access', refreshToken: 'old-refresh', expiresAt: Date.now() - 1 });
+    const refresh = mockRefresh();
+    apiClient.defaults.adapter = async (config) => {
+      expect(config.headers.get('Authorization')).toBe('Bearer new-access');
+      return response(config, {});
+    };
+    await Promise.all([apiClient.get('/api/v1/students'), apiClient.get('/api/v1/courses')]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().session?.refreshToken).toBe('new-refresh');
+  });
+  it('does not resurrect a logged-out session when refresh completes late', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old-access', refreshToken: 'old-refresh', expiresAt: Date.now() - 1 });
+    let release!: () => void;
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => { started = resolve; });
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    publicApiClient.defaults.adapter = async (config) => { started(); await blocked; return response(config, newTokens); };
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => response(config, {}));
+    apiClient.defaults.adapter = adapter;
+    const assertion = expect(apiClient.get('/api/v1/students')).rejects.toBeInstanceOf(AxiosError);
+    await ready;
+    useAuthStore.getState().resetStore('logged_out');
+    release();
+    await assertion;
+    expect(adapter).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().session).toBeNull();
+    expect(useAuthStore.getState().sessionEndReason).toBe('logged_out');
+  });
+  it('rotates again only for a new expiry window, using the latest refresh token', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old-access', refreshToken: 'old-refresh', expiresAt: Date.now() - 1 });
+    const refresh = vi.fn(async (config: InternalAxiosRequestConfig) => response(config, newTokens));
+    publicApiClient.defaults.adapter = refresh;
+    apiClient.defaults.adapter = async (config) => response(config, {});
+    await apiClient.get('/api/v1/students');
+    const { session, sessionVersion } = useAuthStore.getState();
+    expect(session?.refreshToken).toBe('new-refresh');
+    useAuthStore.getState().rotateTokens(sessionVersion, { accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: Date.now() - 1 });
+    await apiClient.get('/api/v1/students');
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(refresh.mock.calls[1][0].data)).toEqual({ refresh_token: 'new-refresh' });
+  });
+});

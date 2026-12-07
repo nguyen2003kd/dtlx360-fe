@@ -1,19 +1,20 @@
+import { UserRole } from '@/api/models';
 import { backendRolePermissions } from './backend-permissions';
 import type { AuthUser } from '@/types/auth';
 
-const knownPermissions = new Set<string>(Object.values(backendRolePermissions).flat());
+export const KNOWN_PERMISSIONS = new Set<string>(Object.values(backendRolePermissions).flat());
 
 export function resolvePermissions(user?: AuthUser): ReadonlySet<string> {
   if (!user?.role || !Object.hasOwn(backendRolePermissions, user.role)) return new Set();
   const baseline = backendRolePermissions[user.role as keyof typeof backendRolePermissions];
   return new Set([
     ...baseline,
-    ...(user.extraPermissions ?? []).filter((p) => knownPermissions.has(p)),
+    ...(user.extraPermissions ?? []).filter((p) => KNOWN_PERMISSIONS.has(p)),
   ]);
 }
 
-export function hasPermission(user: AuthUser | undefined, ...anyOf: string[]): boolean {
-  const permissions = resolvePermissions(user);
+export function hasPermission(user: AuthUser | ReadonlySet<string> | undefined, ...anyOf: string[]): boolean {
+  const permissions = user instanceof Set ? user : resolvePermissions(user as AuthUser | undefined);
   return anyOf.some((permission) => permissions.has(permission));
 }
 
@@ -101,3 +102,18 @@ export function canWriteEntity(user: AuthUser | undefined, entity: string): bool
     policy.allOf.every((permission) => hasPermission(user, permission))
   );
 }
+
+export const ROLE_LABELS: Record<UserRole, string> = {
+  [UserRole.SYSTEM_ADMIN]: 'Quản trị hệ thống',
+  [UserRole.OWNER]: 'Chủ sở hữu trung tâm',
+  [UserRole.DIRECTOR]: 'Giám đốc trung tâm',
+  [UserRole.TRAINING_DIRECTOR]: 'Phó Giám đốc đào tạo',
+  [UserRole.DOCUMENT_STAFF]: 'Bộ phận hồ sơ',
+  [UserRole.ACCOUNTANT]: 'Kế toán – CSKH',
+  [UserRole.ADMIN_STAFF]: 'Hỗ trợ hành chính',
+  [UserRole.TECHNICIAN]: 'Kỹ thuật – quản lý xe',
+  [UserRole.TEACHER_LEADER]: 'Tổ trưởng giáo viên',
+  [UserRole.INVESTOR]: 'Nhà đầu tư',
+  [UserRole.TEACHER]: 'Giáo viên',
+  [UserRole.STUDENT]: 'Học viên',
+};

@@ -51,7 +51,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -90,7 +89,7 @@ export const getListEnrollmentsQueryKey = (params?: ListEnrollmentsParams,) => {
     }
 
     
-export const getListEnrollmentsQueryOptions = <TData = Awaited<ReturnType<typeof listEnrollments>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(params?: ListEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListEnrollmentsQueryOptions = <TData = Awaited<ReturnType<typeof listEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -109,10 +108,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListEnrollmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listEnrollments>>>
-export type ListEnrollmentsQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+export type ListEnrollmentsQueryError = UnauthorizedResponse | ForbiddenResponse
 
 
-export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params: undefined |  ListEnrollmentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnrollments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listEnrollments>>,
@@ -122,7 +121,7 @@ export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollm
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnrollments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listEnrollments>>,
@@ -132,7 +131,7 @@ export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollm
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -140,7 +139,7 @@ export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollm
  * @summary Danh sách ghi danh
  */
 
-export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListEnrollments<TData = Awaited<ReturnType<typeof listEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -184,7 +183,7 @@ export const createEnrollment = (
   
 
 
-export const getCreateEnrollmentMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const getCreateEnrollmentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEnrollment>>, TError,{data: CreateEnrollmentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createEnrollment>>, TError,{data: CreateEnrollmentRequest}, TContext> => {
 
@@ -211,12 +210,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateEnrollmentMutationResult = NonNullable<Awaited<ReturnType<typeof createEnrollment>>>
     export type CreateEnrollmentMutationBody = CreateEnrollmentRequest
-    export type CreateEnrollmentMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type CreateEnrollmentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Ghi danh học viên vào khóa
  */
-export const useCreateEnrollment = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const useCreateEnrollment = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEnrollment>>, TError,{data: CreateEnrollmentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createEnrollment>>,
@@ -255,7 +254,7 @@ export const getGetEnrollmentQueryKey = (id?: string,) => {
     }
 
     
-export const getGetEnrollmentQueryOptions = <TData = Awaited<ReturnType<typeof getEnrollment>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetEnrollmentQueryOptions = <TData = Awaited<ReturnType<typeof getEnrollment>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -274,10 +273,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetEnrollmentQueryResult = NonNullable<Awaited<ReturnType<typeof getEnrollment>>>
-export type GetEnrollmentQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type GetEnrollmentQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollment>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getEnrollment>>,
@@ -287,7 +286,7 @@ export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollment>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getEnrollment>>,
@@ -297,7 +296,7 @@ export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -305,7 +304,7 @@ export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment
  * @summary Chi tiết ghi danh
  */
 
-export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollment<TData = Awaited<ReturnType<typeof getEnrollment>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -346,7 +345,7 @@ export const updateEnrollment = (
   
 
 
-export const getUpdateEnrollmentMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getUpdateEnrollmentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEnrollment>>, TError,{id: string;data: UpdateEnrollmentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateEnrollment>>, TError,{id: string;data: UpdateEnrollmentRequest}, TContext> => {
 
@@ -373,12 +372,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateEnrollmentMutationResult = NonNullable<Awaited<ReturnType<typeof updateEnrollment>>>
     export type UpdateEnrollmentMutationBody = UpdateEnrollmentRequest
-    export type UpdateEnrollmentMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UpdateEnrollmentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
     /**
  * @summary Cập nhật ghi danh
  */
-export const useUpdateEnrollment = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useUpdateEnrollment = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEnrollment>>, TError,{id: string;data: UpdateEnrollmentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateEnrollment>>,
@@ -411,7 +410,7 @@ export const deleteEnrollment = (
   
 
 
-export const getDeleteEnrollmentMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getDeleteEnrollmentMutationOptions = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEnrollment>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteEnrollment>>, TError,{id: string}, TContext> => {
 
@@ -438,12 +437,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteEnrollmentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEnrollment>>>
     
-    export type DeleteEnrollmentMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type DeleteEnrollmentMutationError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
     /**
  * @summary Xóa mềm ghi danh (giải phóng chỉ tiêu)
  */
-export const useDeleteEnrollment = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useDeleteEnrollment = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEnrollment>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteEnrollment>>,
@@ -483,7 +482,7 @@ formData.append(`doc_type`, uploadEnrollmentDocumentBody.doc_type)
   
 
 
-export const getUploadEnrollmentDocumentMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getUploadEnrollmentDocumentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadEnrollmentDocument>>, TError,{id: string;data: UploadEnrollmentDocumentBody}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uploadEnrollmentDocument>>, TError,{id: string;data: UploadEnrollmentDocumentBody}, TContext> => {
 
@@ -510,12 +509,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UploadEnrollmentDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadEnrollmentDocument>>>
     export type UploadEnrollmentDocumentMutationBody = UploadEnrollmentDocumentBody
-    export type UploadEnrollmentDocumentMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type UploadEnrollmentDocumentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
     /**
  * @summary Upload giấy tờ hồ sơ (multipart)
  */
-export const useUploadEnrollmentDocument = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useUploadEnrollmentDocument = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadEnrollmentDocument>>, TError,{id: string;data: UploadEnrollmentDocumentBody}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof uploadEnrollmentDocument>>,
@@ -556,7 +555,7 @@ export const getDownloadEnrollmentDocumentQueryKey = (id?: string,
     }
 
     
-export const getDownloadEnrollmentDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string,
+export const getDownloadEnrollmentDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
@@ -576,10 +575,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type DownloadEnrollmentDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadEnrollmentDocument>>>
-export type DownloadEnrollmentDocumentQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type DownloadEnrollmentDocumentQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -590,7 +589,7 @@ export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -601,7 +600,7 @@ export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -610,7 +609,7 @@ export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof 
  * @summary Presigned URL tải giấy tờ hồ sơ
  */
 
-export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string,
     docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
@@ -649,7 +648,7 @@ export const transitionEnrollment = (
   
 
 
-export const getTransitionEnrollmentMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>,
+export const getTransitionEnrollmentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionEnrollment>>, TError,{id: string;data: TransitionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof transitionEnrollment>>, TError,{id: string;data: TransitionRequest}, TContext> => {
 
@@ -676,12 +675,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TransitionEnrollmentMutationResult = NonNullable<Awaited<ReturnType<typeof transitionEnrollment>>>
     export type TransitionEnrollmentMutationBody = TransitionRequest
-    export type TransitionEnrollmentMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>
+    export type TransitionEnrollmentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse
 
     /**
  * @summary Chuyển bước quy trình học viên
  */
-export const useTransitionEnrollment = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse>,
+export const useTransitionEnrollment = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionEnrollment>>, TError,{id: string;data: TransitionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof transitionEnrollment>>,
@@ -720,7 +719,7 @@ export const getGetEnrollmentProgressQueryKey = (id?: string,) => {
     }
 
     
-export const getGetEnrollmentProgressQueryOptions = <TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentProgress>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetEnrollmentProgressQueryOptions = <TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentProgress>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -739,10 +738,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetEnrollmentProgressQueryResult = NonNullable<Awaited<ReturnType<typeof getEnrollmentProgress>>>
-export type GetEnrollmentProgressQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type GetEnrollmentProgressQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentProgress>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getEnrollmentProgress>>,
@@ -752,7 +751,7 @@ export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEn
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentProgress>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getEnrollmentProgress>>,
@@ -762,7 +761,7 @@ export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEn
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentProgress>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -770,7 +769,7 @@ export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEn
  * @summary Tiến độ học viên so với program_snapshot
  */
 
-export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEnrollmentProgress>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEnrollmentProgress>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

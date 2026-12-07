@@ -35,7 +35,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -74,7 +73,7 @@ export const getGraduationEligibilityPreviewQueryKey = (id?: string,) => {
     }
 
     
-export const getGraduationEligibilityPreviewQueryOptions = <TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGraduationEligibilityPreviewQueryOptions = <TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -93,10 +92,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GraduationEligibilityPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof graduationEligibilityPreview>>>
-export type GraduationEligibilityPreviewQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type GraduationEligibilityPreviewQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof graduationEligibilityPreview>>,
@@ -106,7 +105,7 @@ export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof graduationEligibilityPreview>>,
@@ -116,7 +115,7 @@ export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -124,7 +123,7 @@ export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeo
  * @summary Preview điều kiện xét tốt nghiệp của khóa
  */
 
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

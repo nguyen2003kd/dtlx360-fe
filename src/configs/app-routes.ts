@@ -10,8 +10,8 @@ export const appRoutes = {
 } as const;
 
 // Keep post-login redirects within the admin area.
-export function canPreviewAdmin(loginPath: string) {
-  return !loginPath.trim();
+export function canPreviewAdmin(demoEnabled: boolean) {
+  return demoEnabled;
 }
 export function adminPagePath(page?: string, demoMode = false) {
   const root = demoMode ? appRoutes.demo : appRoutes.admin;

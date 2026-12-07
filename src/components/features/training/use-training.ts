@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { canAccessPage, canWriteEntity, hasPermission } from '@/auth/permissions';
-import { appConfig } from '@/configs/base';
+import { useDemoMode } from './use-demo-mode';
 import { useAuthStore } from '@/stores/auth';
 import {
   emptyTrainingSnapshot,
@@ -9,8 +9,8 @@ import {
 } from './training-repository';
 import type { EntityKey } from './domain';
 
-function canExecute(command: TrainingCommand): boolean {
-  if (!appConfig.loginPath) return true;
+function canExecute(command: TrainingCommand, demoMode: boolean): boolean {
+  if (demoMode) return true;
   const { session } = useAuthStore.getState();
   if (!session || session.mustChangePassword) return false;
   const user = session.user;
@@ -29,9 +29,10 @@ function canExecute(command: TrainingCommand): boolean {
 }
 
 export function useCanWriteEntity(entity: EntityKey) {
+  const demoMode = useDemoMode();
   return useAuthStore(
     (s) =>
-      !appConfig.loginPath ||
+      demoMode ||
       (!!s.session && !s.session.mustChangePassword && canWriteEntity(s.session.user, entity)),
   );
 }
@@ -54,11 +55,12 @@ export function useTrainingSnapshot() {
 }
 
 export function useTrainingActions() {
+  const demoMode = useDemoMode();
   const client = useQueryClient();
   const version = useAuthStore((s) => s.sessionVersion);
   return useMutation({
     mutationFn: (command: TrainingCommand) => {
-      if (useAuthStore.getState().sessionVersion !== version || !canExecute(command)) {
+      if (useAuthStore.getState().sessionVersion !== version || !canExecute(command, demoMode)) {
         throw new Error('Bạn không có quyền thực hiện thao tác này.');
       }
       return trainingRepository.execute(command);

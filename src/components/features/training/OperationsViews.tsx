@@ -7,7 +7,7 @@ import { ROLE_MENU, ROLES } from './roles';
 import { qualitySummary, graduatePassed } from './demo-rules';
 import { useTrainingSnapshot, useTrainingActions, useCanWriteEntity } from './use-training';
 import { canAccessPage } from '@/auth/permissions';
-import { appConfig } from '@/configs/base';
+import { useDemoMode } from './use-demo-mode';
 import { useAuthStore } from '@/stores/auth';
 import {
   localDate,
@@ -83,6 +83,7 @@ export function AccountsPage({ module }: { module: Module }) {
 }
 export function QualityPage({ path }: { path: PageLink }) {
   const user = useAuthStore((s) => s.session?.user);
+  const demoMode = useDemoMode();
   const { records } = useTrainingSnapshot();
   const [courseId, setCourseId] = useState('');
   const [hang, setHang] = useState('');
@@ -121,7 +122,7 @@ export function QualityPage({ path }: { path: PageLink }) {
           <h1>Chất lượng đào tạo</h1>
           <p>Chỉ tiêu 75% đạt lần đầu và 90% hài lòng theo mục 18.3 tài liệu.</p>
         </div>
-        {(!appConfig.loginPath || canAccessPage(user, 'evaluations')) && (
+        {(demoMode || canAccessPage(user, 'evaluations')) && (
           <Button asChild variant="outline">
             <Link to={path('evaluations')}>
               Phiếu đánh giá <ArrowRight size={16} />
@@ -369,10 +370,11 @@ export function RelatedLinks({
   items: { page: string; title: string }[];
 }) {
   const user = useAuthStore((s) => s.session?.user);
+  const demoMode = useDemoMode();
   return (
     <div className="mb-4 flex flex-wrap gap-2">
       {items
-        .filter((item) => !appConfig.loginPath || canAccessPage(user, item.page))
+        .filter((item) => demoMode || canAccessPage(user, item.page))
         .map((item) => (
           <Button key={item.page} asChild variant="outline">
             <Link to={path(item.page)}>

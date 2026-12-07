@@ -44,7 +44,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -79,7 +78,7 @@ export const getListQuotaAllocationsQueryKey = (id?: string,) => {
     }
 
     
-export const getListQuotaAllocationsQueryOptions = <TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuotaAllocations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListQuotaAllocationsQueryOptions = <TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuotaAllocations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -98,10 +97,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListQuotaAllocationsQueryResult = NonNullable<Awaited<ReturnType<typeof listQuotaAllocations>>>
-export type ListQuotaAllocationsQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type ListQuotaAllocationsQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuotaAllocations>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listQuotaAllocations>>,
@@ -111,7 +110,7 @@ export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQu
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuotaAllocations>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listQuotaAllocations>>,
@@ -121,7 +120,7 @@ export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQu
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuotaAllocations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -129,7 +128,7 @@ export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQu
  * @summary Kết quả phân bổ đã chốt của khóa
  */
 
-export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useListQuotaAllocations<TData = Awaited<ReturnType<typeof listQuotaAllocations>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQuotaAllocations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -177,7 +176,7 @@ export const getPreviewQuotaAllocationQueryKey = (id?: string,) => {
     }
 
     
-export const getPreviewQuotaAllocationQueryOptions = <TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewQuotaAllocation>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getPreviewQuotaAllocationQueryOptions = <TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewQuotaAllocation>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -196,10 +195,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type PreviewQuotaAllocationQueryResult = NonNullable<Awaited<ReturnType<typeof previewQuotaAllocation>>>
-export type PreviewQuotaAllocationQueryError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type PreviewQuotaAllocationQueryError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewQuotaAllocation>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewQuotaAllocation>>,
@@ -209,7 +208,7 @@ export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof prev
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewQuotaAllocation>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewQuotaAllocation>>,
@@ -219,7 +218,7 @@ export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof prev
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewQuotaAllocation>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -227,7 +226,7 @@ export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof prev
  * @summary Preview phân bổ lưu lượng (không ghi DB)
  */
 
-export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewQuotaAllocation<TData = Awaited<ReturnType<typeof previewQuotaAllocation>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewQuotaAllocation>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -274,7 +273,7 @@ export const confirmQuotaAllocation = (
   
 
 
-export const getConfirmQuotaAllocationMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const getConfirmQuotaAllocationMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmQuotaAllocation>>, TError,{id: string;data: ConfirmQuotaRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof confirmQuotaAllocation>>, TError,{id: string;data: ConfirmQuotaRequest}, TContext> => {
 
@@ -301,12 +300,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ConfirmQuotaAllocationMutationResult = NonNullable<Awaited<ReturnType<typeof confirmQuotaAllocation>>>
     export type ConfirmQuotaAllocationMutationBody = ConfirmQuotaRequest
-    export type ConfirmQuotaAllocationMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type ConfirmQuotaAllocationMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Chốt phân bổ lưu lượng (1 transaction)
  */
-export const useConfirmQuotaAllocation = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const useConfirmQuotaAllocation = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmQuotaAllocation>>, TError,{id: string;data: ConfirmQuotaRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof confirmQuotaAllocation>>,

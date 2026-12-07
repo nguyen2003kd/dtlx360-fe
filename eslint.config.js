@@ -29,5 +29,6 @@ export default tseslint.config(
       ],
     },
   },
+  { files: ['tests/**/*.{ts,tsx}'], languageOptions: { globals: globals.node } },
   prettier,
 );

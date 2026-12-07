@@ -1,0 +1,648 @@
+import { useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, Lock, LockOpen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { Field, Input, Select } from '@/components/shared/Field';
+import { FormDialog } from '@/components/shared/FormDialog';
+import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { Can } from '@/auth/PermissionGuard';
+import { KNOWN_PERMISSIONS, ROLE_LABELS } from '@/auth/permissions';
+import { useServerList } from '@/hooks/use-server-list';
+import { applyServerValidation } from '@/lib/api-validation';
+import { toApiError } from '@/lib/api-error';
+import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
+import { useAuthStore } from '@/stores/auth';
+import {
+  useCreateUser,
+  useDeleteUser,
+  useListUsers,
+  useUpdateUser,
+} from '@/api/endpoints/users/users';
+import { useListInvestors } from '@/api/endpoints/investors/investors';
+import { useListInstructors } from '@/api/endpoints/instructors/instructors';
+import { useListStudents } from '@/api/endpoints/students/students';
+import { UserRole, type User, type UserCreateRequest, type UserUpdateRequest } from '@/api/models';
+import { DetailRow, StatusBadge } from './common';
+import { fmtDateTime } from './format';
+
+const ROLE_VALUES = Object.values(UserRole);
+
+/** Roles that must carry a linked_entity_id (data scope). */
+const SCOPED_ROLE: Partial<Record<UserRole, 'investors' | 'instructors' | 'students'>> = {
+  [UserRole.INVESTOR]: 'investors',
+  [UserRole.TEACHER]: 'instructors',
+  [UserRole.STUDENT]: 'students',
+};
+
+const PERM_GROUPS: [string, string][] = [
+  ['user', 'Tài khoản'],
+  ['setting', 'Cài đặt'],
+  ['audit', 'Nhật ký'],
+  ['investor', 'Nhà đầu tư'],
+  ['vehicle', 'Xe tập lái'],
+  ['instructor', 'Giáo viên'],
+  ['course', 'Khoá học'],
+  ['quota', 'Phân bổ lưu lượng'],
+  ['student', 'Học viên'],
+  ['enrollment', 'Ghi danh'],
+  ['schedule', 'Lịch đào tạo'],
+  ['exam', 'Sát hạch'],
+  ['finance', 'Tài chính'],
+  ['document', 'Tài liệu'],
+  ['report', 'Báo cáo'],
+  ['alert', 'Cảnh báo'],
+  ['quality', 'Chất lượng'],
+  ['dashboard', 'Dashboard'],
+  ['data', 'Import/Export'],
+];
+
+const formSchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .min(3, 'Tên đăng nhập tối thiểu 3 ký tự')
+      .max(100, 'Tối đa 100 ký tự')
+      .or(z.literal('')),
+    password: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự').or(z.literal('')),
+    full_name: z.string().trim().min(1, 'Vui lòng nhập họ tên').max(150),
+    phone: z.string().max(20, 'Tối đa 20 ký tự').nullable().optional(),
+    role: z.enum(ROLE_VALUES as [UserRole, ...UserRole[]]),
+    linked_entity_id: z.string().nullable().optional(),
+    extra_permissions: z.array(z.string()),
+    is_active: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    if (SCOPED_ROLE[v.role] && !v.linked_entity_id) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['linked_entity_id'],
+        message: 'Vai trò này bắt buộc chọn hồ sơ liên kết',
+      });
+    }
+  });
+
+type UserFormValues = z.infer<typeof formSchema>;
+
+/** Picker for the linked entity — loads the matching resource list;
+ * falls back to a UUID input when the caller cannot read it (e.g.
+ * SYSTEM_ADMIN lacks student:read). */
+function LinkedEntityField({
+  scope,
+  value,
+  onChange,
+  error,
+}: {
+  scope: 'investors' | 'instructors' | 'students';
+  value?: string | null;
+  onChange: (v: string | null) => void;
+  error?: string;
+}) {
+  const investors = useListInvestors(
+    { per_page: 100 },
+    { query: { enabled: scope === 'investors' } },
+  );
+  const instructors = useListInstructors(
+    { per_page: 100 },
+    { query: { enabled: scope === 'instructors' } },
+  );
+  const students = useListStudents({ per_page: 100 }, { query: { enabled: scope === 'students' } });
+  const active =
+    scope === 'investors' ? investors : scope === 'instructors' ? instructors : students;
+  const options = useMemo(() => {
+    const rows = active.data?.data ?? [];
+    return rows
+      .map((r) => ({
+        id: r.id ?? '',
+        label: [r.code, r.full_name].filter(Boolean).join(' — ') || r.id || '',
+      }))
+      .filter((o) => o.id);
+  }, [active.data]);
+
+  const label =
+    scope === 'investors'
+      ? 'Hồ sơ nhà đầu tư'
+      : scope === 'instructors'
+        ? 'Hồ sơ giáo viên'
+        : 'Hồ sơ học viên';
+
+  if (active.isError) {
+    return (
+      <Field
+        label={label + ' (UUID)'}
+        required
+        error={error}
+        hint="Không đọc được danh sách — nhập UUID trực tiếp."
+      >
+        <Input
+          value={value ?? ''}
+          placeholder="xxxxxxxx-xxxx-..."
+          onChange={(e) => onChange(e.target.value || null)}
+        />
+      </Field>
+    );
+  }
+  return (
+    <Field label={label} required error={error}>
+      <Select
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value || null)}
+        disabled={active.isPending}
+      >
+        <option value="">{active.isPending ? 'Đang tải danh sách...' : '-- Chọn hồ sơ --'}</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose: () => void }) {
+  const isNew = user === 'new';
+  const editing = isNew ? null : user;
+  const create = useCreateUser();
+  const update = useUpdateUser();
+  const pending = create.isPending || update.isPending;
+
+  const {
+    register,
+    handleSubmit,
+    setError,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<UserFormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      username: editing?.username ?? '',
+      password: '',
+      full_name: editing?.full_name ?? '',
+      phone: editing?.phone ?? '',
+      role: editing?.role ?? UserRole.ADMIN_STAFF,
+      linked_entity_id: editing?.linked_entity_id ?? null,
+      extra_permissions: editing?.extra_permissions ?? [],
+      is_active: editing?.is_active ?? true,
+    },
+  });
+  const role = watch('role');
+  const extra = watch('extra_permissions');
+  const scope = SCOPED_ROLE[role];
+
+  const onSubmit = handleSubmit((values) => {
+    if (pending) return;
+    const onError = (err: unknown) => {
+      const apiErr = toApiError(err);
+      if (apiErr.code === 'CONFLICT') {
+        setError('username', { type: 'server', message: 'Tên đăng nhập đã tồn tại.' });
+        return;
+      }
+      const mapped = applyServerValidation(err, setError, {
+        linked_entityid: 'linked_entity_id',
+      });
+      if (!mapped) setError('root', { type: 'server', message: getErrorMessage(err) });
+    };
+    if (isNew) {
+      const data: UserCreateRequest = {
+        username: values.username,
+        password: values.password,
+        full_name: values.full_name,
+        role: values.role,
+        ...(values.phone ? { phone: values.phone } : {}),
+        ...(scope ? { linked_entity_id: values.linked_entity_id } : {}),
+        ...(values.extra_permissions.length ? { extra_permissions: values.extra_permissions } : {}),
+      };
+      create.mutate(
+        { data },
+        {
+          onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: ['/api/v1/users'] });
+            toast.success(`Đã tạo tài khoản ${values.username}`);
+            onClose();
+          },
+          onError,
+        },
+      );
+    } else if (editing?.id) {
+      const data: UserUpdateRequest = {
+        full_name: values.full_name,
+        phone: values.phone || null,
+        role: values.role,
+        linked_entity_id: scope ? values.linked_entity_id : null,
+        extra_permissions: values.extra_permissions,
+        is_active: values.is_active,
+      };
+      update.mutate(
+        { id: editing.id, data },
+        {
+          onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: ['/api/v1/users'] });
+            toast.success('Đã cập nhật tài khoản');
+            onClose();
+          },
+          onError,
+        },
+      );
+    }
+  });
+
+  return (
+    <FormDialog
+      open={user !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={isNew ? 'Tạo tài khoản' : `Sửa tài khoản ${editing?.username ?? ''}`}
+      description={
+        isNew
+          ? 'Tài khoản mới bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên.'
+          : 'Cập nhật vai trò, hồ sơ liên kết và quyền mở rộng.'
+      }
+    >
+      <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Tên đăng nhập" required={isNew} error={errors.username?.message}>
+            <Input
+              autoComplete="off"
+              disabled={!isNew}
+              placeholder="vd: e2e_admin"
+              {...register('username')}
+            />
+          </Field>
+          {isNew && (
+            <Field
+              label="Mật khẩu ban đầu"
+              required
+              error={errors.password?.message}
+              hint="Tối thiểu 8 ký tự — không lưu lại ở đâu khác."
+            >
+              <Input type="password" autoComplete="new-password" {...register('password')} />
+            </Field>
+          )}
+          <Field label="Họ tên" required error={errors.full_name?.message}>
+            <Input {...register('full_name')} />
+          </Field>
+          <Field label="Điện thoại" error={errors.phone?.message}>
+            <Input {...register('phone')} />
+          </Field>
+          <Field label="Vai trò" required error={errors.role?.message}>
+            <Select
+              value={role}
+              onChange={(e) => {
+                setValue('role', e.target.value as UserRole);
+                if (!SCOPED_ROLE[e.target.value as UserRole]) setValue('linked_entity_id', null);
+              }}
+            >
+              {ROLE_VALUES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]} ({r})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {scope && (
+            <LinkedEntityField
+              scope={scope}
+              value={watch('linked_entity_id')}
+              onChange={(v) => setValue('linked_entity_id', v)}
+              error={errors.linked_entity_id?.message}
+            />
+          )}
+        </div>
+
+        <fieldset className="rounded-md border p-3">
+          <legend className="px-1 text-sm font-medium">Quyền mở rộng (extra_permissions)</legend>
+          <p className="mb-2 text-xs text-muted-foreground">
+            Chỉ thêm quyền ngoài baseline của vai trò — không thu hẹp quyền sẵn có.
+          </p>
+          <div className="grid max-h-56 gap-x-4 overflow-y-auto sm:grid-cols-2">
+            {PERM_GROUPS.map(([prefix, label]) => {
+              const codes = [...KNOWN_PERMISSIONS].filter((c) => c.startsWith(prefix + ':'));
+              if (!codes.length) return null;
+              return (
+                <div key={prefix} className="mb-2">
+                  <p className="mb-1 text-xs font-semibold text-muted-foreground">{label}</p>
+                  {codes.map((code) => (
+                    <label key={code} className="flex items-center gap-2 py-0.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={extra.includes(code)}
+                        onChange={(e) =>
+                          setValue(
+                            'extra_permissions',
+                            e.target.checked ? [...extra, code] : extra.filter((c) => c !== code),
+                          )
+                        }
+                      />
+                      <code className="text-xs">{code}</code>
+                    </label>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {!isNew && (
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" {...register('is_active')} />
+            Tài khoản đang hoạt động (bỏ chọn = vô hiệu hoá, thu hồi phiên đăng nhập)
+          </label>
+        )}
+
+        {errors.root?.message && (
+          <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">
+            {errors.root.message}
+          </p>
+        )}
+        <div className="ops-dialog-actions">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? 'Đang lưu...' : isNew ? 'Tạo tài khoản' : 'Lưu thay đổi'}
+          </Button>
+        </div>
+      </form>
+    </FormDialog>
+  );
+}
+
+export default function UsersPage() {
+  const list = useServerList<{ role?: UserRole; is_active?: boolean }>({
+    perPage: 10,
+    sort: 'username',
+  });
+  const query = useListUsers(list.params);
+  const [formUser, setFormUser] = useState<User | 'new' | null>(null);
+  const [viewing, setViewing] = useState<User | null>(null);
+  const [deleting, setDeleting] = useState<User | null>(null);
+  const [toggling, setToggling] = useState<User | null>(null);
+  const me = useAuthStore((s) => s.session?.user);
+  const del = useDeleteUser();
+  const update = useUpdateUser();
+
+  const columns: ServerColumn<User>[] = [
+    {
+      id: 'username',
+      header: 'Tên đăng nhập',
+      sortKey: 'username',
+      cell: (u) => <span className="font-semibold text-slate-800">{u.username}</span>,
+    },
+    { id: 'full_name', header: 'Họ tên', sortKey: 'full_name', cell: (u) => u.full_name || '—' },
+    {
+      id: 'role',
+      header: 'Vai trò',
+      sortKey: 'role',
+      cell: (u) => (u.role ? ROLE_LABELS[u.role] : '—'),
+    },
+    {
+      id: 'status',
+      header: 'Trạng thái',
+      cell: (u) =>
+        u.is_active ? (
+          <StatusBadge label="Hoạt động" tone="good" />
+        ) : (
+          <StatusBadge label="Đã khoá" tone="bad" />
+        ),
+    },
+    {
+      id: 'pwd',
+      header: 'Mật khẩu',
+      cell: (u) =>
+        u.must_change_pwd ? (
+          <StatusBadge label="Phải đổi lần đầu" tone="warn" />
+        ) : (
+          <StatusBadge label="Đã đổi" tone="muted" />
+        ),
+    },
+    {
+      id: 'last_login',
+      header: 'Đăng nhập cuối',
+      cell: (u) => fmtDateTime(u.last_login_at),
+    },
+    {
+      id: 'actions',
+      header: 'Thao tác',
+      cell: (u) => {
+        const self = u.id === me?.id;
+        return (
+          <div className="flex gap-1">
+            <Button
+              variant="ghost"
+              className="ops-row-action"
+              title="Chi tiết"
+              aria-label="Chi tiết"
+              onClick={() => setViewing(u)}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Can permission="user:manage">
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Chỉnh sửa"
+                aria-label="Chỉnh sửa"
+                onClick={() => setFormUser(u)}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title={u.is_active ? 'Khoá tài khoản' : 'Mở khoá'}
+                aria-label={u.is_active ? 'Khoá tài khoản' : 'Mở khoá'}
+                disabled={self}
+                onClick={() => setToggling(u)}
+              >
+                {u.is_active ? (
+                  <Lock className="h-4 w-4" />
+                ) : (
+                  <LockOpen className="h-4 w-4 text-emerald-600" />
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Xoá"
+                aria-label="Xoá"
+                disabled={self}
+                onClick={() => setDeleting(u)}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </Can>
+          </div>
+        );
+      },
+    },
+  ];
+
+  return (
+    <section>
+      <header className="ops-page-heading">
+        <div>
+          <h1 className="text-2xl font-semibold">Tài khoản và phân quyền</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Quản lý tài khoản đăng nhập, vai trò và quyền mở rộng (SYSTEM_ADMIN).
+          </p>
+        </div>
+        <Can permission="user:manage">
+          <Button onClick={() => setFormUser('new')}>
+            <Plus className="h-4 w-4" />
+            Tạo tài khoản
+          </Button>
+        </Can>
+      </header>
+      <ServerTable
+        data={query.data?.data}
+        meta={query.data?.meta}
+        columns={columns}
+        rowKey={(u) => u.id ?? u.username ?? ''}
+        isPending={query.isPending}
+        isError={query.isError}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        searchInput={list.searchInput}
+        onSearchInput={list.setSearchInput}
+        searchPlaceholder="Tìm theo tên đăng nhập, họ tên..."
+        sort={list.sort}
+        order={list.order}
+        onToggleSort={list.toggleSort}
+        page={list.page}
+        onPage={list.setPage}
+        perPage={list.perPage}
+        onPerPage={list.setPageSize}
+        toolbar={
+          <>
+            <Select
+              value={list.filters.role ?? ''}
+              onChange={(e) =>
+                list.setFilter('role', (e.target.value || undefined) as UserRole | undefined)
+              }
+              aria-label="Lọc vai trò"
+              className="w-52"
+            >
+              <option value="">Tất cả vai trò</option>
+              {ROLE_VALUES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={list.filters.is_active === undefined ? '' : String(list.filters.is_active)}
+              onChange={(e) =>
+                list.setFilter(
+                  'is_active',
+                  e.target.value === '' ? undefined : e.target.value === 'true',
+                )
+              }
+              aria-label="Lọc trạng thái"
+              className="w-40"
+            >
+              <option value="">Mọi trạng thái</option>
+              <option value="true">Đang hoạt động</option>
+              <option value="false">Đã khoá</option>
+            </Select>
+          </>
+        }
+      />
+
+      {formUser !== null && <UserFormDialog user={formUser} onClose={() => setFormUser(null)} />}
+
+      <FormDialog
+        open={!!viewing}
+        onOpenChange={(open) => !open && setViewing(null)}
+        title={`Tài khoản ${viewing?.username ?? ''}`}
+        description="Thông tin chi tiết theo GET /users/{id} trên danh sách."
+      >
+        {viewing && (
+          <div>
+            <DetailRow label="Tên đăng nhập">{viewing.username}</DetailRow>
+            <DetailRow label="Họ tên">{viewing.full_name || '—'}</DetailRow>
+            <DetailRow label="Điện thoại">{viewing.phone || '—'}</DetailRow>
+            <DetailRow label="Vai trò">
+              {viewing.role ? `${ROLE_LABELS[viewing.role]} (${viewing.role})` : '—'}
+            </DetailRow>
+            <DetailRow label="Hồ sơ liên kết">{viewing.linked_entity_id || '—'}</DetailRow>
+            <DetailRow label="Quyền mở rộng">
+              {viewing.extra_permissions?.length
+                ? viewing.extra_permissions.join(', ')
+                : 'Không có'}
+            </DetailRow>
+            <DetailRow label="Trạng thái">
+              {viewing.is_active ? (
+                <StatusBadge label="Hoạt động" tone="good" />
+              ) : (
+                <StatusBadge label="Đã khoá" tone="bad" />
+              )}
+            </DetailRow>
+            <DetailRow label="Đổi mật khẩu">
+              {viewing.must_change_pwd ? 'Phải đổi ở lần đăng nhập đầu' : 'Đã đổi'}
+            </DetailRow>
+            <DetailRow label="Đăng nhập cuối">{fmtDateTime(viewing.last_login_at)}</DetailRow>
+            <DetailRow label="Tạo lúc">{fmtDateTime(viewing.created_at)}</DetailRow>
+            <DetailRow label="Cập nhật lúc">{fmtDateTime(viewing.updated_at)}</DetailRow>
+          </div>
+        )}
+      </FormDialog>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Xoá tài khoản ${deleting?.username ?? ''}?`}
+        description="Xoá mềm — bản ghi giữ lại trong audit trail; username có thể tái sử dụng. Thao tác với SYSTEM_ADMIN cuối cùng sẽ bị từ chối (Last Admin Guard)."
+        pending={del.isPending}
+        onConfirm={() => {
+          if (!deleting?.id || del.isPending) return;
+          del.mutate(
+            { id: deleting.id },
+            {
+              onSuccess: () => {
+                void queryClient.invalidateQueries({ queryKey: ['/api/v1/users'] });
+                toast.success('Đã xoá tài khoản');
+                setDeleting(null);
+              },
+              onError: (err) => toast.error(getErrorMessage(err)),
+            },
+          );
+        }}
+      />
+      <ConfirmDialog
+        open={!!toggling}
+        onOpenChange={(open) => !open && setToggling(null)}
+        title={
+          toggling?.is_active
+            ? `Khoá tài khoản ${toggling?.username ?? ''}?`
+            : `Mở khoá ${toggling?.username ?? ''}?`
+        }
+        description={
+          toggling?.is_active
+            ? 'Tài khoản bị khoá sẽ không đăng nhập được; phiên hiện tại bị thu hồi ngay.'
+            : 'Tài khoản sẽ được phép đăng nhập trở lại.'
+        }
+        pending={update.isPending}
+        onConfirm={() => {
+          if (!toggling?.id || update.isPending) return;
+          update.mutate(
+            { id: toggling.id, data: { is_active: !toggling.is_active } },
+            {
+              onSuccess: () => {
+                void queryClient.invalidateQueries({ queryKey: ['/api/v1/users'] });
+                toast.success(toggling.is_active ? 'Đã khoá tài khoản' : 'Đã mở khoá');
+                setToggling(null);
+              },
+              onError: (err) => toast.error(getErrorMessage(err)),
+            },
+          );
+        }}
+      />
+    </section>
+  );
+}

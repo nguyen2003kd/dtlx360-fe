@@ -34,7 +34,7 @@ export function AppRoutes() {
           <Route
             path="/admin/demo/:page?"
             element={
-              canPreviewAdmin(appConfig.loginPath) ? (
+              canPreviewAdmin(appConfig.adminDemo) ? (
                 <TrainingAdmin demoMode />
               ) : (
                 <Navigate to={appRoutes.admin} replace />

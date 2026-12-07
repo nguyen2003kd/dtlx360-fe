@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login, logout, changePassword, getCurrentUser } from '@/api/auth';
 import { appConfig } from '@/configs/base';
 import { apiClient, publicApiClient } from '@/lib/axios';
+import { ApiError } from '@/lib/api-error';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 
@@ -79,7 +80,7 @@ describe('generated authentication client adapter', () => {
     });
     publicApiClient.defaults.adapter = adapter;
 
-    await expect(login(input)).rejects.toBeInstanceOf(AxiosError);
+    await expect(login(input)).rejects.toBeInstanceOf(ApiError);
     expect(adapter).toHaveBeenCalledTimes(1);
     expect(useAuthStore.getState().session?.accessToken).toBe('previous-access');
   });

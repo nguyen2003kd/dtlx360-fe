@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
@@ -8,20 +9,77 @@ import { Input } from '@/components/ui/input';
 import { appConfig } from '@/configs/base';
 import { appRoutes, canPreviewAdmin } from '@/configs/app-routes';
 import { useLogin } from '@/hooks/use-auth';
-import { getErrorMessage } from '@/utils/error';
+import { toApiError, validationDetails, normalizeFieldName } from '@/lib/api-error';
+import { useAuthStore } from '@/stores/auth';
 import '@/components/layout/admin-shell.css';
 
 const schema = z.object({
   username: z.string().trim().min(1, 'Vui lòng nhập tên đăng nhập.'),
   password: z.string().min(1, 'Vui lòng nhập mật khẩu.'),
 });
+type LoginForm = z.infer<typeof schema>;
+
+const SESSION_NOTICES: Record<string, { text: string; tone: 'warn' | 'ok' }> = {
+  expired: {
+    text: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+    tone: 'warn',
+  },
+  password_changed: {
+    text: 'Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.',
+    tone: 'ok',
+  },
+  account_disabled: {
+    text: 'Tài khoản đã bị vô hiệu hoá. Liên hệ quản trị viên.',
+    tone: 'warn',
+  },
+  server_unavailable: {
+    text: 'Không kết nối được máy chủ xác thực. Vui lòng thử lại sau.',
+    tone: 'warn',
+  },
+};
+
+function loginErrorMessage(error: unknown): string {
+  const err = toApiError(error);
+  switch (err.code) {
+    case 'UNAUTHORIZED':
+      return 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đang bị khoá.';
+    case 'TOO_MANY_REQUESTS':
+      return 'Quá nhiều lần thử đăng nhập. Vui lòng thử lại sau ít phút.';
+    case 'NETWORK_ERROR':
+      return 'Không thể kết nối đến máy chủ.';
+    case 'TIMEOUT':
+      return 'Yêu cầu quá thời gian chờ. Vui lòng thử lại.';
+    default:
+      return 'Đăng nhập không thành công. Vui lòng thử lại.';
+  }
+}
+
 export default function LoginPage() {
   const login = useLogin();
+  const endReason = useAuthStore((s) => s.sessionEndReason);
+  const notice = endReason ? SESSION_NOTICES[endReason] : undefined;
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
-  } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
+  } = useForm<LoginForm>({ resolver: zodResolver(schema) });
+
+  const onSubmit = handleSubmit((values) => {
+    if (login.isPending) return; // chặn bấm lặp
+    login.mutate(values, {
+      onError: (error) => {
+        if (toApiError(error).code === 'VALIDATION_FAILED')
+          for (const detail of validationDetails(error)) {
+            const field = normalizeFieldName(detail.field ?? '');
+            if (field === 'username' || field === 'password')
+              setError(field, { type: 'server', message: detail.message });
+          }
+      },
+    });
+  });
+
   return (
     <main className="ops-login">
       <aside className="ops-login-brand">
@@ -59,7 +117,7 @@ export default function LoginPage() {
               Sử dụng tài khoản quản trị được trung tâm cấp.
             </p>
           </div>
-          <form className="space-y-5" onSubmit={handleSubmit((values) => login.mutate(values))}>
+          <form className="space-y-5" onSubmit={onSubmit}>
             <div>
               <label htmlFor="username" className="mb-1.5 block text-sm font-medium">
                 Tên đăng nhập
@@ -82,43 +140,59 @@ export default function LoginPage() {
               <label htmlFor="password" className="mb-1.5 block text-sm font-medium">
                 Mật khẩu
               </label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Nhập mật khẩu"
-                aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? 'password-error' : undefined}
-                {...register('password')}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Nhập mật khẩu"
+                  className="pr-11"
+                  aria-invalid={!!errors.password}
+                  aria-describedby={errors.password ? 'password-error' : undefined}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
               {errors.password && (
                 <p id="password-error" className="mt-1 text-sm text-destructive">
                   {errors.password.message}
                 </p>
               )}
             </div>
-            {!appConfig.loginPath && (
+            {notice && (
               <p
                 role="status"
-                className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"
+                className={
+                  notice.tone === 'ok'
+                    ? 'rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900'
+                    : 'rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900'
+                }
               >
-                Chưa kết nối API đăng nhập. Bạn có thể xem thử giao diện quản lý bên dưới.
+                {notice.text}
               </p>
             )}
             {login.isError && (
               <p role="alert" className="text-sm text-destructive">
-                {getErrorMessage(login.error)}
+                {loginErrorMessage(login.error)}
               </p>
             )}
             <Button
               type="submit"
               className="w-full min-h-11"
-              disabled={login.isPending || !appConfig.loginPath}
+              disabled={login.isPending || !appConfig.apiBaseUrl}
             >
               {login.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </Button>
           </form>
-          {canPreviewAdmin(appConfig.loginPath) && (
+          {canPreviewAdmin(appConfig.adminDemo) && (
             <div className="mt-4">
               <Button
                 asChild

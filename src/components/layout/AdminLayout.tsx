@@ -2,6 +2,7 @@ import { LayoutDashboard, LogOut, UserRound } from 'lucide-react';
 import { Outlet } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useLogout } from '@/hooks/use-auth';
+import { ROLE_LABELS } from '@/auth/permissions';
 import { useAuthStore } from '@/stores/auth';
 import { AdminShell } from './AdminShell';
 const groups = [
@@ -23,7 +24,8 @@ export default function AdminLayout() {
         <>
           <span className="hidden items-center gap-2 text-xs text-slate-600 sm:flex">
             <UserRound size={16} />
-            {user?.name || 'Tài khoản'}
+            {user?.name || user?.username || 'Tài khoản'}
+            {user?.role ? ` · ${ROLE_LABELS[user.role as keyof typeof ROLE_LABELS]}` : ''}
           </span>
           <Button variant="outline" onClick={logout} aria-label="Đăng xuất">
             <LogOut size={16} />

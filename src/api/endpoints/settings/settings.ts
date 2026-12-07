@@ -43,7 +43,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -79,7 +78,7 @@ export const getListSettingsQueryKey = () => {
     }
 
     
-export const getListSettingsQueryOptions = <TData = Awaited<ReturnType<typeof listSettings>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListSettingsQueryOptions = <TData = Awaited<ReturnType<typeof listSettings>>, TError = UnauthorizedResponse | ForbiddenResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -98,10 +97,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof listSettings>>>
-export type ListSettingsQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+export type ListSettingsQueryError = UnauthorizedResponse | ForbiddenResponse
 
 
-export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSettings>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSettings>>,
@@ -111,7 +110,7 @@ export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSettings>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSettings>>,
@@ -121,7 +120,7 @@ export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -129,7 +128,7 @@ export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>
  * @summary Danh sách key cấu hình đã đăng ký
  */
 
-export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListSettings<TData = Awaited<ReturnType<typeof listSettings>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -177,7 +176,7 @@ export const getGetSettingQueryKey = (key?: 'center.info' | 'training.programs' 
     }
 
     
-export const getGetSettingQueryOptions = <TData = Awaited<ReturnType<typeof getSetting>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetSettingQueryOptions = <TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -196,10 +195,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSettingQueryResult = NonNullable<Awaited<ReturnType<typeof getSetting>>>
-export type GetSettingQueryError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type GetSettingQueryError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSetting>>,
@@ -209,7 +208,7 @@ export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TE
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSetting>>,
@@ -219,7 +218,7 @@ export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TE
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -227,7 +226,7 @@ export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TE
  * @summary Đọc một nhóm cấu hình
  */
 
-export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetSetting<TData = Awaited<ReturnType<typeof getSetting>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSetting>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -268,7 +267,7 @@ export const upsertSetting = (
   
 
 
-export const getUpsertSettingMutationOptions = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>,
+export const getUpsertSettingMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest}, TContext> => {
 
@@ -295,12 +294,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpsertSettingMutationResult = NonNullable<Awaited<ReturnType<typeof upsertSetting>>>
     export type UpsertSettingMutationBody = SettingUpsertRequest
-    export type UpsertSettingMutationError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>
+    export type UpsertSettingMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse
 
     /**
  * @summary Tạo/cập nhật cấu hình (có validation)
  */
-export const useUpsertSetting = <TError = ErrorType<ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse>,
+export const useUpsertSetting = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertSetting>>, TError,{key: 'center.info' | 'training.programs' | 'fees.schedule' | 'spending.limits' | 'alerts.config';data: SettingUpsertRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof upsertSetting>>,

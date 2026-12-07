@@ -1,11 +1,11 @@
 import axios from 'axios';
+import { ApiError } from './api-error';
 import type { QueryKey } from '@tanstack/react-query';
 
 const MAX_RETRY_AFTER_MS = 30_000;
 
 export function retryAfterMs(error: unknown, now = Date.now()): number | undefined {
-  if (!axios.isAxiosError(error)) return undefined;
-  const raw = error.response?.headers?.['retry-after'];
+  const raw = error instanceof ApiError ? error.retryAfter : axios.isAxiosError(error) ? error.response?.headers?.['retry-after'] : undefined;
   if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
   if (String(raw).trim() === '') return undefined;
   const seconds = Number(raw);
@@ -15,8 +15,9 @@ export function retryAfterMs(error: unknown, now = Date.now()): number | undefin
 }
 
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
-  if (!axios.isAxiosError(error) || axios.isCancel(error)) return false;
-  const status = error.response?.status;
+  if (axios.isCancel(error) || !(error instanceof ApiError || axios.isAxiosError(error))) return false;
+  if (error instanceof ApiError && error.status === 0 && !error.isNetwork && !error.isTimeout) return false;
+  const status = error instanceof ApiError ? error.status || undefined : error.response?.status;
   if (status === 429) {
     return failureCount < 1 && (retryAfterMs(error) ?? 2000) <= MAX_RETRY_AFTER_MS;
   }
@@ -24,7 +25,7 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
 }
 
 export function queryRetryDelay(attempt: number, error: unknown): number {
-  if (axios.isAxiosError(error) && error.response?.status === 429) {
+  if ((error instanceof ApiError ? error.status : axios.isAxiosError(error) ? error.response?.status : undefined) === 429) {
     return retryAfterMs(error) ?? 2000;
   }
   return Math.min(1000 * 2 ** attempt, MAX_RETRY_AFTER_MS);

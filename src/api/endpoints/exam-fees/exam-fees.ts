@@ -44,7 +44,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -76,7 +75,7 @@ export const getExamSessionFeesQueryKey = (id?: string,) => {
     }
 
     
-export const getExamSessionFeesQueryOptions = <TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getExamSessionFeesQueryOptions = <TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -95,10 +94,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ExamSessionFeesQueryResult = NonNullable<Awaited<ReturnType<typeof examSessionFees>>>
-export type ExamSessionFeesQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type ExamSessionFeesQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionFees>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof examSessionFees>>,
@@ -108,7 +107,7 @@ export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSession
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionFees>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof examSessionFees>>,
@@ -118,7 +117,7 @@ export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSession
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -126,7 +125,7 @@ export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSession
  * @summary Thống kê lệ phí theo kỳ (phải nộp/đã nộp/còn nợ)
  */
 
-export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useExamSessionFees<TData = Awaited<ReturnType<typeof examSessionFees>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -169,7 +168,7 @@ export const getListCandidatePaymentsQueryKey = (id?: string,) => {
     }
 
     
-export const getListCandidatePaymentsQueryOptions = <TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidatePayments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListCandidatePaymentsQueryOptions = <TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidatePayments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -188,10 +187,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListCandidatePaymentsQueryResult = NonNullable<Awaited<ReturnType<typeof listCandidatePayments>>>
-export type ListCandidatePaymentsQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type ListCandidatePaymentsQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidatePayments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCandidatePayments>>,
@@ -201,7 +200,7 @@ export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listC
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidatePayments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCandidatePayments>>,
@@ -211,7 +210,7 @@ export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listC
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidatePayments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -219,7 +218,7 @@ export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listC
  * @summary Lịch sử thu lệ phí của thí sinh
  */
 
-export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCandidatePayments<TData = Awaited<ReturnType<typeof listCandidatePayments>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidatePayments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -263,7 +262,7 @@ export const payExamFee = (
   
 
 
-export const getPayExamFeeMutationOptions = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const getPayExamFeeMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof payExamFee>>, TError,{id: string;data: PayExamFeeRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof payExamFee>>, TError,{id: string;data: PayExamFeeRequest}, TContext> => {
 
@@ -290,12 +289,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PayExamFeeMutationResult = NonNullable<Awaited<ReturnType<typeof payExamFee>>>
     export type PayExamFeeMutationBody = PayExamFeeRequest
-    export type PayExamFeeMutationError = ErrorType<ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type PayExamFeeMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Ghi nhận thu lệ phí sát hạch
  */
-export const usePayExamFee = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const usePayExamFee = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof payExamFee>>, TError,{id: string;data: PayExamFeeRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof payExamFee>>,

@@ -1,37 +1,45 @@
-import axios from 'axios';
+import { toApiError, validationDetails } from '@/lib/api-error';
 
-export function getApiErrorCode(error: unknown): string | undefined {
-  if (!axios.isAxiosError<{ error?: { code?: string } }>(error)) return undefined;
-  return error.response?.data?.error?.code;
+/**
+ * User-facing message for an API error. Backend messages are shown
+ * verbatim for business errors (409/400) and mapped to Vietnamese for
+ * transport-level failures; the request_id is kept for diagnostics.
+ */
+export function getErrorMessage(error: unknown): string {
+  const err = toApiError(error);
+  switch (err.code) {
+    case 'UNAUTHORIZED':
+      return 'Thông tin xác thực không hợp lệ hoặc phiên đã hết hạn.';
+    case 'FORBIDDEN':
+      return 'Bạn không có quyền thực hiện thao tác này.';
+    case 'PASSWORD_CHANGE_REQUIRED':
+      return 'Bạn cần đổi mật khẩu trước khi tiếp tục.';
+    case 'NOT_FOUND':
+      return 'Không tìm thấy dữ liệu yêu cầu.';
+    case 'TOO_MANY_REQUESTS':
+      return 'Thao tác quá thường xuyên. Vui lòng thử lại sau ít phút.';
+    case 'NETWORK_ERROR':
+      return 'Không thể kết nối đến máy chủ.';
+    case 'TIMEOUT':
+      return 'Yêu cầu quá thời gian chờ. Vui lòng thử lại.';
+    case 'VALIDATION_FAILED': {
+      const details = validationDetails(err);
+      return details.length
+        ? details.map((d) => `${d.field}: ${d.message}`).join('; ')
+        : err.message || 'Dữ liệu không hợp lệ.';
+    }
+    case 'INTERNAL_ERROR':
+      return err.requestId
+        ? `Lỗi hệ thống. Mã hỗ trợ: ${err.requestId}`
+        : 'Lỗi hệ thống. Vui lòng thử lại sau.';
+    case 'BAD_REQUEST':
+    case 'CONFLICT':
+      return err.message || 'Yêu cầu không thành công.';
+    default:
+      return err.message || 'Đã xảy ra lỗi không mong muốn.';
+  }
 }
 
-export function getErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    if (axios.isCancel(error)) return 'Yêu cầu đã bị hủy.';
-    if (getApiErrorCode(error) === 'PASSWORD_CHANGE_REQUIRED') {
-      return 'Bạn cần đổi mật khẩu trước khi tiếp tục.';
-    }
-    if (error.response?.data?.error?.message === 'Current password is incorrect') {
-      return 'Mật khẩu hiện tại không đúng.';
-    }
-    switch (error.response?.status) {
-      case 400:
-        return 'Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.';
-      case 401:
-        return 'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.';
-      case 403:
-        return 'Bạn không có quyền thực hiện thao tác này.';
-      case 404:
-        return 'Không tìm thấy dữ liệu.';
-      case 409:
-        return 'Dữ liệu bị trùng hoặc xung đột. Vui lòng kiểm tra lại.';
-      case 429:
-        return 'Quá nhiều yêu cầu. Vui lòng thử lại sau.';
-      default:
-        return error.response
-          ? 'Yêu cầu không thành công. Vui lòng thử lại.'
-          : 'Không thể kết nối đến máy chủ.';
-    }
-  }
-  return error instanceof Error ? error.message : 'Đã xảy ra lỗi không mong muốn.';
+export function getApiErrorCode(error: unknown): string | undefined {
+  return toApiError(error).code;
 }

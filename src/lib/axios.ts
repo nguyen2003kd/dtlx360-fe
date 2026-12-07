@@ -1,6 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { appConfig } from '@/configs/base';
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore, type SessionEndReason } from '@/stores/auth';
 import { getApiErrorCode } from '@/utils/error';
 import { parseRefreshResponse } from './auth-contract';
 import { invalidateBusinessQueries, queryClient } from './query-client';
@@ -16,9 +16,9 @@ export const publicApiClient = axios.create(options);
 export const apiClient = axios.create(options);
 let refreshFlight: { version: number; promise: Promise<string> } | undefined;
 
-export function clearSession(version: number): void {
+export function clearSession(version: number, reason: SessionEndReason = 'expired'): void {
   if (useAuthStore.getState().sessionVersion !== version) return;
-  useAuthStore.getState().resetStore();
+  useAuthStore.getState().resetStore(reason);
   queryClient.clear();
 }
 
@@ -59,7 +59,7 @@ export function isPublicAuthRequest(url?: string): boolean {
   );
 }
 
-apiClient.interceptors.request.use((config: SessionRequest) => {
+apiClient.interceptors.request.use(async (config: SessionRequest) => {
   if (isPublicAuthRequest(config.url)) return config;
   const { session, sessionVersion } = useAuthStore.getState();
   if (config.authVersion !== undefined && config.authVersion !== sessionVersion) {
@@ -67,7 +67,13 @@ apiClient.interceptors.request.use((config: SessionRequest) => {
   }
   if (session) {
     config.authVersion = sessionVersion;
-    config.headers.set('Authorization', 'Bearer ' + session.accessToken);
+    const token = session.expiresAt !== undefined && session.expiresAt <= Date.now() + 30_000
+      ? await refreshAccessToken(sessionVersion)
+      : session.accessToken;
+    if (sessionVersion !== useAuthStore.getState().sessionVersion || config.signal?.aborted) {
+      throw new axios.CanceledError('Phiên đăng nhập đã thay đổi hoặc yêu cầu bị hủy.');
+    }
+    config.headers.set('Authorization', 'Bearer ' + token);
   }
   return config;
 });

@@ -45,7 +45,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -81,7 +80,7 @@ export const getPreviewReport2QueryKey = (id?: string,) => {
     }
 
     
-export const getPreviewReport2QueryOptions = <TData = Awaited<ReturnType<typeof previewReport2>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getPreviewReport2QueryOptions = <TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -100,10 +99,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type PreviewReport2QueryResult = NonNullable<Awaited<ReturnType<typeof previewReport2>>>
-export type PreviewReport2QueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type PreviewReport2QueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewReport2>>,
@@ -113,7 +112,7 @@ export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewRepor
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewReport2>>,
@@ -123,7 +122,7 @@ export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewRepor
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -131,7 +130,7 @@ export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewRepor
  * @summary Preview Báo cáo 2 của khóa
  */
 
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -170,7 +169,7 @@ export const submitReport2 = (
   
 
 
-export const getSubmitReport2MutationOptions = <TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const getSubmitReport2MutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext> => {
 
@@ -197,12 +196,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SubmitReport2MutationResult = NonNullable<Awaited<ReturnType<typeof submitReport2>>>
     
-    export type SubmitReport2MutationError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type SubmitReport2MutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Ghi nhận nộp Báo cáo 2
  */
-export const useSubmitReport2 = <TError = ErrorType<ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const useSubmitReport2 = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof submitReport2>>,
@@ -244,7 +243,7 @@ export const getListCertificatesQueryKey = (id?: string,
     }
 
     
-export const getListCertificatesQueryOptions = <TData = Awaited<ReturnType<typeof listCertificates>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string,
+export const getListCertificatesQueryOptions = <TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(id: string,
     params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
@@ -264,10 +263,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListCertificatesQueryResult = NonNullable<Awaited<ReturnType<typeof listCertificates>>>
-export type ListCertificatesQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type ListCertificatesQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string,
     params: undefined |  ListCertificatesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -278,7 +277,7 @@ export function useListCertificates<TData = Awaited<ReturnType<typeof listCertif
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string,
     params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -289,7 +288,7 @@ export function useListCertificates<TData = Awaited<ReturnType<typeof listCertif
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string,
     params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -298,7 +297,7 @@ export function useListCertificates<TData = Awaited<ReturnType<typeof listCertif
  * @summary Danh sách học viên đã/chưa có chứng chỉ theo khóa
  */
 
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string,
     params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
@@ -341,7 +340,7 @@ export const getGetCertificateQueryKey = (id?: string,) => {
     }
 
     
-export const getGetCertificateQueryOptions = <TData = Awaited<ReturnType<typeof getCertificate>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetCertificateQueryOptions = <TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -360,10 +359,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetCertificateQueryResult = NonNullable<Awaited<ReturnType<typeof getCertificate>>>
-export type GetCertificateQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type GetCertificateQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCertificate>>,
@@ -373,7 +372,7 @@ export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertifica
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCertificate>>,
@@ -383,7 +382,7 @@ export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertifica
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -391,7 +390,7 @@ export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertifica
  * @summary Xem thông tin chứng chỉ của học viên
  */
 
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -433,7 +432,7 @@ export const issueCertificate = (
   
 
 
-export const getIssueCertificateMutationOptions = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const getIssueCertificateMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueCertificate>>, TError,{id: string;data: IssueCertificateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof issueCertificate>>, TError,{id: string;data: IssueCertificateRequest}, TContext> => {
 
@@ -460,12 +459,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type IssueCertificateMutationResult = NonNullable<Awaited<ReturnType<typeof issueCertificate>>>
     export type IssueCertificateMutationBody = IssueCertificateRequest
-    export type IssueCertificateMutationError = ErrorType<ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type IssueCertificateMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Ghi nhận số chứng chỉ sơ cấp đã cấp
  */
-export const useIssueCertificate = <TError = ErrorType<ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const useIssueCertificate = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueCertificate>>, TError,{id: string;data: IssueCertificateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof issueCertificate>>,

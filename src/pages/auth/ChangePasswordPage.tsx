@@ -1,131 +1,184 @@
-import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LogOut } from 'lucide-react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { appConfig } from '@/configs/base';
 import { useChangePassword, useLogout } from '@/hooks/use-auth';
+import { toApiError, validationDetails, normalizeFieldName } from '@/lib/api-error';
 import { useAuthStore } from '@/stores/auth';
-import { getErrorMessage } from '@/utils/error';
+import '@/components/layout/admin-shell.css';
 
 const schema = z
   .object({
-    current_password: z.string().min(1, 'Nhập mật khẩu hiện tại.'),
-    new_password: z.string().min(8, 'Mật khẩu mới cần ít nhất 8 ký tự.'),
-    confirmation: z.string(),
+    current_password: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại.'),
+    new_password: z.string().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự.'),
+    confirm_password: z.string().min(1, 'Vui lòng nhập lại mật khẩu mới.'),
   })
-  .refine((values) => values.new_password !== values.current_password, {
+  .refine((v) => v.new_password === v.confirm_password, {
+    path: ['confirm_password'],
+    message: 'Mật khẩu nhập lại không khớp.',
+  })
+  .refine((v) => v.new_password !== v.current_password, {
     path: ['new_password'],
     message: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
-  })
-  .refine((values) => values.new_password === values.confirmation, {
-    path: ['confirmation'],
-    message: 'Mật khẩu xác nhận không khớp.',
   });
+type Form = z.infer<typeof schema>;
+
+function errorMessage(error: unknown): string {
+  const err = toApiError(error);
+  switch (err.code) {
+    case 'UNAUTHORIZED':
+      return /password/i.test(err.message)
+        ? 'Mật khẩu hiện tại không đúng.'
+        : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    case 'TOO_MANY_REQUESTS':
+      return 'Thao tác quá thường xuyên. Vui lòng thử lại sau.';
+    case 'NETWORK_ERROR':
+      return 'Không thể kết nối đến máy chủ.';
+    default:
+      return 'Không đổi được mật khẩu. Vui lòng thử lại.';
+  }
+}
 
 export default function ChangePasswordPage() {
   const mutation = useChangePassword();
   const logout = useLogout();
-  const session = useAuthStore((state) => state.session);
-  const [visible, setVisible] = useState(false);
+  const mustChange = useAuthStore((s) => s.session?.mustChangePassword);
+  const [show, setShow] = useState<Record<string, boolean>>({});
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
-  } = useForm<z.infer<typeof schema>>({
-    resolver: zodResolver(schema),
+  } = useForm<Form>({ resolver: zodResolver(schema) });
+
+  const onSubmit = handleSubmit(({ current_password, new_password }) => {
+    if (mutation.isPending) return;
+    mutation.mutate(
+      { current_password, new_password },
+      {
+        onError: (error) => {
+          for (const detail of validationDetails(error)) {
+            const field = normalizeFieldName(detail.field ?? '');
+            if (field === 'current_password' || field === 'new_password')
+              setError(field, { type: 'server', message: detail.message });
+          }
+        },
+      },
+    );
   });
-  const fields = [
-    ['current_password', 'Mật khẩu hiện tại', 'current-password'],
-    ['new_password', 'Mật khẩu mới', 'new-password'],
-    ['confirmation', 'Xác nhận mật khẩu mới', 'new-password'],
-  ] as const;
+
+  const passwordField = (
+    id: 'current_password' | 'new_password' | 'confirm_password',
+    label: string,
+    autoComplete: string,
+    placeholder: string,
+  ) => (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+        {label}
+      </label>
+      <div className="relative">
+        <Input
+          id={id}
+          type={show[id] ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          className="pr-11"
+          aria-invalid={!!errors[id]}
+          aria-describedby={errors[id] ? `${id}-error` : undefined}
+          disabled={mutation.isPending}
+          {...register(id)}
+        />
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground"
+          aria-label={show[id] ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+          aria-pressed={!!show[id]}
+          onClick={() => setShow((v) => ({ ...v, [id]: !v[id] }))}
+        >
+          {show[id] ? <EyeOff size={17} /> : <Eye size={17} />}
+        </button>
+      </div>
+      {errors[id] && (
+        <p id={`${id}-error`} className="mt-1 text-sm text-destructive">
+          {errors[id]?.message}
+        </p>
+      )}
+    </div>
+  );
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      <section className="w-full max-w-md space-y-5 rounded-xl border bg-background p-6 shadow-sm sm:p-8">
-        <header className="space-y-3">
-          <img
-            src={appConfig.logoUrl}
-            alt="DTLX360"
-            className="h-12 w-12 rounded-md object-contain"
-          />
-          <div className="flex items-center gap-2">
-            <LockKeyhole className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h1 className="text-xl font-bold">Đổi mật khẩu</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Tài khoản: <strong>{session?.user?.username || session?.user?.name}</strong>
-          </p>
-          {session?.mustChangePassword && (
-            <p
-              role="status"
-              className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
-            >
-              Bạn phải đổi mật khẩu trước khi truy cập hệ thống quản trị.
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground">
-            Mật khẩu mới cần ít nhất 8 ký tự. Sau khi đổi thành công, hãy đăng nhập lại.
-          </p>
-        </header>
-        <form
-          className="space-y-4"
-          onSubmit={handleSubmit(({ current_password, new_password }) => {
-            if (!mutation.isPending) mutation.mutate({ current_password, new_password });
-          })}
-        >
-          {fields.map(([name, label, autoComplete]) => (
-            <div key={name} className="space-y-1.5">
-              <label htmlFor={name} className="text-sm font-medium">
-                {label}
-              </label>
-              <Input
-                id={name}
-                type={visible ? 'text' : 'password'}
-                autoComplete={autoComplete}
-                disabled={mutation.isPending}
-                aria-invalid={!!errors[name]}
-                aria-describedby={errors[name] ? name + '-error' : undefined}
-                {...register(name)}
-              />
-              {errors[name] && (
-                <p id={name + '-error'} className="text-xs text-destructive">
-                  {errors[name]?.message}
-                </p>
-              )}
+    <main className="ops-login">
+      <aside className="ops-login-brand">
+        <div className="ops-login-wordmark">
+          <img src={appConfig.logoUrl} alt="" width={48} height={48} />
+          <span>
+            DTLX360<small>QUẢN LÝ ĐÀO TẠO</small>
+          </span>
+        </div>
+        <div className="ops-login-brand-copy">
+          <span className="ops-login-gold-line" />
+          <h2>
+            Bảo mật tài khoản.
+            <br />
+            <em>Đổi mật khẩu.</em>
+          </h2>
+          <p>Trung tâm yêu cầu đổi mật khẩu trước khi sử dụng hệ thống.</p>
+        </div>
+      </aside>
+      <section className="ops-login-content">
+        <div className="ops-login-card">
+          <div className="mb-7">
+            <div className="ops-login-lock">
+              <KeyRound size={23} />
             </div>
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className="gap-2 px-0 text-sm"
-            aria-pressed={visible}
-            onClick={() => setVisible((value) => !value)}
-          >
-            {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-            {visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          </Button>
-          {mutation.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {getErrorMessage(mutation.error)}
+            <h1 className="text-2xl font-bold tracking-tight">Đổi mật khẩu</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {mustChange
+                ? 'Tài khoản yêu cầu đổi mật khẩu trước khi vào màn hình quản trị.'
+                : 'Đặt mật khẩu mới cho tài khoản của bạn.'}
             </p>
-          )}
-          <Button className="w-full" type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu'}
-          </Button>
-          <Button
-            className="w-full"
-            type="button"
-            variant="outline"
-            disabled={mutation.isPending}
-            onClick={logout}
-          >
-            Đăng xuất
-          </Button>
-        </form>
+          </div>
+          <form className="space-y-5" onSubmit={onSubmit}>
+            {passwordField(
+              'current_password',
+              'Mật khẩu hiện tại',
+              'current-password',
+              'Nhập mật khẩu hiện tại',
+            )}
+            {passwordField('new_password', 'Mật khẩu mới', 'new-password', 'Ít nhất 8 ký tự')}
+            {passwordField(
+              'confirm_password',
+              'Nhập lại mật khẩu mới',
+              'new-password',
+              'Nhập lại mật khẩu mới',
+            )}
+            {mutation.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {errorMessage(mutation.error)}
+              </p>
+            )}
+            <Button type="submit" className="w-full min-h-11" disabled={mutation.isPending}>
+              {mutation.isPending ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full min-h-11"
+              disabled={mutation.isPending}
+              onClick={() => void logout()}
+            >
+              <LogOut size={16} /> Đăng xuất
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              Sau khi đổi thành công, bạn sẽ đăng nhập lại bằng mật khẩu mới.
+            </p>
+          </form>
+        </div>
       </section>
     </main>
   );

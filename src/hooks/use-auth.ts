@@ -49,7 +49,7 @@ export function useChangePassword() {
       await changePassword(input);
       if (useAuthStore.getState().sessionVersion === sessionVersion) {
         publishSessionEvent('logout', session?.user?.id);
-        clearSession(sessionVersion);
+        clearSession(sessionVersion, 'password_changed');
       }
     },
     onSuccess: () => toast.success('Đã đổi mật khẩu. Vui lòng đăng nhập lại.'),
@@ -67,7 +67,7 @@ export function useLogout() {
       } finally {
         if (useAuthStore.getState().sessionVersion === sessionVersion) {
           publishSessionEvent('logout', session?.user?.id);
-          clearSession(sessionVersion);
+          clearSession(sessionVersion, 'logged_out');
         }
       }
     },

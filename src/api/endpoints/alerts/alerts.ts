@@ -37,7 +37,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -75,7 +74,7 @@ export const getGetResourceAlertsQueryKey = () => {
     }
 
     
-export const getGetResourceAlertsQueryOptions = <TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResourceAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetResourceAlertsQueryOptions = <TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResourceAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -94,10 +93,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetResourceAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof getResourceAlerts>>>
-export type GetResourceAlertsQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+export type GetResourceAlertsQueryError = UnauthorizedResponse | ForbiddenResponse
 
 
-export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResourceAlerts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getResourceAlerts>>,
@@ -107,7 +106,7 @@ export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResour
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResourceAlerts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getResourceAlerts>>,
@@ -117,7 +116,7 @@ export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResour
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResourceAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -125,7 +124,7 @@ export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResour
  * @summary Cảnh báo hết hạn giấy tờ xe & chứng chỉ GV
  */
 
-export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useGetResourceAlerts<TData = Awaited<ReturnType<typeof getResourceAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResourceAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -169,7 +168,7 @@ export const getListStudentAlertsQueryKey = (params?: ListStudentAlertsParams,) 
     }
 
     
-export const getListStudentAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(params?: ListStudentAlertsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListStudentAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListStudentAlertsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -188,10 +187,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListStudentAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listStudentAlerts>>>
-export type ListStudentAlertsQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+export type ListStudentAlertsQueryError = UnauthorizedResponse | ForbiddenResponse
 
 
-export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params: undefined |  ListStudentAlertsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentAlerts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStudentAlerts>>,
@@ -201,7 +200,7 @@ export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStude
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListStudentAlertsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentAlerts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStudentAlerts>>,
@@ -211,7 +210,7 @@ export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStude
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListStudentAlertsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -219,7 +218,7 @@ export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStude
  * @summary Cảnh báo học viên (computed on read)
  */
 
-export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListStudentAlerts<TData = Awaited<ReturnType<typeof listStudentAlerts>>, TError = UnauthorizedResponse | ForbiddenResponse>(
  params?: ListStudentAlertsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

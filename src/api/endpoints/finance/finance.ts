@@ -58,7 +58,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -91,7 +90,7 @@ export const getListSubmissionsQueryKey = (params?: ListSubmissionsParams,) => {
     }
 
     
-export const getListSubmissionsQueryOptions = <TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ErrorType<ForbiddenResponse>>(params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListSubmissionsQueryOptions = <TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -110,10 +109,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSubmissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSubmissions>>>
-export type ListSubmissionsQueryError = ErrorType<ForbiddenResponse>
+export type ListSubmissionsQueryError = ForbiddenResponse
 
 
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
  params: undefined |  ListSubmissionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSubmissions>>,
@@ -123,7 +122,7 @@ export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmiss
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
  params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSubmissions>>,
@@ -133,7 +132,7 @@ export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmiss
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
  params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -141,7 +140,7 @@ export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmiss
  * @summary Danh sách phiếu nộp hồ sơ NĐT (phân trang, scope)
  */
 
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
  params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -180,7 +179,7 @@ export const createSubmission = (
   
 
 
-export const getCreateSubmissionMutationOptions = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const getCreateSubmissionMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{data: CreateSubmissionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{data: CreateSubmissionRequest}, TContext> => {
 
@@ -207,12 +206,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof createSubmission>>>
     export type CreateSubmissionMutationBody = CreateSubmissionRequest
-    export type CreateSubmissionMutationError = ErrorType<ForbiddenResponse | ConflictResponse>
+    export type CreateSubmissionMutationError = ForbiddenResponse | ConflictResponse
 
     /**
  * @summary Tạo phiếu nộp hồ sơ (finance:write)
  */
-export const useCreateSubmission = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const useCreateSubmission = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{data: CreateSubmissionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createSubmission>>,
@@ -250,7 +249,7 @@ export const getGetSubmissionQueryKey = (id?: string,) => {
     }
 
     
-export const getGetSubmissionQueryOptions = <TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetSubmissionQueryOptions = <TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -269,10 +268,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSubmissionQueryResult = NonNullable<Awaited<ReturnType<typeof getSubmission>>>
-export type GetSubmissionQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type GetSubmissionQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSubmission>>,
@@ -282,7 +281,7 @@ export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSubmission>>,
@@ -292,7 +291,7 @@ export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -300,7 +299,7 @@ export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission
  * @summary Chi tiết phiếu nộp hồ sơ
  */
 
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -337,7 +336,7 @@ export const paySubmission = (
   
 
 
-export const getPaySubmissionMutationOptions = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const getPaySubmissionMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof paySubmission>>, TError,{id: string;data: PaymentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof paySubmission>>, TError,{id: string;data: PaymentRequest}, TContext> => {
 
@@ -364,12 +363,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PaySubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof paySubmission>>>
     export type PaySubmissionMutationBody = PaymentRequest
-    export type PaySubmissionMutationError = ErrorType<ForbiddenResponse | ConflictResponse>
+    export type PaySubmissionMutationError = ForbiddenResponse | ConflictResponse
 
     /**
  * @summary Ghi nhận thu tiền vào phiếu (idempotent theo reference)
  */
-export const usePaySubmission = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const usePaySubmission = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof paySubmission>>, TError,{id: string;data: PaymentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof paySubmission>>,
@@ -399,7 +398,7 @@ export const cancelSubmission = (
   
 
 
-export const getCancelSubmissionMutationOptions = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const getCancelSubmissionMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSubmission>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof cancelSubmission>>, TError,{id: string}, TContext> => {
 
@@ -426,12 +425,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CancelSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelSubmission>>>
     
-    export type CancelSubmissionMutationError = ErrorType<ForbiddenResponse | ConflictResponse>
+    export type CancelSubmissionMutationError = ForbiddenResponse | ConflictResponse
 
     /**
  * @summary Hủy phiếu (chỉ khi chưa thu tiền)
  */
-export const useCancelSubmission = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const useCancelSubmission = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSubmission>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelSubmission>>,
@@ -470,7 +469,7 @@ export const getListTransactionsQueryKey = (params?: ListTransactionsParams,) =>
     }
 
     
-export const getListTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof listTransactions>>, TError = ErrorType<ForbiddenResponse>>(params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -489,10 +488,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof listTransactions>>>
-export type ListTransactionsQueryError = ErrorType<ForbiddenResponse>
+export type ListTransactionsQueryError = ForbiddenResponse
 
 
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
  params: undefined |  ListTransactionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listTransactions>>,
@@ -502,7 +501,7 @@ export function useListTransactions<TData = Awaited<ReturnType<typeof listTransa
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
  params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listTransactions>>,
@@ -512,7 +511,7 @@ export function useListTransactions<TData = Awaited<ReturnType<typeof listTransa
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
  params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -520,7 +519,7 @@ export function useListTransactions<TData = Awaited<ReturnType<typeof listTransa
  * @summary Sổ cái financial_transactions (read-only, scoped)
  */
 
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
  params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -562,7 +561,7 @@ export const getGetTransactionQueryKey = (id?: string,) => {
     }
 
     
-export const getGetTransactionQueryOptions = <TData = Awaited<ReturnType<typeof getTransaction>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetTransactionQueryOptions = <TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -581,10 +580,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTransactionQueryResult = NonNullable<Awaited<ReturnType<typeof getTransaction>>>
-export type GetTransactionQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type GetTransactionQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTransaction>>,
@@ -594,7 +593,7 @@ export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransacti
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTransaction>>,
@@ -604,7 +603,7 @@ export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransacti
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -612,7 +611,7 @@ export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransacti
  * @summary Chi tiết giao dịch
  */
 
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -655,7 +654,7 @@ export const getReconcileExamFeesQueryKey = (params?: ReconcileExamFeesParams,) 
     }
 
     
-export const getReconcileExamFeesQueryOptions = <TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ErrorType<ForbiddenResponse>>(params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getReconcileExamFeesQueryOptions = <TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -674,10 +673,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ReconcileExamFeesQueryResult = NonNullable<Awaited<ReturnType<typeof reconcileExamFees>>>
-export type ReconcileExamFeesQueryError = ErrorType<ForbiddenResponse>
+export type ReconcileExamFeesQueryError = ForbiddenResponse
 
 
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ErrorType<ForbiddenResponse>>(
+export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
  params: undefined |  ReconcileExamFeesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof reconcileExamFees>>,
@@ -687,7 +686,7 @@ export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcile
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ErrorType<ForbiddenResponse>>(
+export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
  params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof reconcileExamFees>>,
@@ -697,7 +696,7 @@ export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcile
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ErrorType<ForbiddenResponse>>(
+export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
  params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -705,7 +704,7 @@ export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcile
  * @summary Đối soát fee_paid vs SUM(EXAM_FEE ledger) theo thí sinh
  */
 
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ErrorType<ForbiddenResponse>>(
+export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
  params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -748,7 +747,7 @@ export const getListInvoicesQueryKey = (params?: ListInvoicesParams,) => {
     }
 
     
-export const getListInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorType<ForbiddenResponse>>(params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -767,10 +766,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof listInvoices>>>
-export type ListInvoicesQueryError = ErrorType<ForbiddenResponse>
+export type ListInvoicesQueryError = ForbiddenResponse
 
 
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
  params: undefined |  ListInvoicesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvoices>>,
@@ -780,7 +779,7 @@ export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
  params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvoices>>,
@@ -790,7 +789,7 @@ export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
  params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -798,7 +797,7 @@ export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>
  * @summary Danh sách hóa đơn xe (FUEL/REPAIR)
  */
 
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
  params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -836,7 +835,7 @@ export const createInvoice = (
   
 
 
-export const getCreateInvoiceMutationOptions = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const getCreateInvoiceMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,{data: CreateInvoiceRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,{data: CreateInvoiceRequest}, TContext> => {
 
@@ -863,12 +862,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof createInvoice>>>
     export type CreateInvoiceMutationBody = CreateInvoiceRequest
-    export type CreateInvoiceMutationError = ErrorType<ForbiddenResponse | ConflictResponse>
+    export type CreateInvoiceMutationError = ForbiddenResponse | ConflictResponse
 
     /**
  * @summary Ghi nhận hóa đơn xe (finance:write)
  */
-export const useCreateInvoice = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const useCreateInvoice = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,{data: CreateInvoiceRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createInvoice>>,
@@ -906,7 +905,7 @@ export const getGetInvoiceQueryKey = (id?: string,) => {
     }
 
     
-export const getGetInvoiceQueryOptions = <TData = Awaited<ReturnType<typeof getInvoice>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetInvoiceQueryOptions = <TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -925,10 +924,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetInvoiceQueryResult = NonNullable<Awaited<ReturnType<typeof getInvoice>>>
-export type GetInvoiceQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type GetInvoiceQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvoice>>,
@@ -938,7 +937,7 @@ export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TE
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvoice>>,
@@ -948,7 +947,7 @@ export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TE
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -956,7 +955,7 @@ export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TE
  * @summary Chi tiết hóa đơn xe
  */
 
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -990,7 +989,7 @@ export const approveInvoice = (
   
 
 
-export const getApproveInvoiceMutationOptions = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const getApproveInvoiceMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveInvoice>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof approveInvoice>>, TError,{id: string}, TContext> => {
 
@@ -1017,12 +1016,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ApproveInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof approveInvoice>>>
     
-    export type ApproveInvoiceMutationError = ErrorType<ForbiddenResponse | ConflictResponse>
+    export type ApproveInvoiceMutationError = ForbiddenResponse | ConflictResponse
 
     /**
  * @summary Duyệt chi hóa đơn vượt hạn mức (finance:approve)
  */
-export const useApproveInvoice = <TError = ErrorType<ForbiddenResponse | ConflictResponse>,
+export const useApproveInvoice = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveInvoice>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof approveInvoice>>,
@@ -1057,7 +1056,7 @@ formData.append(`file`, uploadInvoiceFileBody.file)
   
 
 
-export const getUploadInvoiceFileMutationOptions = <TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+export const getUploadInvoiceFileMutationOptions = <TError = ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadInvoiceFile>>, TError,{id: string;data: UploadInvoiceFileBody}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uploadInvoiceFile>>, TError,{id: string;data: UploadInvoiceFileBody}, TContext> => {
 
@@ -1084,12 +1083,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UploadInvoiceFileMutationResult = NonNullable<Awaited<ReturnType<typeof uploadInvoiceFile>>>
     export type UploadInvoiceFileMutationBody = UploadInvoiceFileBody
-    export type UploadInvoiceFileMutationError = ErrorType<ForbiddenResponse | NotFoundResponse>
+    export type UploadInvoiceFileMutationError = ForbiddenResponse | NotFoundResponse
 
     /**
  * @summary Đính kèm file hóa đơn (MinIO private bucket)
  */
-export const useUploadInvoiceFile = <TError = ErrorType<ForbiddenResponse | NotFoundResponse>,
+export const useUploadInvoiceFile = <TError = ForbiddenResponse | NotFoundResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadInvoiceFile>>, TError,{id: string;data: UploadInvoiceFileBody}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof uploadInvoiceFile>>,
@@ -1127,7 +1126,7 @@ export const getInvoiceFileUrlQueryKey = (id?: string,) => {
     }
 
     
-export const getInvoiceFileUrlQueryOptions = <TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getInvoiceFileUrlQueryOptions = <TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1146,10 +1145,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type InvoiceFileUrlQueryResult = NonNullable<Awaited<ReturnType<typeof invoiceFileUrl>>>
-export type InvoiceFileUrlQueryError = ErrorType<ForbiddenResponse | NotFoundResponse>
+export type InvoiceFileUrlQueryError = ForbiddenResponse | NotFoundResponse
 
 
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof invoiceFileUrl>>,
@@ -1159,7 +1158,7 @@ export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileU
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof invoiceFileUrl>>,
@@ -1169,7 +1168,7 @@ export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileU
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1177,7 +1176,7 @@ export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileU
  * @summary Presigned URL tải file hóa đơn (900s)
  */
 
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ErrorType<ForbiddenResponse | NotFoundResponse>>(
+export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1223,7 +1222,7 @@ export const getListFinancialAlertsQueryKey = () => {
     }
 
     
-export const getListFinancialAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ErrorType<ForbiddenResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListFinancialAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1242,10 +1241,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFinancialAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listFinancialAlerts>>>
-export type ListFinancialAlertsQueryError = ErrorType<ForbiddenResponse>
+export type ListFinancialAlertsQueryError = ForbiddenResponse
 
 
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFinancialAlerts>>,
@@ -1255,7 +1254,7 @@ export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFin
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFinancialAlerts>>,
@@ -1265,7 +1264,7 @@ export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFin
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1273,7 +1272,7 @@ export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFin
  * @summary Cảnh báo tài chính (derived, không lưu bảng)
  */
 
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ErrorType<ForbiddenResponse>>(
+export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1316,7 +1315,7 @@ export const getFinanceReportQueryKey = (params?: FinanceReportParams,) => {
     }
 
     
-export const getFinanceReportQueryOptions = <TData = Awaited<ReturnType<typeof financeReport>>, TError = ErrorType<ForbiddenResponse>>(params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getFinanceReportQueryOptions = <TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1335,10 +1334,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type FinanceReportQueryResult = NonNullable<Awaited<ReturnType<typeof financeReport>>>
-export type FinanceReportQueryError = ErrorType<ForbiddenResponse>
+export type FinanceReportQueryError = ForbiddenResponse
 
 
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ErrorType<ForbiddenResponse>>(
+export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
  params: undefined |  FinanceReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof financeReport>>,
@@ -1348,7 +1347,7 @@ export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ErrorType<ForbiddenResponse>>(
+export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
  params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof financeReport>>,
@@ -1358,7 +1357,7 @@ export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ErrorType<ForbiddenResponse>>(
+export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
  params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1366,7 +1365,7 @@ export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport
  * @summary Báo cáo thu/chi trong khoảng [from, to+1ngày) + breakdown
  */
 
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ErrorType<ForbiddenResponse>>(
+export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
  params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

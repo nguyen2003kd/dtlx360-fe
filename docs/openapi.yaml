@@ -19,6 +19,9 @@ servers:
   - url: https://api.dtlx360.example.com
     description: Production (qua Nginx HTTPS)
 
+security:
+  - bearerAuth: []
+
 tags:
   - name: health
     description: Health check endpoints
@@ -3624,8 +3627,73 @@ paths:
                   - $ref: '#/components/schemas/TeacherDashboardResponse'
                   - $ref: '#/components/schemas/StudentDashboardResponse'
 
-security:
-  - bearerAuth: []
+  # ==================== Documents (kho tài liệu chung) ====================
+  /api/v1/documents:
+    post:
+      tags: [documents]
+      operationId: uploadDocument
+      summary: Upload tài liệu chung (multipart)
+      description: |
+        Form fields: `file` (bắt buộc), `category` (bắt buộc —
+        `LESSON_PLAN` | `TEMPLATE` | `ATTACHMENT`), `title` (bắt buộc),
+        `course_id` (tùy chọn, UUID). Upload MinIO private bucket +
+        audit `DOCUMENT_UPLOAD` trong 1 transaction. Perm:
+        `document:write`. _Trạng thái: đã triển khai (cần MinIO)._
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, category, title]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                category:
+                  type: string
+                  enum: [LESSON_PLAN, TEMPLATE, ATTACHMENT]
+                title:
+                  type: string
+                course_id:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Document vừa lưu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/documents/{id}/download:
+    get:
+      tags: [documents]
+      operationId: downloadDocument
+      summary: Presigned URL tải tài liệu (ghi audit DOCUMENT_DOWNLOAD)
+      description: "Perm: `document:read`. _Trạng thái: đã triển khai
+        (cần MinIO)._"
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: URL tải xuống (15 phút).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadUrlResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
 components:
   securitySchemes:
@@ -3850,6 +3918,7 @@ components:
             - VALIDATION_FAILED
             - UNAUTHORIZED
             - FORBIDDEN
+            - PASSWORD_CHANGE_REQUIRED
             - NOT_FOUND
             - CONFLICT
             - TOO_MANY_REQUESTS
@@ -4498,6 +4567,30 @@ components:
             expires_in:
               type: integer
               example: 900
+
+    DocumentResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            category:
+              type: string
+              enum: [LESSON_PLAN, TEMPLATE, ATTACHMENT]
+            course_id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            file_size:
+              type: integer
+              format: int64
+            created_at:
+              type: string
+              format: date-time
 
     # ---------------- Instructors ----------------
     HistoryEntry:

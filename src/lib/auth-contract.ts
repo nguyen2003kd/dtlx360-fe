@@ -14,7 +14,7 @@ const userSchema = z.object({
   full_name: z.string(),
   role: z.string(),
   linked_entity_id: z.string().nullish(),
-  extra_permissions: z.array(z.string()).optional(),
+  extra_permissions: z.array(z.string()).nullish(),
   must_change_pwd: z.boolean(),
   is_active: z.boolean().optional(),
 });

@@ -41,7 +41,6 @@ import type {
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
-import type { ErrorType } from '../../mutator/custom-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -76,7 +75,7 @@ export const getPreviewReport1QueryKey = (id?: string,) => {
     }
 
     
-export const getPreviewReport1QueryOptions = <TData = Awaited<ReturnType<typeof previewReport1>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport1>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getPreviewReport1QueryOptions = <TData = Awaited<ReturnType<typeof previewReport1>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport1>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -95,10 +94,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type PreviewReport1QueryResult = NonNullable<Awaited<ReturnType<typeof previewReport1>>>
-export type PreviewReport1QueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type PreviewReport1QueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
 
 
-export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport1>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewReport1>>,
@@ -108,7 +107,7 @@ export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewRepor
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport1>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewReport1>>,
@@ -118,7 +117,7 @@ export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewRepor
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport1>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -126,7 +125,7 @@ export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewRepor
  * @summary Preview Báo cáo 1 của khóa
  */
 
-export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function usePreviewReport1<TData = Awaited<ReturnType<typeof previewReport1>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport1>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -166,7 +165,7 @@ export const submitReport1 = (
   
 
 
-export const getSubmitReport1MutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const getSubmitReport1MutationOptions = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport1>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof submitReport1>>, TError,{id: string}, TContext> => {
 
@@ -193,12 +192,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SubmitReport1MutationResult = NonNullable<Awaited<ReturnType<typeof submitReport1>>>
     
-    export type SubmitReport1MutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type SubmitReport1MutationError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Nộp Báo cáo 1
  */
-export const useSubmitReport1 = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const useSubmitReport1 = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport1>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof submitReport1>>,
@@ -231,7 +230,7 @@ export const approveReport1 = (
   
 
 
-export const getApproveReport1MutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const getApproveReport1MutationOptions = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveReport1>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof approveReport1>>, TError,{id: string}, TContext> => {
 
@@ -258,12 +257,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ApproveReport1MutationResult = NonNullable<Awaited<ReturnType<typeof approveReport1>>>
     
-    export type ApproveReport1MutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type ApproveReport1MutationError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Duyệt Báo cáo 1
  */
-export const useApproveReport1 = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+export const useApproveReport1 = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveReport1>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof approveReport1>>,
