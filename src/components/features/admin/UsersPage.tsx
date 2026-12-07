@@ -60,6 +60,9 @@ const PERM_GROUPS: [string, string][] = [
   ['quality', 'Chất lượng'],
   ['dashboard', 'Dashboard'],
   ['data', 'Import/Export'],
+  // A03 §9 (HDSD hình 5 tr.11): quyền mở rộng riêng của OWNER —
+  // quản lý độc lập, chỉ có hiệu lực trên tài khoản role OWNER.
+  ['owner', 'Chủ sở hữu — quyền mở rộng'],
 ];
 
 const formSchema = z
@@ -278,9 +281,8 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
           {isNew && (
             <Field
               label="Mật khẩu ban đầu"
-              required
               error={errors.password?.message}
-              hint="Tối thiểu 8 ký tự — không lưu lại ở đâu khác."
+              hint="Để trống để dùng mật khẩu mặc định — người dùng bắt buộc đổi lần đăng nhập đầu."
             >
               <Input type="password" autoComplete="new-password" {...register('password')} />
             </Field>
@@ -323,6 +325,10 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
           </p>
           <div className="grid max-h-56 gap-x-4 overflow-y-auto sm:grid-cols-2">
             {PERM_GROUPS.map(([prefix, label]) => {
+              // owner:* chỉ có hiệu lực trên tài khoản OWNER (scope
+              // AggregateOnly) — ẩn khỏi các vai trò khác để tránh
+              // cấp quyền không tác dụng.
+              if (prefix === 'owner' && role !== UserRole.OWNER) return null;
               const codes = [...KNOWN_PERMISSIONS].filter((c) => c.startsWith(prefix + ':'));
               if (!codes.length) return null;
               return (

@@ -14,6 +14,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 import type { AllocationLine } from './allocationLine';
+import type { FacilityComparison } from './facilityComparison';
 
 export interface QuotaPreview {
   course_id?: string;
@@ -44,4 +45,5 @@ các dòng `coefficient`=null. Không giả lập hệ số 1.
  */
   coefficients_configured?: boolean;
   allocations?: AllocationLine[];
+  facility?: FacilityComparison;
 }

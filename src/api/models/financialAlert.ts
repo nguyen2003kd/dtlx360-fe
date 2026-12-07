@@ -15,6 +15,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 import type { FinancialAlertType } from './financialAlertType';
 import type { FinancialAlertSeverity } from './financialAlertSeverity';
+import type { FinancialAlertTier } from './financialAlertTier';
 
 export interface FinancialAlert {
   type?: FinancialAlertType;
@@ -23,6 +24,9 @@ export interface FinancialAlert {
   entity_type?: string;
   amount?: number;
   threshold?: number;
+  /** tầng duyệt cần thiết — chỉ pending_approval (phân biệt
+chờ Giám đốc vs cần Chủ sở hữu, A03 §15). */
+  tier?: FinancialAlertTier;
   ref_code?: string;
   count?: number;
   message?: string;

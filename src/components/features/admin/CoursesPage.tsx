@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, FileDown, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Eye, FileDown, Pencil, Plus, Printer, Sparkles, Trash2, Upload } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
@@ -16,6 +17,7 @@ import { useServerList } from '@/hooks/use-server-list';
 import { applyServerValidation } from '@/lib/api-validation';
 import { toApiError } from '@/lib/api-error';
 import { getErrorMessage } from '@/utils/error';
+import { printPages, printTableHtml } from '@/lib/print';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import {
@@ -36,6 +38,7 @@ import {
   usePreviewC08Import,
   usePreviewDatImport,
   usePreviewTheoryImport,
+  getImportTemplate,
 } from '@/api/endpoints/imports/imports';
 import {
   useConfirmQuotaAllocation,
@@ -53,6 +56,7 @@ import { useGetSetting } from '@/api/endpoints/settings/settings';
 import type {
   Course,
   CreateCourseRequest,
+  FacilityComparison,
   ImportReport,
   TrainingPlanStage,
   UpdateCourseRequest,
@@ -493,10 +497,66 @@ function PlanTab({ course }: { course: Course }) {
 }
 
 /** Tab Phân bổ lưu lượng — preview (hệ số quota.config) → confirm. */
+/** [Alignment-02 §6/HDSD Hình 18 tr.23] Đối chiếu lưu lượng với CSVC:
+ *  capacity = min(phòng LT×500, phòng kỹ thuật×500, sân tập×1.000).
+ *  Thiếu khai báo → CONFIGURATION_REQUIRED, không tự suy diễn. */
+function FacilityComparePanel({
+  facility,
+}: {
+  facility?: FacilityComparison | null;
+}) {
+  if (!facility) return null;
+  return (
+    <div className="rounded-md border p-3 space-y-1.5">
+      <h4 className="text-sm font-semibold">
+        Đối chiếu lưu lượng với cơ sở vật chất
+      </h4>
+      <p className="text-xs text-muted-foreground">
+        Năng lực = min(phòng lý thuyết × 500, phòng kỹ thuật ô tô ×
+        500, sân tập lái ô tô × 1.000) — theo công thức nêu trong tài
+        liệu (đ.c k.1 Đ.9 / đ.b k.3 Đ.9).
+      </p>
+      {facility.configured ? (
+        <div className="flex flex-wrap gap-4 text-sm">
+          <span>
+            Phòng LT: <b>{facility.theory_rooms}</b>
+          </span>
+          <span>
+            Phòng kỹ thuật: <b>{facility.tech_rooms}</b>
+          </span>
+          <span>
+            Sân tập: <b>{facility.yards}</b>
+          </span>
+          <span>
+            Được phép: <b>{facility.capacity}</b>
+          </span>
+          <span>
+            Đang đào tạo: <b>{facility.in_training ?? 0}</b>
+          </span>
+          {facility.capacity != null &&
+            (facility.in_training ?? 0) > facility.capacity && (
+              <StatusBadge
+                label="Vượt năng lực CSVC đã khai báo"
+                tone="warn"
+              />
+            )}
+        </div>
+      ) : (
+        <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">
+          Chưa khai báo đủ 3 chỉ số CSVC trong <code>quota.config</code>{' '}
+          (Cài đặt → Lưu lượng) — CONFIGURATION_REQUIRED, hệ thống
+          không tự suy diễn năng lực.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function QuotaTab({ course }: { course: Course }) {
   const courseId = course.id ?? '';
   const permissions = useAuthStore((s) => s.permissions);
   const canLock = hasPermission(permissions, 'quota:lock');
+  const canManage = hasPermission(permissions, 'course:manage');
   const preview = usePreviewQuotaAllocation(courseId, {
     query: { enabled: !course.quota_locked, retry: false },
   });
@@ -504,14 +564,50 @@ export function QuotaTab({ course }: { course: Course }) {
     query: { enabled: !!course.quota_locked },
   });
   const confirm = useConfirmQuotaAllocation();
+  const updateCourse = useUpdateCourse();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // ORM-040 ([D] §10) — nhập "Số học viên của khoá" ngay trên
+  // trang phân bổ (trước khi chốt).
+  const [targetInput, setTargetInput] = useState(
+    course.target_students != null ? String(course.target_students) : '',
+  );
   const p = preview.data?.data;
 
   if (course.quota_locked) {
     const rows = locked.data?.data ?? [];
     return (
       <div className="space-y-3">
-        <StatusBadge label="Đã chốt lưu lượng" tone="good" />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge label="Đã chốt lưu lượng" tone="good" />
+          {/* HDSD §10: "Bấm Sao chép bảng để gửi cho các nhà đầu tư." */}
+          <CopyTableButton
+            label="Sao chép bảng"
+            scope="filtered"
+            headers={[
+              'Nhà đầu tư',
+              'Điểm',
+              'Phần lẻ khoá trước',
+              'Được nộp',
+              'Đã nộp',
+              'Phần lẻ chuyển khoá sau',
+              'Tình trạng',
+            ]}
+            rows={() =>
+              rows.map((r) => [
+                r.investor_code || r.investor_id || '',
+                r.points ?? '',
+                r.prev_remainder ?? '',
+                r.allocated_slots ?? '',
+                r.submitted_slots ?? '',
+                r.next_remainder ?? '',
+                (r.submitted_slots ?? 0) >= (r.allocated_slots ?? 0) &&
+                (r.allocated_slots ?? 0) > 0
+                  ? 'Đã đủ'
+                  : 'Còn nhận',
+              ])
+            }
+          />
+        </div>
         {locked.isPending ? (
           <Loading label="Đang tải phân bổ..." />
         ) : (
@@ -525,6 +621,7 @@ export function QuotaTab({ course }: { course: Course }) {
                   <th>Được nộp</th>
                   <th>Đã nộp</th>
                   <th>Phần lẻ sau</th>
+                  <th>Tình trạng</th>
                 </tr>
               </thead>
               <tbody>
@@ -538,6 +635,14 @@ export function QuotaTab({ course }: { course: Course }) {
                     <td>{r.allocated_slots}</td>
                     <td>{r.submitted_slots}</td>
                     <td>{r.next_remainder}</td>
+                    <td>
+                      {(r.submitted_slots ?? 0) >= (r.allocated_slots ?? 0) &&
+                      (r.allocated_slots ?? 0) > 0 ? (
+                        <StatusBadge label="Đã đủ" tone="good" />
+                      ) : (
+                        <StatusBadge label="Còn nhận" tone="warn" />
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -561,9 +666,52 @@ export function QuotaTab({ course }: { course: Course }) {
       )}
       {p && (
         <>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <span>
-              Chỉ tiêu khoá: <b>{p.target_students ?? '—'}</b>
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <span className="flex items-center gap-2">
+              Số học viên của khoá:
+              <Input
+                type="number"
+                min={1}
+                className="h-8 w-24"
+                value={targetInput}
+                disabled={!canManage || updateCourse.isPending}
+                onChange={(e) => setTargetInput(e.target.value)}
+                aria-label="Số học viên của khoá"
+              />
+              {canManage && (
+                <Button
+                  variant="outline"
+                  disabled={
+                    updateCourse.isPending ||
+                    !Number.isInteger(Number(targetInput)) ||
+                    Number(targetInput) < 1
+                  }
+                  onClick={() =>
+                    updateCourse.mutate(
+                      {
+                        id: courseId,
+                        data: { target_students: Number(targetInput) },
+                      },
+                      {
+                        onSuccess: () => {
+                          toast.success('Đã cập nhật số học viên của khoá');
+                          void queryClient.invalidateQueries({
+                            queryKey: [`/api/v1/courses/${courseId}`],
+                          });
+                          void queryClient.invalidateQueries({
+                            queryKey: [
+                              `/api/v1/courses/${courseId}/quota-allocation/preview`,
+                            ],
+                          });
+                        },
+                        onError: (err) => toast.error(getErrorMessage(err)),
+                      },
+                    )
+                  }
+                >
+                  Lưu
+                </Button>
+              )}
             </span>
             <span>
               Tổng điểm đủ điều kiện: <b>{p.total_points ?? 0}</b>
@@ -600,7 +748,9 @@ export function QuotaTab({ course }: { course: Course }) {
                   <th>Số tính ra</th>
                   <th>Phần lẻ trước</th>
                   <th>Được nộp</th>
+                  <th>Đã nộp</th>
                   <th>Phần lẻ sau</th>
+                  <th>Tình trạng</th>
                 </tr>
               </thead>
               <tbody>
@@ -615,13 +765,56 @@ export function QuotaTab({ course }: { course: Course }) {
                     <td>{a.share_raw?.toFixed(2)}</td>
                     <td>{a.prev_remainder}</td>
                     <td className="font-semibold">{a.allocated_slots}</td>
+                    {/* ORM-041 ([D] §10) — Đã nộp + Tình trạng. */}
+                    <td>{a.submitted_slots ?? 0}</td>
                     <td>{a.next_remainder}</td>
+                    <td>
+                      {(a.submitted_slots ?? 0) >= (a.allocated_slots ?? 0) &&
+                      (a.allocated_slots ?? 0) > 0 ? (
+                        <StatusBadge label="Đã đủ" tone="good" />
+                      ) : (
+                        <StatusBadge label="Còn nhận" tone="warn" />
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <FacilityComparePanel facility={p.facility} />
           <div className="flex items-center gap-2">
+            {/* HDSD §10: "Bấm Sao chép bảng để gửi cho các nhà đầu tư." */}
+            <CopyTableButton
+              label="Sao chép bảng"
+              scope="page"
+              headers={[
+                'Nhà đầu tư',
+                'Điểm',
+                'Hệ số',
+                'Số tính ra',
+                'Phần lẻ khoá trước',
+                'Được nộp',
+                'Đã nộp',
+                'Phần lẻ chuyển khoá sau',
+                'Tình trạng',
+              ]}
+              rows={() =>
+                (p.allocations ?? []).map((a) => [
+                  `${a.code || a.investor_id}${a.full_name ? ` — ${a.full_name}` : ''}`,
+                  a.points ?? '',
+                  a.coefficient ?? '',
+                  a.share_raw?.toFixed(2) ?? '',
+                  a.prev_remainder ?? '',
+                  a.allocated_slots ?? '',
+                  a.submitted_slots ?? 0,
+                  a.next_remainder ?? '',
+                  (a.submitted_slots ?? 0) >= (a.allocated_slots ?? 0) &&
+                    (a.allocated_slots ?? 0) > 0
+                    ? 'Đã đủ'
+                    : 'Còn nhận',
+                ])
+              }
+            />
             {canLock && (
               <Button onClick={() => setConfirmOpen(true)} disabled={confirm.isPending}>
                 Chốt phân bổ
@@ -747,7 +940,99 @@ function Report1Tab({ course }: { course: Course }) {
             <StatusBadge label="Vượt chỉ tiêu khoá" tone="warn" />
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {/* HDSD §9.2: "Kiểm tra, bấm In hoặc Sao chép sang Excel." */}
+          <CopyTableButton
+            label="Sao chép sang Excel"
+            scope="filtered"
+            headers={[
+              'Mã HV',
+              'Họ tên',
+              'CCCD',
+              'Năm sinh',
+              'Nhà đầu tư',
+              'Giáo viên',
+              'Xe',
+              'Khám SK',
+              'Hồ sơ',
+            ]}
+            rows={() =>
+              (d.students ?? []).map((s) => [
+                s.student_code ?? '',
+                s.full_name ?? '',
+                s.cccd_number ?? '',
+                s.birth_year ?? '',
+                s.investor_code ?? s.investor_name ?? '',
+                s.instructor_name ?? '',
+                s.vehicle_plate ?? '',
+                fmtDate(s.health_check_date),
+                s.complete ? 'Đủ' : `Thiếu ${(s.missing ?? []).join('; ')}`,
+              ])
+            }
+          />
+          <Button
+            variant="outline"
+            onClick={() =>
+              void printPages(
+                printTableHtml({
+                  title: `Danh sách học viên — ${d.course?.name ?? course.code ?? ''}`,
+                  subtitle: `Báo cáo 1 · ${d.total_students ?? 0} hồ sơ · In lúc ${new Date().toLocaleString('vi-VN')}`,
+                  headers: [
+                    'Mã HV',
+                    'Họ tên',
+                    'CCCD',
+                    'Năm sinh',
+                    'Nhà đầu tư',
+                    'Giáo viên',
+                    'Xe',
+                    'Khám SK',
+                    'Hồ sơ',
+                  ],
+                  rows: (d.students ?? []).map((s) => [
+                    s.student_code ?? '',
+                    s.full_name ?? '',
+                    s.cccd_number ?? '',
+                    s.birth_year ?? '',
+                    s.investor_code ?? s.investor_name ?? '',
+                    s.instructor_name ?? '',
+                    s.vehicle_plate ?? '',
+                    fmtDate(s.health_check_date),
+                    s.complete ? 'Đủ' : `Thiếu ${(s.missing ?? []).join('; ')}`,
+                  ]),
+                  draftNote: 'Bản in nội bộ — dữ liệu chuẩn bị cho mẫu 02, không phải phôi của Sở.',
+                }),
+              )
+            }
+          >
+            <Printer className="h-4 w-4" />
+            In danh sách HV
+          </Button>
+          {/* HDSD §9.2: "Bấm Sổ phân công GV, xe để in sổ phân công giáo viên, xe của khoá." */}
+          <Button
+            variant="outline"
+            disabled={!d.instructors?.length}
+            onClick={() =>
+              void printPages(
+                printTableHtml({
+                  title: `Sổ phân công giáo viên — xe · ${d.course?.name ?? course.code ?? ''}`,
+                  subtitle: `In lúc ${new Date().toLocaleString('vi-VN')}`,
+                  headers: ['Mã GV', 'Họ tên', 'Loại', 'Xe', 'HV phụ trách', 'Đầu mối'],
+                  rows: (d.instructors ?? []).map((i) => [
+                    i.code ?? '',
+                    i.full_name ?? '',
+                    i.instructor_type ?? '',
+                    i.vehicle_plate ?? '',
+                    i.assigned_count ?? 0,
+                    i.contact_count ?? 0,
+                  ]),
+                  draftNote: 'Bản in nội bộ — sổ phân công GV/xe của khoá.',
+                }),
+              )
+            }
+          >
+            <Printer className="h-4 w-4" />
+            In sổ phân công GV, xe
+          </Button>
           <Button variant="outline" onClick={onExport} disabled={exporting}>
             <FileDown className="h-4 w-4" />
             {exporting ? 'Đang xuất...' : 'Xuất CSV (nội bộ)'}
@@ -834,6 +1119,64 @@ function Report1Tab({ course }: { course: Course }) {
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {!!d.instructors?.length && (
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">
+            Giáo viên của khóa + lịch sử vào/ra ({d.instructors.length})
+          </h3>
+          <div className="ops-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã GV</th>
+                  <th>Họ tên</th>
+                  <th>Loại</th>
+                  <th>Trạng thái</th>
+                  <th>Xe</th>
+                  <th>HV phụ trách</th>
+                  <th>Đầu mối</th>
+                  <th>Vào/ra</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.instructors.map((i) => {
+                  const hist = i.history ?? [];
+                  const last = hist[hist.length - 1];
+                  return (
+                    <tr key={i.instructor_id}>
+                      <td className="font-medium">{i.code}</td>
+                      <td>{i.full_name}</td>
+                      <td>{i.instructor_type ?? '—'}</td>
+                      <td>
+                        <StatusBadge
+                          label={i.status === 'ACTIVE' ? 'Đang làm' : 'Nghỉ'}
+                          tone={i.status === 'ACTIVE' ? 'good' : 'muted'}
+                        />
+                      </td>
+                      <td>{i.vehicle_plate ?? '—'}</td>
+                      <td>{i.assigned_count ?? 0}</td>
+                      <td>{i.contact_count ?? 0}</td>
+                      <td
+                        title={hist
+                          .map(
+                            (h) =>
+                              `${h.to === 'ACTIVE' ? 'Vào' : 'Ra'} ${fmtDate(h.at)}${h.note ? ` — ${h.note}` : ''}`,
+                          )
+                          .join('\n')}
+                      >
+                        {hist.length === 0
+                          ? '—'
+                          : `${hist.length} sự kiện${last ? ` · gần nhất: ${last.to === 'ACTIVE' ? 'Vào' : 'Ra'} ${fmtDate(last.at)}` : ''}`}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1025,17 +1368,39 @@ function ImportCard({
   preview,
   confirm,
   courseId,
+  templateKind,
 }: {
   title: string;
   description: string;
   preview: ImportMutation;
   confirm: ImportMutation;
   courseId: string;
+  /** ORM-066 (HDSD §12.1) — nút "Tải tệp mẫu" (.xlsx nội bộ từ
+   * ColumnSpec; gắn nhãn chưa khẳng định tương thích LMS/C08). */
+  templateKind: 'theory' | 'dat' | 'c08';
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const onTemplate = async () => {
+    setDownloading(true);
+    try {
+      const blob = await getImportTemplate(templateKind);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dtlx360-mau-import-${templateKind}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const onPreview = async () => {
     if (!file) return;
@@ -1081,6 +1446,14 @@ function ImportCard({
         <Button variant="outline" onClick={() => fileRef.current?.click()}>
           <Upload size={15} />
           {file ? file.name : 'Chọn file'}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => void onTemplate()}
+          disabled={downloading}
+          title="Mẫu nội bộ — chưa khẳng định tương thích file phần mềm bên ngoài"
+        >
+          Tải tệp mẫu
         </Button>
         <Button onClick={onPreview} disabled={!file || preview.isPending}>
           {preview.isPending ? 'Đang kiểm...' : 'Xem trước'}
@@ -1144,6 +1517,7 @@ function ImportsTab({ course }: { course: Course }) {
         preview={theoryPreview}
         confirm={theoryConfirm}
         courseId={cid}
+        templateKind="theory"
       />
       <ImportCard
         title="Import DAT (BA GPS)"
@@ -1151,6 +1525,7 @@ function ImportsTab({ course }: { course: Course }) {
         preview={datPreview}
         confirm={datConfirm}
         courseId={cid}
+        templateKind="dat"
       />
       <ImportCard
         title="Import C08 — vi phạm"
@@ -1158,6 +1533,7 @@ function ImportsTab({ course }: { course: Course }) {
         preview={c08Preview}
         confirm={c08Confirm}
         courseId={cid}
+        templateKind="c08"
       />
     </div>
   );

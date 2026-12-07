@@ -14,6 +14,12 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * GRADUATION_FEE = lệ phí xét tốt nghiệp (không dùng
+EXAM_FEE fallback); EXAM_FEE_REMIT/OUT = trung tâm nộp
+lệ phí sát hạch cho cơ quan quản lý (không phải chi
+vận hành, không phải doanh thu).
+ */
 export type FinancialTransactionTxType = typeof FinancialTransactionTxType[keyof typeof FinancialTransactionTxType];
 
 
@@ -21,6 +27,8 @@ export type FinancialTransactionTxType = typeof FinancialTransactionTxType[keyof
 export const FinancialTransactionTxType = {
   SUBMISSION: 'SUBMISSION',
   EXAM_FEE: 'EXAM_FEE',
+  GRADUATION_FEE: 'GRADUATION_FEE',
+  EXAM_FEE_REMIT: 'EXAM_FEE_REMIT',
   VEHICLE_INVOICE: 'VEHICLE_INVOICE',
   PRACTICE_FEE: 'PRACTICE_FEE',
   EXPENSE: 'EXPENSE',

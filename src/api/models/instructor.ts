@@ -31,6 +31,10 @@ export interface Instructor {
   license_class?: string | null;
   /** @nullable */
   vehicle_id?: string | null;
+  /** Mã NĐT sở hữu xe được phân công — chỉ có trên LIST
+(ORM-031/[D] §8); không lưu trên row.
+ */
+  investor_code?: string;
   /** @nullable */
   cert_expires_at?: string | null;
   /** @nullable */

@@ -28,4 +28,6 @@ export const SettingKey = {
   examconfig: 'exam.config',
   documentsrules: 'documents.rules',
   qualitytargets: 'quality.targets',
+  ekycroadmap: 'ekyc.roadmap',
+  instructorcode: 'instructor.code',
 } as const;

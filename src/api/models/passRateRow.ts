@@ -17,6 +17,8 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 export interface PassRateRow {
   session_id?: string;
   session_code?: string;
+  /** @nullable */
+  exam_date?: string | null;
   license_class?: string;
   candidates?: number;
   pass?: number;

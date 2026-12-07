@@ -455,6 +455,32 @@ export default function InvestorsPage() {
       },
       { id: 'name', header: 'Họ tên', sortKey: 'full_name', cell: (i) => i.full_name || '—' },
       { id: 'phone', header: 'Điện thoại', cell: (i) => i.phone || '—' },
+      // ORM-017 — bảng NĐT tự cập nhật ([D] §6): số xe, xe hết hạn,
+      // số GV, điểm lưu lượng, phần lẻ — BE enrich per page.
+      {
+        id: 'vehicles',
+        header: 'Số xe',
+        cell: (i) => i.vehicles_total ?? 0,
+      },
+      {
+        id: 'vehicles_exp',
+        header: 'Xe hết hạn',
+        cell: (i) => (
+          <span className={(i.vehicles_permit_expired ?? 0) > 0 ? 'font-semibold text-red-700' : ''}>
+            {i.vehicles_permit_expired ?? 0}
+          </span>
+        ),
+      },
+      {
+        id: 'instructors',
+        header: 'Số GV',
+        cell: (i) => i.instructors_active ?? 0,
+      },
+      {
+        id: 'points',
+        header: 'Điểm lưu lượng',
+        cell: (i) => i.quota_points ?? 0,
+      },
       {
         id: 'carry',
         header: 'Phần lẻ chuyển khoá',

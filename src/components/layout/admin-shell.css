@@ -233,7 +233,10 @@
   color: #8a9d91;
 }
 .ops-top-actions {
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
 }
 .ops-preview-indicator {
   display: flex;

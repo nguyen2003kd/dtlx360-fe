@@ -50,6 +50,16 @@ ownership_type?: OwnershipType;
 license_class?: string;
 investor_id?: string;
 /**
+ * Lọc theo trạng thái thiết bị DAT.
+ */
+dat_status?: string;
+/**
+ * `true` = chỉ xe đủ hồ sơ (compliance.dossier_complete) —
+phục vụ "Sao chép danh sách xe đủ hồ sơ" (HDSD §7.2).
+
+ */
+dossier?: boolean;
+/**
  * Lọc theo bước xét xe hằng tháng (0–5): 0 Còn hạn,
 1 Chờ chủ xe nộp giấy tờ, 2 Đã nộp đủ – chờ đăng ký Sở,
 3 Đã đăng ký Sở – chờ cấp, 4 Đã cấp giấy phép (BC-07 §3).
@@ -58,4 +68,13 @@ investor_id?: string;
  * @maximum 5
  */
 inspection_step?: number;
+/**
+ * Gom xe có giấy tờ hết/sắp hết hạn trong N ngày — bất
+kỳ trong: giấy phép xe tập lái, đăng kiểm, bảo hiểm,
+hợp đồng thuê (HDSD §7.2 xét xe gom hết/sắp hết hạn
+30 ngày — ORM-023).
+
+ * @minimum 0
+ */
+docs_expiring_days?: number;
 };

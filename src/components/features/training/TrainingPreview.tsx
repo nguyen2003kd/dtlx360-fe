@@ -39,7 +39,20 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { canAccessPage, ROLE_LABELS } from '@/auth/permissions';
+import {
+  aggregateBlockedFor,
+  canAccessPage,
+  hasPermission,
+  PAGE_ROLE_EXCLUDE,
+  resolvePermissions,
+  ROLE_LABELS,
+} from '@/auth/permissions';
+import {
+  useGetResourceAlerts,
+  useListStudentAlerts,
+} from '@/api/endpoints/alerts/alerts';
+import { useListFinancialAlerts } from '@/api/endpoints/finance/finance';
+import { realPages } from '@/lib/real-pages';
 import { cn } from '@/lib/utils';
 import { useTrainingSnapshot, useTrainingActions, useTrainingQuery } from './use-training';
 import {
@@ -161,6 +174,11 @@ const RegulationsPage = lazy(() =>
     default: m.RegulationsPage,
   })),
 );
+const MyCenterPage = lazy(() =>
+  import('@/components/features/admin/PortalPages').then((m) => ({
+    default: m.MyCenterPage,
+  })),
+);
 const MyGroupPage = lazy(() =>
   import('@/components/features/admin/PortalPages').then((m) => ({
     default: m.MyGroupPage,
@@ -193,6 +211,8 @@ import { AdminShell } from '@/components/layout/AdminShell';
 import { adminPagePath, appRoutes } from '@/configs/app-routes';
 import { useLogout } from '@/hooks/use-auth';
 import { useAuthStore } from '@/stores/auth';
+import { usePreviewStore } from './preview-store';
+import { UserRole } from '@/api/models';
 type PageLink = (page: string) => string;
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 const navIcons: Record<string, LucideIcon> = {
@@ -725,6 +745,7 @@ function Settings() {
   const mutation = useTrainingActions();
   const [value, setValue] = useState(settings);
   const [saved, setSaved] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Cài đặt</h1>
@@ -791,6 +812,38 @@ function Settings() {
           </p>
         )}
       </form>
+      {/* ORM-011 (HDSD tr.10) — Khôi phục dữ liệu minh hoạ: chỉ thay
+        bộ hồ sơ giả lập trong localStorage key riêng dtlx360-demo-v1.
+        Không gọi API thật, không đụng auth storage, /practice,
+        database hay phiên đăng nhập thật; giữ nguyên vai trò demo. */}
+      <div className={cn(panel, 'max-w-2xl space-y-3')}>
+        <h2 className="font-semibold">Dữ liệu minh hoạ</h2>
+        <p className="text-sm text-muted-foreground">
+          Khôi phục bộ hồ sơ mẫu hư cấu của bản xem thử. Thao tác chỉ thay đổi dữ liệu giả
+          lập lưu trong trình duyệt này — không gọi máy chủ, không ảnh hưởng tài khoản thật
+          hay dữ liệu luyện thi.
+        </p>
+        <Button variant="outline" onClick={() => setRestoreOpen(true)}>
+          Khôi phục dữ liệu minh hoạ
+        </Button>
+        <ConfirmDialog
+          className="ops-record-dialog"
+          open={restoreOpen}
+          onOpenChange={setRestoreOpen}
+          title="Khôi phục dữ liệu minh hoạ?"
+          description="Mọi thay đổi đã nhập trong bản xem thử sẽ bị thay bằng bộ hồ sơ mẫu hư cấu. Vai trò đang chọn được giữ nguyên. Chỉ tác động dữ liệu giả lập trong trình duyệt — không gọi máy chủ, không xoá phiên đăng nhập hay dữ liệu luyện thi."
+          pending={mutation.isPending}
+          onConfirm={async () => {
+            try {
+              await mutation.mutateAsync({ type: 'sample' });
+              setRestoreOpen(false);
+              toast.success('Đã khôi phục dữ liệu minh hoạ');
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Không thực hiện được');
+            }
+          }}
+        />
+      </div>
       <div className={panel}>
         <h2 className="font-semibold">Chương trình đào tạo (tham chiếu source cũ)</h2>
         <p className="mt-1 text-sm text-muted-foreground">Chưa hỗ trợ chỉnh sửa các ngưỡng này.</p>
@@ -851,7 +904,7 @@ function Roadmap() {
           'Reversal/hoàn tiền và payments table — chờ quy tắc nghiệp vụ được phê duyệt (BRP-C3/C10).',
           'Biểu mẫu chính thức Báo cáo 1/2, chứng chỉ, thẻ học viên do Sở ban hành — chờ mẫu để render đúng.',
           'Tích hợp ngoài phạm vi hiện tại: VNeID/eKYC thật, BA GPS trực tuyến, cổng thanh toán — chưa có hợp đồng/quyết định kỹ thuật.',
-          'Xem chi tiết: docs/RELEASE_BLOCKERS.md, docs/BUSINESS_CONFIRMATION_CHECKLIST.md.',
+          'Xem chi tiết: docs/BUSINESS_PENDING.md.',
         ].map((x) => (
           <p key={x} className="border-b py-3 text-sm last:border-none">
             {x}
@@ -865,6 +918,11 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
   const path: PageLink = (page) => adminPagePath(page, demoMode);
   const navigate = useNavigate();
   const { page: routePage = 'overview' } = useParams();
+  // HDSD §2.2 (ORM-129/135/136) — demo chọn vai trò bất kỳ, đổi vai
+  // trò trên thanh trên; dữ liệu persist localStorage (key riêng);
+  // menu lọc theo quyền vai trò đã chọn, không gọi API thật.
+  const demoRole = usePreviewStore((s) => s.demoRole);
+  const setDemoRole = usePreviewStore((s) => s.setDemoRole);
   const [resetOpen, setResetOpen] = useState(false);
   const query = useTrainingQuery();
   const mutation = useTrainingActions();
@@ -884,74 +942,67 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
   const permissions = useAuthStore((s) => s.permissions);
   const { records, settings } = useTrainingSnapshot();
   const alertCount = getAlerts(records, localDate(), settings.warningDays).length;
+  // §10 (HDSD Hình 1) — badge số cảnh báo cạnh menu lấy từ API thật
+  // (đã scope theo quyền); không hardcode, không tải row-level chỉ
+  // để đếm — endpoints trả summary/counts sẵn. Tắt trong demo mode
+  // (demo không gọi API thật).
+  const canAlertRead = hasPermission(permissions, 'alert:read');
+  const alertQueriesOn = canAlertRead && !demoMode;
+  const studentAlerts = useListStudentAlerts(undefined, {
+    query: { enabled: alertQueriesOn },
+  });
+  const resourceAlerts = useGetResourceAlerts({ query: { enabled: alertQueriesOn } });
+  const finAlerts = useListFinancialAlerts({ query: { enabled: alertQueriesOn } });
+  const dossierAlertCount =
+    Object.values(studentAlerts.data?.data?.summary ?? {}).reduce((a, n) => a + n, 0) +
+    Object.values(resourceAlerts.data?.data?.counts ?? {}).reduce((a, n) => a + n, 0);
+  const financeAlertCount = (finAlerts.data?.data ?? []).length;
   // BC-06 portals — vai trò NĐT/GV/HV đáp xuống trang chủ portal của mình
   // thay vì overview tổng hợp (vốn 403/không phù hợp scope).
   const PORTAL_HOME: Record<string, string> = {
+    // A04 §5 — OWNER đáp xuống trang tổng hợp riêng (số aggregate,
+    // không row-level) thay vì 'overview' dùng chung.
+    OWNER: 'my-center',
     INVESTOR: 'my-group',
     TEACHER: 'my-teaching',
     STUDENT: 'my-learning',
   };
   // Portal pages chỉ hiển thị cho đúng vai trò — không chỉ theo permission.
   const PORTAL_ROLE: Record<string, string> = {
+    'my-center': 'OWNER',
     'my-group': 'INVESTOR',
     'my-teaching': 'TEACHER',
     'my-learning': 'STUDENT',
   };
+  // [BUG-07 + A03 §9] OWNER = scope AggregateOnly — mọi endpoint
+  // tài chính row-level trả 403 trừ khi OWNER giữ quyền mở rộng
+  // tương ứng (aggregateBlockedFor); số liệu tổng hợp vẫn xem ở
+  // 'finance'.
+  // Demo: vai trò hiệu lực = demoRole (menu lọc theo quyền vai trò
+  // đó — §2.2); thật: user đăng nhập.
+  const effectiveRole = demoMode ? demoRole : user?.role;
+  const effectivePerms = demoMode
+    ? resolvePermissions(demoRole ?? undefined, [])
+    : permissions;
   const pageAccessible = (id: string) =>
-    canAccessPage(permissions, id) && (!PORTAL_ROLE[id] || PORTAL_ROLE[id] === user?.role);
+    canAccessPage(effectivePerms, id) &&
+    !(effectiveRole === 'OWNER' && aggregateBlockedFor(effectivePerms, id)) &&
+    (!PORTAL_ROLE[id] || PORTAL_ROLE[id] === effectiveRole) &&
+    !(effectiveRole != null && PAGE_ROLE_EXCLUDE[id]?.includes(effectiveRole));
   const page =
-    routePage === 'overview' && user?.role && PORTAL_HOME[user.role]
-      ? PORTAL_HOME[user.role]
+    routePage === 'overview' && effectiveRole && PORTAL_HOME[effectiveRole]
+      ? PORTAL_HOME[effectiveRole]
       : routePage;
   const module = MODULES.find((m) => m.key === (PAGE_MODULE_KEYS[page] || page));
   // Mock-backed screens still respect the backend permission set —
-  // a page the role cannot access renders the forbidden view.
-  const pageAllowed = demoMode || pageAccessible(page);
+  // a page the role cannot access renders the forbidden view. Demo
+  // không bypass quyền — vai trò demo đã chọn quyết định menu/trang.
+  const pageAllowed = pageAccessible(page);
   // Phase-2 API-backed screens replace the mock views outside demo mode.
-  const REAL_PAGES: ReadonlySet<string> = demoMode
-    ? new Set()
-    : new Set([
-        'alerts',
-        'settings',
-        'accounts',
-        'investors',
-        'vehicles',
-        'teachers',
-        'courses',
-        'allocation',
-        'students',
-        'report1',
-        'workflow',
-        'cabins',
-        'dat',
-        'graduation',
-        'graduation-sessions',
-        'graduation-results',
-        'report2',
-        'certificates',
-        'exams',
-        'candidates',
-        'overview',
-        'finance',
-        'submissions',
-        'expenses',
-        'transactions',
-        'reconcile',
-        'finance-alerts',
-        'yard-bookings',
-        'documents',
-        'regulations',
-        'evaluations',
-        'quality',
-        'my-group',
-        'my-teaching',
-        'my-learning',
-        // BC-07 §3 — feature completion.
-        'inspections',
-        'violations',
-        'audit',
-      ]);
-  const pageIsReal = REAL_PAGES.has(page);
+  const pageIsReal = realPages(demoMode).has(page);
+  const apiOnly = (
+    <EmptyState title="Phân hệ chỉ có trên bản API thật — không có dữ liệu demo cho mục này" />
+  );
   const views: Record<string, React.ReactNode> = {
     overview: pageIsReal ? <OverviewPage path={path} /> : <Overview path={path} />,
     alerts: pageIsReal ? <AlertsPage /> : <Alerts path={path} />,
@@ -965,13 +1016,14 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     inspections: <InspectionsPage />,
     violations: <ViolationsPage />,
     roadmap: <Roadmap />,
-    quality: pageIsReal ? <QualityDashboardPage /> : <EmptyState title="Trang API thật" />,
+    quality: pageIsReal ? <QualityDashboardPage /> : apiOnly,
     documents: <DocumentsPage />,
     regulations: <RegulationsPage />,
     evaluations: <EvaluationsPage />,
-    'my-group': pageIsReal ? <MyGroupPage /> : <EmptyState title="Trang API thật" />,
-    'my-teaching': pageIsReal ? <MyTeachingPage /> : <EmptyState title="Trang API thật" />,
-    'my-learning': pageIsReal ? <MyLearningPage /> : <EmptyState title="Trang API thật" />,
+    'my-center': pageIsReal ? <MyCenterPage /> : apiOnly,
+    'my-group': pageIsReal ? <MyGroupPage /> : apiOnly,
+    'my-teaching': pageIsReal ? <MyTeachingPage /> : apiOnly,
+    'my-learning': pageIsReal ? <MyLearningPage /> : apiOnly,
     // API-backed module pages — reached only when pageIsReal (non-demo),
     // otherwise the mock module dispatch below handles them.
     accounts: <UsersPage />,
@@ -980,12 +1032,12 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     teachers: <InstructorsPage />,
     courses: <CoursesPage />,
     students: <StudentsPage />,
-    report1: pageIsReal ? <CoursesPage /> : <EmptyState title="Trang API thật" />,
+    report1: pageIsReal ? <CoursesPage /> : apiOnly,
     cabins: <SchedulesPage type="CABIN" />,
     dat: <SchedulesPage type="DAT" />,
     'graduation-sessions': <ExamSessionsPage type="GRADUATION" />,
     'graduation-results': <GraduationResultsPage />,
-    report2: pageIsReal ? <Report2Page /> : <EmptyState title="Trang API thật" />,
+    report2: pageIsReal ? <Report2Page /> : apiOnly,
     certificates: <CertificatesPage />,
     exams: <ExamSessionsPage type="OFFICIAL_EXAM" />,
     candidates: <ExamSessionsPage type="OFFICIAL_EXAM" />,
@@ -994,20 +1046,20 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     finance: pageIsReal ? (
       <FinanceOverviewPage path={path} />
     ) : (
-      <EmptyState title="Trang API thật" />
+      apiOnly
     ),
     submissions: <SubmissionsPage />,
     expenses: <InvoicesPage />,
     transactions: pageIsReal ? (
       <TransactionsPage />
     ) : (
-      <EmptyState title="Trang API thật" />
+      apiOnly
     ),
-    reconcile: pageIsReal ? <ReconcilePage /> : <EmptyState title="Trang API thật" />,
+    reconcile: pageIsReal ? <ReconcilePage /> : apiOnly,
     'finance-alerts': pageIsReal ? (
       <FinanceAlertsPage path={path} />
     ) : (
-      <EmptyState title="Trang API thật" />
+      apiOnly
     ),
     'yard-bookings': <YardBookingsPage />,
   };
@@ -1016,18 +1068,50 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
   const groups = NAV_GROUPS.map((g) => ({
     title: g.title,
     items: g.items
-      .filter(([id]) => demoMode || pageAccessible(id))
+      .filter(([id]) => pageAccessible(id))
       .map(([id, label]) => ({
         id,
         label,
         to: path(id),
         icon: navIcons[id] || FileText,
-        // Mock alert count only makes sense while the alerts page is mock.
-        count: id === 'alerts' && !REAL_PAGES.has('alerts') ? alertCount : undefined,
+        // Badge cảnh báo cạnh menu — API thật khi trang real; mock
+        // count chỉ còn ý nghĩa trong demo mode (không gọi API).
+        count:
+          id === 'alerts'
+            ? realPages(demoMode).has('alerts')
+              ? dossierAlertCount
+              : alertCount
+            : id === 'finance-alerts' && realPages(demoMode).has('finance-alerts')
+              ? financeAlertCount
+              : undefined,
       })),
   })).filter((g) => g.items.length > 0);
   const displayName = user?.full_name || user?.username;
-  const roleLabel = user?.role ? ROLE_LABELS[user.role] : undefined;
+  const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] : undefined;
+  // HDSD §2.2 — bản xem thử bắt chọn vai trò trước khi vào.
+  if (demoMode && !demoRole) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center gap-4 p-6">
+        <h1 className="text-xl font-semibold">Xem thử DTLX 360</h1>
+        <p className="text-center text-sm text-muted-foreground">
+          Chọn vai trò bất kỳ rồi bấm Vào — dữ liệu minh hoạ lưu trong trình
+          duyệt, không gọi máy chủ thật. Không nhập dữ liệu thật của học viên.
+        </p>
+        <div className="grid w-full gap-2 sm:grid-cols-2">
+          {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+            <Button
+              key={r}
+              variant="outline"
+              className="justify-start"
+              onClick={() => setDemoRole(r)}
+            >
+              {ROLE_LABELS[r]}
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <>
       <AdminShell
@@ -1035,7 +1119,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
         home={path('overview')}
         title={title}
         group={current?.title || 'Quản trị'}
-        preview
+        preview={demoMode}
         actions={
           <>
             {demoMode && (
@@ -1051,13 +1135,22 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
                 </Button>
               </>
             )}
+            {demoMode && (
+              <Button
+                variant="outline"
+                onClick={() => setDemoRole(null)}
+                title="Đổi vai trò xem thử"
+              >
+                Đổi vai trò
+              </Button>
+            )}
             <span
               className="hidden items-center gap-2 text-xs sm:flex"
               title={roleLabel || undefined}
             >
               <UserRound size={16} />
               {demoMode
-                ? 'Khách xem thử'
+                ? `Khách xem thử${roleLabel ? ` · ${roleLabel}` : ''}`
                 : displayName
                   ? `${displayName}${roleLabel ? ` · ${roleLabel}` : ''}`
                   : 'Tài khoản'}
@@ -1084,7 +1177,8 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
             <span>
               <strong>Dữ liệu thử nghiệm (mock).</strong> Trang này là nội dung minh hoạ/thông
               báo — toàn bộ phân hệ vận hành trong chế độ đăng nhập đã chạy trên API thật.
-              Dữ liệu nhập mất khi tải lại hoặc đăng xuất.
+              Dữ liệu demo lưu trong trình duyệt (localStorage) và được xoá khi nhấn Reset
+              hoặc đổi vai trò demo.
             </span>
           </div>
         )}

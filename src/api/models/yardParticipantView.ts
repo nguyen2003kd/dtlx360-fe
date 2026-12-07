@@ -26,7 +26,11 @@ export interface YardParticipantView {
   full_name?: string;
   expected?: number;
   collected?: number;
+  /** thực thu — chỉ lần nộp TT đã xác nhận (A03 §13) */
   remitted?: number;
+  /** GV khai báo nộp chờ kế toán xác nhận — tiền đang trên
+đường, KHÔNG phải thực thu */
+  remitted_pending?: number;
   student_debt?: number;
   instructor_debt?: number;
   status?: string;

@@ -19,6 +19,7 @@ import type { TrainingPlan } from './trainingPlan';
 import type { Report1PreviewStatus } from './report1PreviewStatus';
 import type { Report1QuotaLine } from './report1QuotaLine';
 import type { Report1Entry } from './report1Entry';
+import type { Report1Instructor } from './report1Instructor';
 
 export interface Report1Preview {
   course_id?: string;
@@ -39,4 +40,10 @@ export interface Report1Preview {
   /** true khi tổng hồ sơ vượt `target_students`. */
   exceeds_target?: boolean;
   students?: Report1Entry[];
+  /** Danh sách giáo viên của khóa (mẫu phụ BC1 / sổ phân
+công): mọi GV được enrollments tham chiếu qua
+`instructor_id` (GV phụ trách) hoặc
+`contact_instructor_id` (đầu mối), kèm lịch sử vào/ra.
+ */
+  instructors?: Report1Instructor[];
 }

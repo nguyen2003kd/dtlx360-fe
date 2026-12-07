@@ -17,6 +17,8 @@ import type { QualityReportFilter } from './qualityReportFilter';
 import type { QualityAttemptStats } from './qualityAttemptStats';
 import type { QualitySatisfaction } from './qualitySatisfaction';
 import type { QualityTargets } from './qualityTargets';
+import type { QualityBreakdownRow } from './qualityBreakdownRow';
+import type { QualityInstructorRow } from './qualityInstructorRow';
 
 export interface QualityReport {
   filter?: QualityReportFilter;
@@ -24,5 +26,11 @@ export interface QualityReport {
   satisfaction?: QualitySatisfaction;
   targets?: QualityTargets;
   targets_configured?: boolean;
+  /** Breakdown theo khóa học (HDSD §18.3) */
+  by_course?: QualityBreakdownRow[];
+  /** Breakdown theo hạng đào tạo (HDSD §18.3) */
+  by_license_class?: QualityBreakdownRow[];
+  /** Chỉ số theo giáo viên phụ trách — "giáo viên dưới chỉ tiêu" (HDSD §18.3). below_target chỉ được đặt khi quality.targets.first_attempt_pass_target đã cấu hình. */
+  instructors?: QualityInstructorRow[];
   data_limitations?: string[];
 }

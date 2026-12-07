@@ -17,5 +17,6 @@ import type { DashboardOverviewResponse } from './dashboardOverviewResponse';
 import type { InvestorDashboardResponse } from './investorDashboardResponse';
 import type { TeacherDashboardResponse } from './teacherDashboardResponse';
 import type { StudentDashboardResponse } from './studentDashboardResponse';
+import type { OwnerDashboardResponse } from './ownerDashboardResponse';
 
-export type DashboardMe200 = DashboardOverviewResponse | InvestorDashboardResponse | TeacherDashboardResponse | StudentDashboardResponse;
+export type DashboardMe200 = DashboardOverviewResponse | InvestorDashboardResponse | TeacherDashboardResponse | StudentDashboardResponse | OwnerDashboardResponse;

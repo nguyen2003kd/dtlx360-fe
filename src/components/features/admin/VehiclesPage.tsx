@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Download, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, Eye, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
+import { InvoiceCreateDialog } from './BillingPages';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
 import { Loading } from '@/components/shared/Feedback';
 import { Can } from '@/auth/PermissionGuard';
@@ -22,7 +23,9 @@ import {
   downloadVehicleDocument,
   exportVehicles,
   getListVehiclesQueryKey,
+  getGetVehicleMaintenanceQueryKey,
   getGetVehicleQueryKey,
+  listVehicles,
   moveInspectionStep,
   updateVehicle,
   useCreateVehicle,
@@ -42,6 +45,8 @@ import type {
   VehicleUpdateRequest,
 } from '@/api/models';
 import { cn } from '@/lib/utils';
+import { fetchAllFiltered } from '@/lib/fetch-all';
+import { printPages, printTableHtml } from '@/lib/print';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate } from './format';
 import { DocumentsPanel } from './DocumentsPanel';
@@ -625,6 +630,7 @@ function MaintenancePanel({ vehicleId }: { vehicleId: string }) {
   const permissions = useAuthStore((s) => s.permissions);
   const canRead =
     hasPermission(permissions, 'vehicle:read') && hasPermission(permissions, 'finance:read');
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
   const q = useGetVehicleMaintenance(vehicleId, { query: { enabled: canRead } });
   const rows = q.data?.data ?? [];
 
@@ -646,9 +652,30 @@ function MaintenancePanel({ vehicleId }: { vehicleId: string }) {
   const total = rows.reduce((s, r) => s + (r.amount ?? 0), 0);
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        Nguồn: sổ tài chính (hóa đơn xe) — chi phí ghi một lần, không trùng lặp.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Nguồn: sổ tài chính (hóa đơn xe) — chi phí ghi một lần, không trùng lặp.
+        </p>
+        {/* ORM-025 — ghi sửa chữa/bảo dưỡng ngay trên trang xe (HDSD
+            §7.2); cùng dialog với trang Tài chính, prefill xe này. */}
+        <Can permission="finance:write">
+          <Button variant="outline" onClick={() => setInvoiceOpen(true)}>
+            <Plus size={15} />
+            Ghi chi sửa chữa/bảo dưỡng
+          </Button>
+        </Can>
+      </div>
+      {invoiceOpen && (
+        <InvoiceCreateDialog
+          vehicleId={vehicleId}
+          onClose={() => {
+            setInvoiceOpen(false);
+            void queryClient.invalidateQueries({
+              queryKey: getGetVehicleMaintenanceQueryKey(vehicleId),
+            });
+          }}
+        />
+      )}
       {rows.length === 0 ? (
         <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
           Chưa có hạng mục bảo dưỡng/sửa chữa nào.
@@ -860,6 +887,44 @@ export default function VehiclesPage() {
   }, [investors.data]);
 
   const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  // HDSD §7.1: "In danh sách xe đã cấp giấy phép ở cuối trang" —
+  // bản in nội bộ, toàn bộ xe inspection_step=4 trong scope.
+  const onPrintLicensed = async () => {
+    if (printing) return;
+    setPrinting(true);
+    try {
+      const { rows, truncated } = await fetchAllFiltered((p) =>
+        listVehicles({ ...p, inspection_step: 4, sort: 'plate_number', order: 'asc' }),
+      );
+      if (!rows.length) {
+        toast.info('Chưa có xe nào ở bước "Đã cấp giấy phép".');
+        return;
+      }
+      if (truncated) {
+        toast.warning('Danh sách vượt 2.000 xe — chỉ in phần đầu.');
+      }
+      await printPages(
+        printTableHtml({
+          title: 'Danh sách xe đã cấp giấy phép xe tập lái',
+          subtitle: `In lúc ${new Date().toLocaleString('vi-VN')} · ${rows.length} xe`,
+          headers: ['Biển số', 'Hạng', 'Sở hữu', 'Số giấy phép', 'Hạn giấy phép'],
+          rows: rows.map((v) => [
+            v.plate_number ?? '',
+            v.license_class ?? '',
+            v.ownership_type ? OWNERSHIP_LABELS[v.ownership_type] : '',
+            v.permit_no ?? '',
+            fmtDate(v.permit_expires_at),
+          ]),
+          draftNote: 'Bản in nội bộ — không phải biểu mẫu chính thức của Sở.',
+        }),
+      );
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setPrinting(false);
+    }
+  };
   const onExport = async () => {
     if (exporting) return;
     setExporting(true);
@@ -920,6 +985,23 @@ export default function VehiclesPage() {
         header: 'Xét xe',
         sortKey: 'inspection_step',
         cell: (v) => <StatusBadge label={inspectionStepLabel(v.inspection_step)} tone="muted" />,
+      },
+      // ORM-021 ([D] §7.1) — xe hết hạn giấy phép hiện chữ đỏ ngay
+      // trong danh sách chính.
+      {
+        id: 'permit',
+        header: 'Hạn giấy phép',
+        sortKey: 'permit_expires_at',
+        cell: (v) => {
+          const expired =
+            !!v.permit_expires_at &&
+            v.permit_expires_at.slice(0, 10) < new Date().toISOString().slice(0, 10);
+          return (
+            <span className={expired ? 'font-semibold text-red-700' : ''}>
+              {fmtDate(v.permit_expires_at)}
+            </span>
+          );
+        },
       },
       {
         id: 'inspection',
@@ -984,6 +1066,15 @@ export default function VehiclesPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            disabled={printing}
+            onClick={() => void onPrintLicensed()}
+            title="In danh sách xe đã cấp giấy phép (HDSD §7.1) — bản in nội bộ"
+          >
+            <Printer className="h-4 w-4" />
+            {printing ? 'Đang in...' : 'In danh sách xe đã cấp GP'}
+          </Button>
           <Button
             variant="outline"
             disabled={exporting}

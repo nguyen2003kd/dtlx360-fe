@@ -14,19 +14,30 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 import {
-  useMutation
+  useMutation,
+  useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   ForbiddenResponse,
   ImportReportResponse,
   ImportUploadRequest,
+  NotFoundResponse,
+  UnauthorizedResponse,
   ValidationErrorResponse,
   VehicleImportReportResponse
 } from '../../models';
@@ -172,6 +183,100 @@ export const useConfirmTheoryImport = <TError = ValidationErrorResponse | Forbid
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * _Mẫu NỘI BỘ phát sinh từ ColumnSpec của importer_ — chỉ chứa header canonical + sheet "Ghi chu" liệt kê alias được chấp nhận. Chưa khẳng định tương thích với định dạng xuất của phần mềm bên ngoài (LMS/BA GPS/C08 chờ file mẫu thật). Perm: `data:import`.
+ * @summary Tải tệp mẫu import (.xlsx) — HDSD §12.1
+ */
+export const getImportTemplate = (
+    kind: 'theory' | 'dat' | 'c08',
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<Blob>(
+      {url: `/api/v1/import/template/${kind}`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetImportTemplateQueryKey = (kind?: 'theory' | 'dat' | 'c08',) => {
+    return [
+    `/api/v1/import/template/${kind}`
+    ] as const;
+    }
+
+    
+export const getGetImportTemplateQueryOptions = <TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetImportTemplateQueryKey(kind);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getImportTemplate>>> = ({ signal }) => getImportTemplate(kind, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(kind), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetImportTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof getImportTemplate>>>
+export type GetImportTemplateQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ kind: 'theory' | 'dat' | 'c08', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getImportTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getImportTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getImportTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getImportTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Tải tệp mẫu import (.xlsx) — HDSD §12.1
+ */
+
+export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetImportTemplateQueryOptions(kind,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * _Trạng thái: đã triển khai — layout GIẢ ĐỊNH pending file BA GPS thật (mapping cột PENDING)._ Cột: student_code (mã HV/CCCD), course_code, instructor_code, plate_number, session_date, start_time (tuỳ chọn — phân biệt nhiều phiên/ngày), hours, km, night_hours, auto_hours. Giá trị âm → lỗi dòng.
  * @summary Preview import DAT (BA GPS — template nội bộ)
  */

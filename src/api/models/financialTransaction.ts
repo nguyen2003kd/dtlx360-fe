@@ -19,6 +19,10 @@ import type { FinancialTransactionDetails } from './financialTransactionDetails'
 
 export interface FinancialTransaction {
   id?: string;
+  /** GRADUATION_FEE = lệ phí xét tốt nghiệp (không dùng
+EXAM_FEE fallback); EXAM_FEE_REMIT/OUT = trung tâm nộp
+lệ phí sát hạch cho cơ quan quản lý (không phải chi
+vận hành, không phải doanh thu). */
   tx_type?: FinancialTransactionTxType;
   direction?: FinancialTransactionDirection;
   amount?: number;

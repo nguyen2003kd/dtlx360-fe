@@ -5,18 +5,7 @@ import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { getErrorMessage } from '@/utils/error';
 import { useGetCourseStats, useListCourses } from '@/api/endpoints/courses/courses';
 import { cn } from '@/lib/utils';
-
-const STEP_LABELS = [
-  'Tiếp nhận hồ sơ',
-  'Báo cáo 1',
-  'Lý thuyết trực tuyến',
-  'Cabin & DAT',
-  'Đường trường',
-  'Xét tốt nghiệp',
-  'Sát hạch',
-  'Chờ cấp GPLX',
-  'Hoàn thành',
-];
+import { WORKFLOW_STEP_LABELS as STEP_LABELS } from '@/lib/workflow-steps';
 
 /**
  * Quy trình khóa học — phân bố học viên theo workflow_step thật
@@ -50,6 +39,11 @@ export function WorkflowPage({ path }: { path: (page: string) => string }) {
             ))}
           </Select>
         </Field>
+        {courses.isError && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {getErrorMessage(courses.error)}
+          </p>
+        )}
       </div>
       {!courseId ? (
         <EmptyState title="Chọn khoá để xem phân bố" />
@@ -100,7 +94,15 @@ export function WorkflowPage({ path }: { path: (page: string) => string }) {
                       style={{ width: `${(count / max) * 100}%` }}
                     />
                   </span>
-                  <b className="w-10 text-right">{count}</b>
+                  {/* ORM-073 — bấm số → danh sách ghi danh lọc
+                      theo khóa + bước (deep-link EnrollmentsTab). */}
+                  <Link
+                    to={`${path('students')}?tab=enrollments&course_id=${courseId}&workflow_step=${step}`}
+                    className="w-10 text-right font-bold text-primary hover:underline"
+                    aria-label={`Xem ${count} học viên ở bước ${step}`}
+                  >
+                    {count}
+                  </Link>
                 </div>
               );
             })}

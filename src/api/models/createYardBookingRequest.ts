@@ -36,6 +36,11 @@ export interface CreateYardBookingRequest {
    * @maxItems 50
    */
   enrollment_ids: string[];
+  /** ORM-108 / [D] §16.1 — tập sân gắn kỳ sát hạch. Khi khai
+báo: session phải là OFFICIAL_EXAM; mỗi enrollment phải
+là thí sinh của kỳ đó và là HV của instructor_id → vi
+phạm → 409. */
+  exam_session_id?: string;
   /** @maxLength 300 */
   note?: string;
 }

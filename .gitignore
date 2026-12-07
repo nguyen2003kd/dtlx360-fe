@@ -7,5 +7,6 @@ coverage/
 !.env.example
 *.tsbuildinfo
 .vite/
+*.log
 .idea/
 .DS_Store

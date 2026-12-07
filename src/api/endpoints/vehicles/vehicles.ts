@@ -561,7 +561,7 @@ lại giấy phép, xe quay về `0` (Còn hạn) nên chuyển lùi về 0
 là luồng hợp lệ.
 
 Điều kiện chuyển bước chi tiết (hồ sơ đủ, người duyệt) vẫn
-đang chờ xác nhận — ghi nhận trong BUSINESS_RULES_PENDING.
+đang chờ xác nhận — ghi nhận trong BUSINESS_PENDING.
 _Trạng thái: đã triển khai (BC-00/BC-01)._
 
  * @summary Chuyển trạng thái xét xe

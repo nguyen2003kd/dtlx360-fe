@@ -44,6 +44,7 @@ import type {
   PrintCertificate200,
   PrintCertificateBody,
   Report2PreviewResponse,
+  SubmitReport2Body,
   ValidationErrorResponse
 } from '../../models';
 
@@ -151,21 +152,27 @@ export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewRepor
 
 
 /**
- * Đặt `report2_sent=true` cho toàn bộ enrollment eligible trong
-1 tx; không có ai eligible → `409` (chống gửi trùng). Không
-giả lập gửi cơ quan. Perm: `enrollment:write` +
-`report:approve`. _Đã triển khai._
+ * Đặt `report2_sent=true` cho các enrollment được chọn trong
+1 tx (`enrollment_ids` rỗng/không gửi body = "Chọn cả khoá" —
+toàn bộ eligible). Danh sách chọn được re-check trong tx: id
+ngoài phạm vi hoặc không đủ điều kiện → `409` + `rejected`.
+Không có ai eligible → `409` (chống gửi trùng). Không giả lập
+gửi cơ quan. Perm: `enrollment:write` + `report:approve`.
+_Đã triển khai._
 
  * @summary Ghi nhận nộp Báo cáo 2
  */
 export const submitReport2 = (
     id: string,
+    submitReport2Body?: SubmitReport2Body,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
       return customInstance<Report2PreviewResponse>(
-      {url: `/api/v1/courses/${id}/report2/submit`, method: 'POST', signal
+      {url: `/api/v1/courses/${id}/report2/submit`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: submitReport2Body, signal
     },
       options);
     }
@@ -173,8 +180,8 @@ export const submitReport2 = (
 
 
 export const getSubmitReport2MutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string;data: SubmitReport2Body}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string;data: SubmitReport2Body}, TContext> => {
 
 const mutationKey = ['submitReport2'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -186,10 +193,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitReport2>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitReport2>>, {id: string;data: SubmitReport2Body}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  submitReport2(id,requestOptions)
+          return  submitReport2(id,data,requestOptions)
         }
 
         
@@ -198,18 +205,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type SubmitReport2MutationResult = NonNullable<Awaited<ReturnType<typeof submitReport2>>>
-    
+    export type SubmitReport2MutationBody = SubmitReport2Body
     export type SubmitReport2MutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
 
     /**
  * @summary Ghi nhận nộp Báo cáo 2
  */
 export const useSubmitReport2 = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string;data: SubmitReport2Body}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof submitReport2>>,
         TError,
-        {id: string},
+        {id: string;data: SubmitReport2Body},
         TContext
       > => {
 

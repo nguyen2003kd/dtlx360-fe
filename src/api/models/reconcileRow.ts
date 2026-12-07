@@ -21,6 +21,10 @@ export interface ReconcileRow {
   full_name?: string;
   session_id?: string;
   session_code?: string;
+  /** GRADUATION (lệ phí XTN — GRADUATION_FEE) hay
+OFFICIAL_EXAM (lệ phí sát hạch — EXAM_FEE); phân biệt
+hai loại lệ phí khi đối soát (A03 §5). */
+  session_type?: string;
   fee_amount?: number;
   fee_paid?: number;
   tx_sum?: number;

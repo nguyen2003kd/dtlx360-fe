@@ -33,6 +33,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BadRequestResponse,
   ConflictResponse,
   CreateEnrollmentRequest,
   DossierStatusResponse,
@@ -50,6 +51,7 @@ import type {
   TransitionRequest,
   UnauthorizedResponse,
   UpdateEnrollmentRequest,
+  UpdateProgressRequest,
   UploadEnrollmentDocumentBody,
   ValidationErrorResponse
 } from '../../models';
@@ -702,6 +704,106 @@ export function useDownloadEnrollmentDocument<TData = Awaited<ReturnType<typeof 
 
 
 /**
+ * Tab "Tải hồ sơ học" ([D] §15.3, Hình 33). Zip mọi file có
+`file_key` trong documents của enrollment; cùng scope-check
+như download từng file (STUDENT chỉ hồ sơ của mình). Audit
+`DOSSIER_DOWNLOAD` với danh sách doc_type — không log nội
+dung. Header `X-File-Count` = số file trong zip.
+_Đã triển khai._
+
+ * @summary Tải bộ hồ sơ học (zip toàn bộ file giấy tờ)
+ */
+export const downloadEnrollmentDossier = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<Blob>(
+      {url: `/api/v1/enrollments/${id}/dossier/download`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getDownloadEnrollmentDossierQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/enrollments/${id}/dossier/download`
+    ] as const;
+    }
+
+    
+export const getDownloadEnrollmentDossierQueryOptions = <TData = Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadEnrollmentDossierQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadEnrollmentDossier>>> = ({ signal }) => downloadEnrollmentDossier(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadEnrollmentDossierQueryResult = NonNullable<Awaited<ReturnType<typeof downloadEnrollmentDossier>>>
+export type DownloadEnrollmentDossierQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+export function useDownloadEnrollmentDossier<TData = Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadEnrollmentDossier>>,
+          TError,
+          Awaited<ReturnType<typeof downloadEnrollmentDossier>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadEnrollmentDossier<TData = Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadEnrollmentDossier>>,
+          TError,
+          Awaited<ReturnType<typeof downloadEnrollmentDossier>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadEnrollmentDossier<TData = Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Tải bộ hồ sơ học (zip toàn bộ file giấy tờ)
+ */
+
+export function useDownloadEnrollmentDossier<TData = Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadEnrollmentDossier>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadEnrollmentDossierQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * _Trạng thái: đã triển khai (Sprint 3)._ FE KHÔNG ghi workflow_step trực tiếp — mọi chuyển bước qua endpoint này. Edges được đăng ký (giai đoạn đào tạo): 2→3 (báo cáo 1 → LT trực tuyến), 3→4 (LT → Cabin&DAT). Bước 1→2 do Report 1 submit điều khiển; các bước 5–9 (XTN/sát hạch) chưa mở — Sprint 4. Không cho lùi/bỏ qua bước → 409. Concurrent-safe (FOR UPDATE). Audit old/new.
  * @summary Chuyển bước quy trình học viên
  */
@@ -861,6 +963,78 @@ export function useGetEnrollmentProgress<TData = Awaited<ReturnType<typeof getEn
 
 
 /**
+ * _Trạng thái: đã triển khai (Alignment 05)._ [D] §11.3 thẻ
+Tiến độ: nhập tay giờ LT / giờ cabin / km DAT / giờ DAT đêm /
+giờ DAT số tự động. Mỗi domain giữ MỘT record nguồn `MANUAL`
+(key `manual`) — lưu lại thay thế (không cộng dồn); records
+import/lịch không bị đụng. Field bỏ trống = giữ giá trị nhập
+tay hiện có. Chỉ staff (`enrollment:write`, scope trống);
+audit `ENROLLMENT_PROGRESS_MANUAL` old/new từng domain.
+
+ * @summary Nhập tay tiến độ ("Lưu tiến độ" — ORM-056)
+ */
+export const updateEnrollmentProgress = (
+    id: string,
+    updateProgressRequest: UpdateProgressRequest,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<ProgressViewResponse>(
+      {url: `/api/v1/enrollments/${id}/progress`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateProgressRequest
+    },
+      options);
+    }
+  
+
+
+export const getUpdateEnrollmentProgressMutationOptions = <TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEnrollmentProgress>>, TError,{id: string;data: UpdateProgressRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateEnrollmentProgress>>, TError,{id: string;data: UpdateProgressRequest}, TContext> => {
+
+const mutationKey = ['updateEnrollmentProgress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEnrollmentProgress>>, {id: string;data: UpdateProgressRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateEnrollmentProgress(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateEnrollmentProgressMutationResult = NonNullable<Awaited<ReturnType<typeof updateEnrollmentProgress>>>
+    export type UpdateEnrollmentProgressMutationBody = UpdateProgressRequest
+    export type UpdateEnrollmentProgressMutationError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
+ * @summary Nhập tay tiến độ ("Lưu tiến độ" — ORM-056)
+ */
+export const useUpdateEnrollmentProgress = <TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEnrollmentProgress>>, TError,{id: string;data: UpdateProgressRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateEnrollmentProgress>>,
+        TError,
+        {id: string;data: UpdateProgressRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateEnrollmentProgressMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Đánh giá từng mục trong danh mục hồ sơ (catalog + các key đã
 lưu thêm) theo quy tắc `settings.documents.rules`: `counts`
 = có file HOẶC có bản giấy — trừ loại nằm trong

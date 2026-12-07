@@ -5,19 +5,23 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { FormDialog } from '@/components/shared/FormDialog';
 import { Loading } from '@/components/shared/Feedback';
 import { useServerList } from '@/hooks/use-server-list';
 import { hasPermission } from '@/auth/permissions';
 import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import {
   exportDebt,
   exportPayments,
   exportReconcile,
   exportTransactions,
+  useConfirmYardRemittance,
   useListFinancialAlerts,
   useListTransactions,
   useReconcileFinance,
+  useRejectYardRemittance,
 } from '@/api/endpoints/finance/finance';
 import { useDashboardExam, useDashboardFinance, useDashboardMe, useDashboardOverview, useDashboardTraining } from '@/api/endpoints/dashboard/dashboard';
 import { useListCourses } from '@/api/endpoints/courses/courses';
@@ -37,6 +41,8 @@ const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 const TX_TYPES: Record<string, string> = {
   SUBMISSION: 'Phiếu nộp hồ sơ',
   EXAM_FEE: 'Lệ phí sát hạch',
+  GRADUATION_FEE: 'Lệ phí xét TN',
+  EXAM_FEE_REMIT: 'Nộp lệ phí cơ quan',
   VEHICLE_INVOICE: 'Hóa đơn xe',
   PRACTICE_FEE: 'Phí tập sân',
   EXPENSE: 'Chi khác',
@@ -47,7 +53,10 @@ const ALERT_TYPES: Record<string, { label: string; action: string }> = {
     label: 'Hóa đơn tiền mặt vượt ngưỡng',
     action: 'Kiểm tra chứng từ và hạn mức tiền mặt cấu hình.',
   },
-  pending_approval: { label: 'Hóa đơn chờ duyệt', action: 'Duyệt hoặc từ chối tại Hóa đơn.' },
+  pending_approval: {
+    label: 'Hóa đơn chờ duyệt',
+    action: 'Duyệt theo tầng (GĐ/CSH) tại Hóa đơn.',
+  },
   exam_fee_debt: { label: 'Công nợ lệ phí sát hạch', action: 'Thu lệ phí tại Thí sinh, lệ phí.' },
   submission_outstanding: {
     label: 'Phiếu nộp chưa thu đủ',
@@ -59,12 +68,22 @@ const ALERT_TYPES: Record<string, { label: string; action: string }> = {
     label: 'Đã duyệt chưa thực chi',
     action: 'Ghi thực chi tại Hóa đơn (duyệt ≠ đã trả).',
   },
+  yard_unremitted: {
+    label: 'GV giữ tiền tập sân chưa nộp',
+    action: 'Theo dõi khoản thu hộ tại Giờ tập sân.',
+  },
+  yard_remit_pending: {
+    label: 'Khoản nộp chờ xác nhận',
+    action: 'Kế toán xác nhận/từ chối tại Sổ cái (PRACTICE_FEE chờ duyệt).',
+  },
 };
 const LEG_LABELS: Record<string, string> = {
   submission: 'Phiếu nộp hồ sơ',
   exam_fee: 'Lệ phí sát hạch',
+  graduation_fee: 'Lệ phí xét tốt nghiệp',
   practice_yard: 'Phí tập sân',
   vehicle_invoice: 'Hóa đơn phương tiện',
+  exam_fee_remit: 'Nộp lệ phí cơ quan',
   other_out: 'Chi khác',
 };
 
@@ -185,8 +204,21 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
             warn={(s?.approved_unpaid ?? 0) > 0}
             hint="APPROVED ≠ đã trả — ghi thực chi tại Hóa đơn"
           />
-          <StatCard label="Chờ duyệt" value={fmtMoney(s?.invoice_pending)} />
-          <StatCard label="Lệ phí đã thu" value={fmtMoney(s?.exam_fee_collected)} />
+          <StatCard
+            label="Chờ duyệt"
+            value={fmtMoney(s?.invoice_pending)}
+            hint={`GĐ ${fmtMoney(s?.invoice_pending_director)} · CSH ${fmtMoney(s?.invoice_pending_owner)}`}
+          />
+          <StatCard
+            label="Lệ phí đã thu"
+            value={fmtMoney(s?.exam_fee_collected)}
+            hint={`trong đó lệ phí XTN ${fmtMoney(s?.graduation_fee_collected)}`}
+          />
+          <StatCard
+            label="Đã nộp cơ quan"
+            value={fmtMoney(s?.exam_fee_remitted)}
+            hint="thu hộ ≠ doanh thu"
+          />
           <StatCard
             label="Công nợ lệ phí"
             value={fmtMoney(s?.exam_fee_debt)}
@@ -201,7 +233,13 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatCard label="Tập sân — phải thu" value={fmtMoney(s?.yard_expected)} />
           <StatCard label="GV đã thu hộ" value={fmtMoney(s?.yard_collected)} hint="chưa phải thực thu" />
-          <StatCard label="GV đã nộp TT" value={fmtMoney(s?.yard_remitted)} hint="thực thu" />
+          <StatCard label="GV đã nộp TT" value={fmtMoney(s?.yard_remitted)} hint="thực thu (đã xác nhận)" />
+          <StatCard
+            label="Chờ xác nhận nộp"
+            value={fmtMoney(s?.yard_remit_pending)}
+            hint="GV khai báo — chưa thực thu"
+            warn={(s?.yard_remit_pending ?? 0) > 0}
+          />
           <StatCard
             label="Tập sân — công nợ"
             value={fmtMoney((s?.yard_expected ?? 0) - (s?.yard_remitted ?? 0))}
@@ -319,6 +357,48 @@ export function TransactionsPage() {
   }>({ perPage: 15, sort: 'created_at', order: 'desc' });
   const query = useListTransactions(list.params);
   const canExport = hasPermission(useAuthStore((s) => s.permissions), 'data:export');
+  // A03 §13 — kế toán xác nhận khoản GV khai báo nộp tập sân
+  // (PRACTICE_FEE approval_status=PENDING → thực thu). GV khai
+  // báo KHÔNG phải bằng chứng thực nhận.
+  const perms = useAuthStore((s) => s.permissions);
+  const isTeacher = useAuthStore((s) => s.user?.role === 'TEACHER');
+  const canConfirm = hasPermission(perms, 'finance:write') && !isTeacher;
+  const confirmRemit = useConfirmYardRemittance();
+  const rejectRemit = useRejectYardRemittance();
+  const [rejecting, setRejecting] = useState<FinancialTransaction | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const invalidate = () => {
+    void query.refetch();
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/practice-yard/summary'] });
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/alerts'] });
+  };
+  const onConfirm = async (r: FinancialTransaction) => {
+    if (!r.id) return;
+    try {
+      await confirmRemit.mutateAsync({ id: r.id });
+      toast.success('Đã xác nhận trung tâm thực nhận khoản nộp');
+      invalidate();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const onReject = async () => {
+    if (!rejecting?.id) return;
+    try {
+      await rejectRemit.mutateAsync({
+        id: rejecting.id,
+        data: { reason: rejectReason || undefined },
+      });
+      toast.success('Đã từ chối khoản khai báo nộp');
+      setRejecting(null);
+      setRejectReason('');
+      invalidate();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const isPendingRemit = (r: FinancialTransaction) =>
+    r.tx_type === 'PRACTICE_FEE' && r.approval_status === 'PENDING';
 
   const columns: ServerColumn<FinancialTransaction>[] = [
     {
@@ -360,6 +440,37 @@ export function TransactionsPage() {
       header: 'Tham chiếu',
       cell: (r) => `${r.ref_type ?? ''}`.toLowerCase(),
     },
+    ...(canConfirm
+      ? [
+          {
+            id: 'act',
+            header: '',
+            cell: (r: FinancialTransaction) =>
+              isPendingRemit(r) ? (
+                <div className="flex gap-1">
+                  <Button
+                    variant="outline"
+                   
+                    disabled={confirmRemit.isPending}
+                    onClick={() => void onConfirm(r)}
+                  >
+                    Xác nhận thực nhận
+                  </Button>
+                  <Button
+                    variant="outline"
+                   
+                    onClick={() => {
+                      setRejecting(r);
+                      setRejectReason('');
+                    }}
+                  >
+                    Từ chối
+                  </Button>
+                </div>
+              ) : null,
+          } satisfies ServerColumn<FinancialTransaction>,
+        ]
+      : []),
   ];
 
   return (
@@ -436,6 +547,15 @@ export function TransactionsPage() {
                 </option>
               ))}
             </Select>
+            <Select
+              value={list.filters.status ?? ''}
+              onChange={(e) => list.setFilter('status', e.target.value || undefined)}
+            >
+              <option value="">Mọi trạng thái duyệt</option>
+              <option value="PENDING">Chờ xác nhận/duyệt</option>
+              <option value="APPROVED">Đã duyệt</option>
+              <option value="REJECTED">Đã từ chối</option>
+            </Select>
             <Input
               type="date"
               className="w-36"
@@ -458,6 +578,28 @@ export function TransactionsPage() {
         perPage={list.perPage}
         onPerPage={list.setPageSize}
       />
+      <FormDialog
+        open={!!rejecting}
+        onOpenChange={(o) => !o && setRejecting(null)}
+        title="Từ chối khoản khai báo nộp"
+        description="Khoản GV khai báo đã nộp sẽ bị từ chối — không tính khai báo lẫn thực thu; GV phải khai báo lại."
+      >
+        <Field label="Lý do từ chối">
+          <Input
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="VD: chưa nhận đủ tiền"
+          />
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setRejecting(null)}>
+            Đóng
+          </Button>
+          <Button onClick={() => void onReject()} disabled={rejectRemit.isPending}>
+            {rejectRemit.isPending ? 'Đang ghi...' : 'Từ chối khoản nộp'}
+          </Button>
+        </div>
+      </FormDialog>
     </div>
   );
 }

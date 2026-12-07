@@ -19,6 +19,9 @@ import type { ReconcileLegKey } from './reconcileLegKey';
  * Một chân đối soát — phải thu/chi vs đã ghi nhận.
  */
 export interface ReconcileLeg {
+  /** graduation_fee tách khỏi exam_fee (A03 §5);
+exam_fee_remit = TT nộp cơ quan (chân chi — không tính
+vào total_disbursed vận hành, A03 §6). */
   key?: ReconcileLegKey;
   expected?: number;
   recorded?: number;

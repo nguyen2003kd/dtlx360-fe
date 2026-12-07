@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { UserRole } from '@/api/models/userRole';
+import {
+  AGGREGATE_BLOCKED_PAGES,
+  canAccessPage,
+  hasPermission,
+  PAGE_PERMISSIONS,
+  ROLE_PERMISSIONS,
+} from './permissions';
+
+const perms = (role: UserRole) => new Set(ROLE_PERMISSIONS[role]);
+
+// Alignment-01 — regression cho các sửa quyền (BUG-03/05/06/07/08).
+describe('Alignment-01 permission matrix', () => {
+  // BUG-03 (HDSD §11.4 tr.28): INVESTOR lập phiếu nộp hồ sơ cần
+  // danh sách khóa → course:read. Vẫn KHÔNG được duyệt chi/phê BC.
+  it('BUG-03: INVESTOR có course:read, vẫn chặn duyệt/thu tiền', () => {
+    const p = perms(UserRole.INVESTOR);
+    expect(hasPermission(p, 'course:read')).toBe(true);
+    expect(canAccessPage(p, 'courses')).toBe(true);
+    expect(hasPermission(p, 'finance:approve')).toBe(false);
+    expect(hasPermission(p, 'report:approve')).toBe(false);
+  });
+
+  // BUG-05: nút Thu phí gate finance:write (API yêu cầu) — ACCOUNTANT
+  // có finance:write + exam:read nên thực hiện được thu phí; không
+  // cần exam:manage.
+  it('BUG-05: ACCOUNTANT thu phí được mà không cần exam:manage', () => {
+    const p = perms(UserRole.ACCOUNTANT);
+    expect(hasPermission(p, 'finance:write')).toBe(true);
+    expect(hasPermission(p, 'exam:read')).toBe(true);
+    expect(hasPermission(p, 'exam:manage')).toBe(false);
+    // INVESTOR có finance:write nhưng bị BE chặn ghi thu (scoped) —
+    // FE ẩn nút bằng role check (ExamsPages.canCollectFee).
+    expect(hasPermission(perms(UserRole.INVESTOR), 'finance:write')).toBe(true);
+  });
+
+  // BUG-06: "Ghi nhận đã lập BC2" = việc nhân sự trung tâm — route
+  // chấp enrollment:write HOẶC report:approve; BE chặn scoped roles
+  // ở service. FE gate = (enrollment:write | report:approve) && !scoped.
+  it('BUG-06: nhân sự trung tâm ghi nhận được BC2', () => {
+    const can = (role: UserRole) => {
+      const p = perms(role);
+      return (
+        hasPermission(p, 'enrollment:write') ||
+        hasPermission(p, 'report:approve')
+      );
+    };
+    for (const role of [
+      UserRole.DIRECTOR,
+      UserRole.TRAINING_DIRECTOR,
+      UserRole.DOCUMENT_STAFF,
+    ]) {
+      expect(can(role)).toBe(true);
+    }
+    // Chỉ xem (report:read) — không ghi nhận.
+    for (const role of [
+      UserRole.ACCOUNTANT,
+      UserRole.ADMIN_STAFF,
+      UserRole.OWNER,
+      UserRole.TEACHER_LEADER,
+    ]) {
+      expect(can(role)).toBe(false);
+    }
+    // INVESTOR qua middleware (enrollment:write) nhưng BE scoped-guard
+    // chặn — FE cũng ẩn nút theo role (SCOPED set trong Report2Page).
+    expect(can(UserRole.INVESTOR)).toBe(true); // qua gate → nhưng
+    expect(hasPermission(perms(UserRole.INVESTOR), 'report:read')).toBe(false);
+    // → không mở được trang report2 nên không thấy nút.
+    expect(canAccessPage(perms(UserRole.INVESTOR), 'report2')).toBe(false);
+  });
+
+  // BUG-07: OWNER = AggregateOnly — các trang tài chính row-level
+  // phải nằm trong tập bị chặn menu; trang aggregate 'finance' vẫn mở.
+  it('BUG-07: OWNER bị chặn trang tài chính row-level', () => {
+    for (const page of [
+      'submissions',
+      'expenses',
+      'transactions',
+      'reconcile',
+      'yard-bookings',
+    ]) {
+      expect(AGGREGATE_BLOCKED_PAGES.has(page)).toBe(true);
+      // Những trang này OWNER qua được canAccessPage (finance:read)
+      // nên bắt buộc nằm trong tập chặn — nếu không sẽ lại 403.
+      expect(canAccessPage(perms(UserRole.OWNER), page)).toBe(true);
+    }
+    const p = perms(UserRole.OWNER);
+    expect(canAccessPage(p, 'finance')).toBe(true);
+    expect(AGGREGATE_BLOCKED_PAGES.has('finance')).toBe(false);
+  });
+
+  // BUG-08 (HDSD §1.2 tr.4–5): Quy định & lộ trình thuộc menu mọi
+  // vai trò TRỪ học viên — gate bằng setting:read.
+  it('BUG-08: mọi vai trò trừ STUDENT xem được Quy định', () => {
+    expect(PAGE_PERMISSIONS.regulations).toEqual(['setting:read']);
+    for (const [role, list] of Object.entries(ROLE_PERMISSIONS)) {
+      const p = new Set(list);
+      if (role === UserRole.STUDENT) {
+        expect(canAccessPage(p, 'regulations')).toBe(false);
+      } else {
+        expect(canAccessPage(p, 'regulations')).toBe(true);
+      }
+    }
+    // STUDENT vẫn đọc được documents (tài liệu khóa mình) — giữ
+    // nguyên từ trước; trang Quy định không nằm trong menu HV.
+    expect(canAccessPage(perms(UserRole.STUDENT), 'documents')).toBe(true);
+  });
+});

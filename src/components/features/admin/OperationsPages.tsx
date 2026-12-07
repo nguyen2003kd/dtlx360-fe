@@ -13,12 +13,15 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { Can } from '@/auth/PermissionGuard';
 import { useServerList } from '@/hooks/use-server-list';
 import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
+import { fetchAllFiltered } from '@/lib/fetch-all';
 import {
   getListVehiclesQueryKey,
+  listVehicles,
   moveInspectionStep,
   useListVehicles,
 } from '@/api/endpoints/vehicles/vehicles';
@@ -31,6 +34,7 @@ import { useListAuditLogs } from '@/api/endpoints/settings/settings';
 import type {
   AuditLogEntry,
   InspectionTransitionRequest,
+  ListVehiclesParams,
   Student,
   Vehicle,
 } from '@/api/models';
@@ -134,7 +138,13 @@ export function InspectionsPage() {
     inspection_step?: number;
     status?: string;
     ownership_type?: string;
-  }>({ sort: 'inspection_step' });
+    docs_expiring_days?: number;
+  }>({
+    sort: 'inspection_step',
+    // ORM-023 ([D] §7.2) — xét xe mặc định gom xe có giấy tờ hết /
+    // sắp hết hạn trong 30 ngày; toggle sang "Mọi xe" nếu cần.
+    filters: { docs_expiring_days: 30 },
+  });
   const [transition, setTransition] = useState<Vehicle | null>(null);
 
   const params = useMemo(
@@ -204,6 +214,43 @@ export function InspectionsPage() {
             audit. Xe không tồn tại trong scope không hiển thị.
           </p>
         </div>
+        {/* HDSD §7.2: "Khi đủ hồ sơ bấm Sao chép danh sách xe đủ hồ
+            sơ để làm văn bản đề nghị Sở cấp giấy phép." — lấy toàn
+            bộ xe dossier=true trong scope, không chỉ trang hiện tại. */}
+        <CopyTableButton
+          label="Sao chép danh sách xe đủ hồ sơ"
+          scope="filtered"
+          headers={['Biển số', 'Hạng', 'Hạn giấy phép', 'Hạn đăng kiểm', 'Bước xét xe']}
+          rows={async () => {
+            const { rows, truncated } = await fetchAllFiltered((p) =>
+              listVehicles({
+                ...p,
+                dossier: true,
+                ...(list.filters.status
+                  ? { status: list.filters.status as ListVehiclesParams['status'] }
+                  : {}),
+                ...(list.filters.ownership_type
+                  ? {
+                      ownership_type:
+                        list.filters.ownership_type as ListVehiclesParams['ownership_type'],
+                    }
+                  : {}),
+                sort: 'plate_number',
+                order: 'asc',
+              }),
+            );
+            if (truncated) {
+              toast.warning('Danh sách vượt 2.000 xe — chỉ sao chép phần đầu, hãy lọc thêm.');
+            }
+            return rows.map((v) => [
+              v.plate_number ?? '',
+              v.license_class ?? '',
+              fmtDate(v.permit_expires_at),
+              fmtDate(v.inspection_expires_at),
+              `${v.inspection_step ?? 0} — ${stepLabel(v.inspection_step)}`,
+            ]);
+          }}
+        />
       </header>
       <ServerTable
         data={q.data?.data}
@@ -219,6 +266,27 @@ export function InspectionsPage() {
         searchPlaceholder="Tìm biển số / số GP / IMEI..."
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
+            {/* ORM-023 — mặc định 30 ngày theo [D] §7.2; có thể đổi
+                sang "Mọi xe" hoặc khoảng khác. */}
+            <Select
+              aria-label="Hạn giấy tờ"
+              value={
+                list.filters.docs_expiring_days === undefined
+                  ? ''
+                  : String(list.filters.docs_expiring_days)
+              }
+              onChange={(e) =>
+                list.setFilter(
+                  'docs_expiring_days',
+                  e.target.value === '' ? undefined : Number(e.target.value),
+                )
+              }
+            >
+              <option value="30">Giấy tờ hết/sắp hết hạn ≤30 ngày</option>
+              <option value="60">Hết/sắp hết hạn ≤60 ngày</option>
+              <option value="90">Hết/sắp hết hạn ≤90 ngày</option>
+              <option value="">Mọi xe (không lọc hạn)</option>
+            </Select>
             <Select
               aria-label="Bước xét xe"
               value={list.filters.inspection_step === undefined ? '' : String(list.filters.inspection_step)}

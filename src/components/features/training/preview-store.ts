@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import type { UserRole } from '@/api/models';
 import {
   EMPTY_RECORDS,
   type EntityKey,
@@ -25,6 +27,10 @@ type State = {
   records: Records;
   audit: Audit[];
   settings: Settings;
+  /** HDSD §2.2 — vai trò đã chọn trong bản xem thử (null = chưa chọn
+   * → hiện màn chọn vai trò). Riêng với phiên đăng nhập thật. */
+  demoRole: UserRole | null;
+  setDemoRole: (r: UserRole | null) => void;
   save: (key: EntityKey, row: RecordRow) => string | null;
   remove: (key: EntityKey, id: string) => string | null;
   setSettings: (settings: Settings) => void;
@@ -44,12 +50,19 @@ function entry(action: string, key: string, id: string): Audit {
     record: id,
   };
 }
-// Isolated, in-memory prototype. Never use real CCCD or production records here.
-export const usePreviewStore = create<State>((set, get) => ({
+// Isolated demo store — HDSD §2.2 "lưu dữ liệu trong trình duyệt":
+// persist localStorage dưới key RIÊNG (không dùng chung key với
+// auth, dữ liệu thật, /practice hay cấu hình nghiệp vụ). Bản xem
+// thử không gọi API thật; không nhập dữ liệu thật của học viên.
+export const usePreviewStore = create<State>()(
+  persist(
+    (set, get) => ({
   records: EMPTY_RECORDS,
   audit: [],
   settings: initialSettings,
   allocations: {},
+  demoRole: null,
+  setDemoRole: (demoRole) => set({ demoRole }),
   save: (key, row) => {
     const { records, settings, allocations } = get();
     const module = MODULES.find((m) => m.key === key);
@@ -203,4 +216,17 @@ export const usePreviewStore = create<State>((set, get) => ({
   },
   reset: () =>
     set({ records: EMPTY_RECORDS, audit: [], settings: initialSettings, allocations: {} }),
-}));
+    }),
+    {
+      name: 'dtlx360-demo-v1',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({
+        records: s.records,
+        audit: s.audit,
+        settings: s.settings,
+        allocations: s.allocations,
+        demoRole: s.demoRole,
+      }),
+    },
+  ),
+);

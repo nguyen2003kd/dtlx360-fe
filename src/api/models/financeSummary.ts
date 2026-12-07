@@ -22,6 +22,10 @@ export interface FinanceSummary {
   total_out?: number;
   /** hóa đơn chờ duyệt — chưa phải chi */
   invoice_pending?: number;
+  /** chờ Giám đốc duyệt (tầng DIRECTOR, A03 §15) */
+  invoice_pending_director?: number;
+  /** cần Chủ sở hữu duyệt (tầng OWNER, A03 §15) */
+  invoice_pending_owner?: number;
   /** phải chi = hóa đơn APPROVED + PENDING */
   invoice_expected?: number;
   /** đã duyệt chưa thực chi (BC-05 §8 — APPROVED ≠ đã trả;
@@ -29,6 +33,12 @@ hóa đơn lịch sử nằm ở đây, không tự đánh dấu đã trả) */
   approved_unpaid?: number;
   exam_fee_collected?: number;
   exam_fee_debt?: number;
+  /** phần lệ phí xét tốt nghiệp đã thu (nằm trong
+exam_fee_collected — tách riêng để đối chiếu, A03 §5) */
+  graduation_fee_collected?: number;
+  /** lệ phí SH trung tâm đã nộp cơ quan (EXAM_FEE_REMIT/OUT —
+thu hộ ≠ doanh thu, A03 §6) */
+  exam_fee_remitted?: number;
   submission_expected?: number;
   submission_paid?: number;
   submission_count?: number;
@@ -36,8 +46,12 @@ hóa đơn lịch sử nằm ở đây, không tự đánh dấu đã trả) */
   yard_expected?: number;
   /** tập sân — GV đã thu hộ (chưa phải thực thu TT) */
   yard_collected?: number;
-  /** tập sân — GV đã nộp TT (thực thu) */
+  /** tập sân — GV đã nộp TT ĐÃ XÁC NHẬN (thực thu; không
+gồm khai báo chờ xác nhận) */
   yard_remitted?: number;
+  /** tập sân — GV khai báo nộp chờ kế toán xác nhận
+(tiền đang trên đường — KHÔNG phải thực thu, A03 §13) */
+  yard_remit_pending?: number;
   invoice_fuel?: number;
   invoice_repair?: number;
   expense_by_kind?: ExpenseRow[];

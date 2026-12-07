@@ -33,6 +33,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BadRequestResponse,
   ConflictResponse,
   CreateInvoiceRequest,
   CreateSubmissionRequest,
@@ -62,6 +63,8 @@ import type {
   ReconcileExamFeesParams,
   ReconcileResponse,
   RejectInvoiceRequest,
+  RemitExamFee200,
+  RemitExamFeeRequest,
   SubmissionListResponse,
   SubmissionPreviewResponse,
   SubmissionResponse,
@@ -2016,7 +2019,11 @@ export const useCollectYardFee = <TError = ForbiddenResponse | ConflictResponse,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary GV nộp tiền thu hộ cho trung tâm — tạo PRACTICE_FEE (thực thu)
+ * @summary GV nộp tiền thu hộ cho trung tâm — 2 bước (A03 §13):
+- GV (instructor scope) KHAI BÁO → tx PENDING (chưa thực thu).
+- Staff (finance:write) ghi trực tiếp → thực nhận ngay.
+Khai báo của GV được kế toán xác nhận qua
+remittances/{id}/confirm — mới tính thực thu.
  */
 export const remitYardFee = (
     id: string,
@@ -2065,7 +2072,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemitYardFeeMutationError = ForbiddenResponse | ConflictResponse
 
     /**
- * @summary GV nộp tiền thu hộ cho trung tâm — tạo PRACTICE_FEE (thực thu)
+ * @summary GV nộp tiền thu hộ cho trung tâm — 2 bước (A03 §13):
+- GV (instructor scope) KHAI BÁO → tx PENDING (chưa thực thu).
+- Staff (finance:write) ghi trực tiếp → thực nhận ngay.
+Khai báo của GV được kế toán xác nhận qua
+remittances/{id}/confirm — mới tính thực thu.
  */
 export const useRemitYardFee = <TError = ForbiddenResponse | ConflictResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remitYardFee>>, TError,{id: string;data: PaymentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
@@ -2077,6 +2088,207 @@ export const useRemitYardFee = <TError = ForbiddenResponse | ConflictResponse,
       > => {
 
       const mutationOptions = getRemitYardFeeMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Kế toán xác nhận TT đã THỰC NHẬN khoản GV khai báo nộp
+(PENDING → APPROVED; {id} = transaction id). Idempotent:
+đã APPROVED → 200.
+ */
+export const confirmYardRemittance = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<TransactionResponse>(
+      {url: `/api/v1/finance/practice-yard/remittances/${id}/confirm`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getConfirmYardRemittanceMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmYardRemittance>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmYardRemittance>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['confirmYardRemittance'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmYardRemittance>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  confirmYardRemittance(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmYardRemittanceMutationResult = NonNullable<Awaited<ReturnType<typeof confirmYardRemittance>>>
+    
+    export type ConfirmYardRemittanceMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
+
+    /**
+ * @summary Kế toán xác nhận TT đã THỰC NHẬN khoản GV khai báo nộp
+(PENDING → APPROVED; {id} = transaction id). Idempotent:
+đã APPROVED → 200.
+ */
+export const useConfirmYardRemittance = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmYardRemittance>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmYardRemittance>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getConfirmYardRemittanceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Kế toán từ chối khoản GV khai báo nộp (PENDING → REJECTED;
+GV phải khai báo lại). Idempotent: đã REJECTED → 200.
+ */
+export const rejectYardRemittance = (
+    id: string,
+    rejectInvoiceRequest?: RejectInvoiceRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<TransactionResponse>(
+      {url: `/api/v1/finance/practice-yard/remittances/${id}/reject`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: rejectInvoiceRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getRejectYardRemittanceMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectYardRemittance>>, TError,{id: string;data: RejectInvoiceRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectYardRemittance>>, TError,{id: string;data: RejectInvoiceRequest}, TContext> => {
+
+const mutationKey = ['rejectYardRemittance'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectYardRemittance>>, {id: string;data: RejectInvoiceRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectYardRemittance(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectYardRemittanceMutationResult = NonNullable<Awaited<ReturnType<typeof rejectYardRemittance>>>
+    export type RejectYardRemittanceMutationBody = RejectInvoiceRequest
+    export type RejectYardRemittanceMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
+
+    /**
+ * @summary Kế toán từ chối khoản GV khai báo nộp (PENDING → REJECTED;
+GV phải khai báo lại). Idempotent: đã REJECTED → 200.
+ */
+export const useRejectYardRemittance = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectYardRemittance>>, TError,{id: string;data: RejectInvoiceRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectYardRemittance>>,
+        TError,
+        {id: string;data: RejectInvoiceRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getRejectYardRemittanceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Kế toán ghi nhận trung tâm đã nộp lệ phí sát hạch cho cơ
+quan quản lý — tạo EXAM_FEE_REMIT/OUT (A03 §6). Không vượt
+tổng đã thu hộ của kỳ; không phải chi phí vận hành.
+ */
+export const remitExamFee = (
+    remitExamFeeRequest: RemitExamFeeRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<RemitExamFee200>(
+      {url: `/api/v1/finance/exam-fees/remit`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: remitExamFeeRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getRemitExamFeeMutationOptions = <TError = BadRequestResponse | ForbiddenResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remitExamFee>>, TError,{data: RemitExamFeeRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof remitExamFee>>, TError,{data: RemitExamFeeRequest}, TContext> => {
+
+const mutationKey = ['remitExamFee'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof remitExamFee>>, {data: RemitExamFeeRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  remitExamFee(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemitExamFeeMutationResult = NonNullable<Awaited<ReturnType<typeof remitExamFee>>>
+    export type RemitExamFeeMutationBody = RemitExamFeeRequest
+    export type RemitExamFeeMutationError = BadRequestResponse | ForbiddenResponse | ConflictResponse
+
+    /**
+ * @summary Kế toán ghi nhận trung tâm đã nộp lệ phí sát hạch cho cơ
+quan quản lý — tạo EXAM_FEE_REMIT/OUT (A03 §6). Không vượt
+tổng đã thu hộ của kỳ; không phải chi phí vận hành.
+ */
+export const useRemitExamFee = <TError = BadRequestResponse | ForbiddenResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof remitExamFee>>, TError,{data: RemitExamFeeRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof remitExamFee>>,
+        TError,
+        {data: RemitExamFeeRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getRemitExamFeeMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

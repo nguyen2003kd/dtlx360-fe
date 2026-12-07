@@ -14,6 +14,11 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * graduation_fee tách khỏi exam_fee (A03 §5);
+exam_fee_remit = TT nộp cơ quan (chân chi — không tính
+vào total_disbursed vận hành, A03 §6).
+ */
 export type ReconcileLegKey = typeof ReconcileLegKey[keyof typeof ReconcileLegKey];
 
 
@@ -21,7 +26,9 @@ export type ReconcileLegKey = typeof ReconcileLegKey[keyof typeof ReconcileLegKe
 export const ReconcileLegKey = {
   submission: 'submission',
   exam_fee: 'exam_fee',
+  graduation_fee: 'graduation_fee',
   practice_yard: 'practice_yard',
   vehicle_invoice: 'vehicle_invoice',
+  exam_fee_remit: 'exam_fee_remit',
   other_out: 'other_out',
 } as const;

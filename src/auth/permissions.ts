@@ -26,6 +26,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'setting:read',
     'quota:read',
     'finance:read',
+    // A04 §5 (HDSD §19.1) — "cảnh báo được phép xem"; BE lọc
+    // aggregate-only, cảnh báo theo giao dịch vẫn cần quyền mở rộng.
+    'alert:read',
   ],
   [UserRole.DIRECTOR]: [
     'user:read',
@@ -163,12 +166,18 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'vehicle:read',
     'instructor:read',
     'quota:read',
+    // Alignment-01 (HDSD §11.4): lập phiếu nộp hồ sơ cần list khoá —
+    // BE scope về khoá có quota của chính NĐT.
+    'course:read',
     'student:read',
     'student:manage',
     'enrollment:read',
     'enrollment:write',
     'finance:read',
     'finance:write',
+    // A04 §6 (HDSD §19.2) — "HV của nhóm ở kỳ SH gần nhất";
+    // sessions/candidates scope-filter theo investor_id.
+    'exam:read',
   ],
   [UserRole.TEACHER]: [
     'setting:read',
@@ -177,9 +186,16 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'schedule:read',
     'document:read',
     'document:write',
+    // A04 §7 — "Kỳ sát hạch sắp tới" + in thẻ HV (cert/preview);
+    // endpoints đã scope-filter theo instructor_id.
+    'exam:read',
     // BC-07 §7 — đăng ký giờ tập sân (ghi) cho chính mình; tách
     // khỏi schedule:read (quyền đọc không thay quyền ghi).
     'yard:book',
+    // A03 §12–13 — GV thu hộ / khai báo nộp trong scope chính mình;
+    // xác nhận thực nhận vẫn là finance:write của kế toán.
+    'yard:collect',
+    'yard:remit',
   ],
   [UserRole.STUDENT]: [
     'enrollment:read',
@@ -190,9 +206,24 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
   ],
 };
 
-export const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set(
-  Object.values(ROLE_PERMISSIONS).flat(),
-);
+/**
+ * A03 §9 (HDSD hình 5 tr.11) — năm quyền mở rộng của OWNER, quản
+ * lý độc lập qua extra_permissions; không thuộc baseline vai trò
+ * nào nên không xuất hiện trong ROLE_PERMISSIONS. BE enforce theo
+ * endpoint; mirror này chỉ để render checkbox + ẩn menu.
+ */
+export const OWNER_EXTRA_PERMISSIONS: readonly string[] = [
+  'owner:finance_detail', // xem sổ thu chi row-level
+  'owner:salary_view', // xem lương nhân viên — module lương SCP
+  'owner:debt_view', // công nợ từng nhà đầu tư
+  'owner:approve_large', // duyệt khoản chi lớn
+  'owner:report_download', // tải báo cáo / export
+];
+
+export const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set([
+  ...Object.values(ROLE_PERMISSIONS).flat(),
+  ...OWNER_EXTRA_PERMISSIONS,
+]);
 
 /** role baseline ∪ extra_permissions (known codes only) — mirrors the
  * backend resolver; used ONLY to hide UI, never for authorization. */
@@ -226,7 +257,9 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * mock-backed; the mapping follows the module each page will query.
  */
 export const PAGE_PERMISSIONS: Record<string, readonly string[]> = {
-  workflow: ['enrollment:read'],
+  // Trang render danh sách khóa + stats — truy vấn cần course:read
+  // (enrollment:read một mình để Select rỗng + query lỗi ngầm).
+  workflow: ['course:read'],
   alerts: ['alert:read'],
   investors: ['investor:read'],
   vehicles: ['vehicle:read'],
@@ -254,11 +287,17 @@ export const PAGE_PERMISSIONS: Record<string, readonly string[]> = {
   expenses: ['finance:read'],
   transactions: ['finance:read'],
   reconcile: ['finance:read'],
-  'finance-alerts': ['alert:read'],
+  // FinanceAlertsPage gọi /finance/alerts — alert:read một mình
+  // (STUDENT/ADMIN_STAFF/DOCUMENT_STAFF) không đủ → 403.
+  'finance-alerts': ['finance:read'],
   documents: ['document:read'],
-  regulations: ['document:read'],
+  // [BUG-08] HDSD §1.2 tr.4–5: "Quy định & lộ trình" thuộc menu mọi
+  // vai trò trừ học viên — gate bằng setting:read (khớp BE, không
+  // cấp document:read cho OWNER/SYSADMIN/INVESTOR chỉ để hiện trang).
+  regulations: ['setting:read'],
   evaluations: ['enrollment:write'],
   quality: ['quality:read'],
+  'my-center': ['dashboard:read'],
   'my-group': ['investor:read'],
   'my-teaching': ['schedule:read'],
   'my-learning': ['enrollment:read'],
@@ -267,6 +306,33 @@ export const PAGE_PERMISSIONS: Record<string, readonly string[]> = {
   audit: ['audit:read'],
 };
 
+/**
+ * [BUG-07 + A03 §9] Trang tài chính row-level — mặc định trả 403
+ * với scope AggregateOnly (OWNER) nên ẩn khỏi menu. A03: OWNER
+ * được cấp quyền mở rộng tương ứng thì mở lại (BE vẫn enforce
+ * từng endpoint — map này chỉ để hiện đúng chức năng đã cấp).
+ */
+export const PAGE_AGGREGATE_OVERRIDE: Record<string, readonly string[]> = {
+  // Xem sổ thu chi row-level.
+  submissions: ['owner:finance_detail', 'owner:debt_view'],
+  transactions: ['owner:finance_detail'],
+  reconcile: ['owner:finance_detail', 'owner:debt_view'],
+  'yard-bookings': ['owner:finance_detail'],
+  // Duyệt khoản chi lớn cần xem danh sách hóa đơn chờ duyệt.
+  expenses: ['owner:finance_detail', 'owner:approve_large'],
+};
+
+export const AGGREGATE_BLOCKED_PAGES: ReadonlySet<string> = new Set(
+  Object.keys(PAGE_AGGREGATE_OVERRIDE),
+);
+
+/** OWNER (AggregateOnly) bị chặn trang row-level trừ khi giữ một
+ * trong các quyền mở rộng khai báo cho trang đó. */
+export function aggregateBlockedFor(perms: ReadonlySet<string>, page: string): boolean {
+  const overrides = PAGE_AGGREGATE_OVERRIDE[page];
+  return !!overrides && !overrides.some((p) => perms.has(p));
+}
+
 export function hasPermission(perms: ReadonlySet<string>, perm: string): boolean {
   return perms.has(perm);
 }
@@ -274,6 +340,15 @@ export function hasPermission(perms: ReadonlySet<string>, perm: string): boolean
 export function hasAnyPermission(perms: ReadonlySet<string>, required: readonly string[]): boolean {
   return required.length === 0 || required.some((p) => perms.has(p));
 }
+
+/** Trang staff-only: một số vai trò giữ quyền ghi nhưng surface là
+ * công cụ nội bộ — BE vẫn chặn theo scope, menu không nên mở đường
+ * tới các action chắc chắn 403. */
+export const PAGE_ROLE_EXCLUDE: Record<string, readonly string[]> = {
+  // INVESTOR có enrollment:write (ghi hồ sơ nhóm mình) nhưng trang
+  // đánh giá là bảng staff; SetSatisfaction chặn scope INVESTOR.
+  evaluations: ['INVESTOR'],
+};
 
 export function canAccessPage(perms: ReadonlySet<string>, page: string): boolean {
   const required = PAGE_PERMISSIONS[page];

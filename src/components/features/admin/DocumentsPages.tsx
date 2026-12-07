@@ -6,9 +6,12 @@ import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { useServerList } from '@/hooks/use-server-list';
 import { hasPermission } from '@/auth/permissions';
 import { getErrorMessage } from '@/utils/error';
+import { fetchAllFiltered } from '@/lib/fetch-all';
+import { workflowStepLabel } from '@/lib/workflow-steps';
 import { useAuthStore } from '@/stores/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,6 +24,9 @@ import {
 } from '@/api/endpoints/documents/documents';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import { useListInstructors } from '@/api/endpoints/instructors/instructors';
+import { listStudents, useListStudents, useUpdateStudent } from '@/api/endpoints/students/students';
+import { useGetSetting } from '@/api/endpoints/settings/settings';
+import type { Student } from '@/api/models';
 import { useDashboardQuality } from '@/api/endpoints/dashboard/dashboard';
 import { useListEnrollments } from '@/api/endpoints/enrollments/enrollments';
 import { useSetSatisfaction } from '@/api/endpoints/enrollments/enrollments';
@@ -30,6 +36,7 @@ import type {
   DocMetaLegalStatus,
   Enrollment,
   DocumentUploadRequestCategory,
+  QualityBreakdownRow,
 } from '@/api/models';
 import {
   DocMetaLegalStatus as Legal,
@@ -37,6 +44,7 @@ import {
 } from '@/api/models';
 import { fmtDate, fmtDateTime, CATEGORY_LABELS } from './format';
 import { LegalStatusBadge } from './common';
+import { ALLOWED_DOC_EXT, prepareDocumentFile, validateUploadFile } from './upload';
 const UPLOAD_CATEGORIES: DocumentUploadRequestCategory[] = [
   UploadCat.LESSON_PLAN,
   UploadCat.TEXTBOOK,
@@ -204,11 +212,22 @@ function UploadDialog({
       toast.error('Chọn file và nhập tên tài liệu');
       return;
     }
+    const fileErr = validateUploadFile(file.name, file.size);
+    if (fileErr) {
+      toast.error(fileErr);
+      return;
+    }
+    // Ảnh thu nhỏ trước khi lưu (HDSD §3 — tệp tài liệu ≤1,5 MB).
+    const prepared = await prepareDocumentFile(file);
+    if (!prepared || prepared.size > 1536 * 1024) {
+      toast.error('Tệp vượt quá 1,5 MB — ảnh được thu nhỏ tự động.');
+      return;
+    }
     try {
       const m = metaPatch(meta);
       await upload.mutateAsync({
         data: {
-          file,
+          file: prepared,
           category,
           title: title.trim(),
           ...(courseId ? { course_id: courseId } : {}),
@@ -238,6 +257,7 @@ function UploadDialog({
             <Input
               type="file"
               aria-label="File tài liệu"
+              accept={ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
           </Field>
@@ -722,6 +742,7 @@ export function RegulationsPage() {
         Văn bản chưa xác nhận chỉ mang tính tham khảo — trạng thái pháp lý do người quản trị đánh
         dấu, hệ thống không tự suy diễn quy định hiện hành.
       </p>
+      <EkycRoadmapPanel permissions={permissions} />
       <ServerTable
         data={query.data?.data}
         meta={query.data?.meta}
@@ -753,6 +774,257 @@ export function RegulationsPage() {
   );
 }
 
+/* [Alignment-02 §10/HDSD §18.2 tr.40-41] Lộ trình định danh điện
+   tử: countdown đọc từ settings.ekyc.roadmap (không hardcode — mốc
+   01/01/2027 trong tài liệu chỉ là tham chiếu nghiệp vụ), số + danh
+   sách học viên chưa xác thực, cập nhật trạng thái, xuất CSV theo
+   phạm vi dữ liệu của tài khoản. */
+function EkycRoadmapPanel({
+  permissions,
+}: {
+  permissions: ReadonlySet<string>;
+}) {
+  const roadmap = useGetSetting('ekyc.roadmap');
+  const canReadStudents = hasPermission(permissions, 'student:read');
+  const canManage = hasPermission(permissions, 'student:manage');
+  const unverified = useListStudents(
+    { alert: 'ekyc_unverified' as never, per_page: 100 },
+    { query: { enabled: canReadStudents } },
+  );
+  const update = useUpdateStudent();
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<Student | null>(null);
+  const [method, setMethod] = useState('');
+  const [verifiedAt, setVerifiedAt] = useState('');
+  const [note, setNote] = useState('');
+
+  const value = (roadmap.data?.data?.value ?? null) as {
+    deadline?: string;
+    source?: string;
+    note?: string;
+  } | null;
+  const configured = !!roadmap.data?.data?.configured && !!value?.deadline;
+  const daysLeft = configured
+    ? Math.ceil(
+        (new Date(value!.deadline!).getTime() - Date.now()) / 86400000,
+      )
+    : null;
+
+  const students: Student[] = unverified.data?.data ?? [];
+  const total = unverified.data?.meta?.total ?? students.length;
+
+  const exportCsv = () => {
+    const header = 'student_id,code,full_name,cccd_number,ekyc_status';
+    const rows = students.map((s) =>
+      [
+        s.id ?? '',
+        s.code ?? '',
+        `"${(s.full_name ?? '').replace(/"/g, '""')}"`,
+        s.cccd_number ?? '',
+        ((s.ekyc_info as Record<string, unknown> | undefined)?.status as string) ??
+          'UNVERIFIED',
+      ].join(','),
+    );
+    const blob = new Blob(
+      ['﻿' + [header, ...rows].join('\n')],
+      { type: 'text/csv;charset=utf-8' },
+    );
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'hoc-vien-chua-xac-thuc.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const save = () => {
+    if (!editing?.id) return;
+    update.mutate(
+      {
+        id: editing.id,
+        data: {
+          ekyc_info: {
+            status: 'VERIFIED',
+            method: method || null,
+            verified_at: verifiedAt || null,
+            note: note || null,
+          },
+        },
+      },
+      {
+        onSuccess: () => {
+          setEditing(null);
+          toast.success('Đã ghi nhận xác thực');
+          void qc.invalidateQueries({ queryKey: ['/api/v1/students'] });
+          void unverified.refetch();
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+      },
+    );
+  };
+
+  return (
+    <div className="rounded-md border p-3 space-y-2">
+      <div className="flex flex-wrap items-center gap-4">
+        <h3 className="text-sm font-semibold">
+          Lộ trình định danh điện tử
+        </h3>
+        {configured ? (
+          <>
+            <span className="text-sm">
+              Hạn: <b>{fmtDate(value!.deadline)}</b>
+            </span>
+            <span className="text-sm">
+              Còn lại:{' '}
+              <b>
+                {daysLeft! >= 0
+                  ? `${daysLeft} ngày`
+                  : `Quá hạn ${-daysLeft!} ngày`}
+              </b>
+            </span>
+            {!!value?.source && (
+              <span className="text-xs text-muted-foreground">
+                Nguồn: {value.source}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">
+            Chưa cấu hình mốc hạn (ekyc.roadmap) — chưa xác nhận
+          </span>
+        )}
+      </div>
+      {canReadStudents && (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm">
+              Học viên chưa xác thực:{' '}
+              <b>{unverified.isPending ? '…' : total}</b>
+            </span>
+            <Button
+              variant="outline"
+              onClick={exportCsv}
+              disabled={!students.length}
+            >
+              <Download className="h-4 w-4" /> Xuất danh sách (CSV)
+            </Button>
+            {/* HDSD §20.2 — sao chép toàn bộ danh sách chưa xác thực
+                (alert=ekyc_unverified), không chỉ 100 dòng đã tải. */}
+            <CopyTableButton
+              label="Sao chép bảng"
+              scope="filtered"
+              headers={['Mã HV', 'Họ tên', 'CCCD', 'Trạng thái định danh']}
+              rows={async () => {
+                const { rows, truncated } = await fetchAllFiltered((p) =>
+                  listStudents({ ...p, alert: 'ekyc_unverified' as never }),
+                );
+                if (truncated) {
+                  toast.warning('Danh sách vượt 2.000 HV — chỉ sao chép phần đầu.');
+                }
+                return rows.map((s) => [
+                  s.code ?? '',
+                  s.full_name ?? '',
+                  s.cccd_number ?? '',
+                  ((s.ekyc_info as Record<string, unknown> | undefined)?.status as string) ??
+                    'UNVERIFIED',
+                ]);
+              }}
+            />
+          </div>
+          {students.length > 0 && (
+            <div className="ops-table-scroll max-h-64 overflow-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mã HV</th>
+                    <th>Họ tên</th>
+                    <th>CCCD</th>
+                    {canManage && <th></th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((s) => (
+                    <tr key={s.id}>
+                      <td>{s.code}</td>
+                      <td>{s.full_name}</td>
+                      <td>{s.cccd_number ?? '—'}</td>
+                      {canManage && (
+                        <td>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              const ek = (s.ekyc_info ?? {}) as Record<
+                                string,
+                                unknown
+                              >;
+                              setMethod((ek.method as string) ?? '');
+                              setVerifiedAt(
+                                (ek.verified_at as string) ?? '',
+                              );
+                              setNote((ek.note as string) ?? '');
+                              setEditing(s);
+                            }}
+                          >
+                            Cập nhật
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+      {editing && (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setEditing(null)}
+          title={`Ghi xác thực — ${editing.full_name}`}
+          description="DTLX 360 chỉ ghi nhận trạng thái — không tích hợp VNeID/đầu đọc chip/nhận diện khuôn mặt."
+        >
+          <div className="grid gap-3">
+            <Field label="Phương thức xác thực" required>
+              <Select
+                value={method}
+                onChange={(e) => setMethod(e.target.value)}
+              >
+                <option value="">— Chọn —</option>
+                <option value="CHIP_READER">Đầu đọc chip</option>
+                <option value="VNEID">VNeID</option>
+                <option value="FACE_RECOGNITION">
+                  Nhận diện khuôn mặt
+                </option>
+              </Select>
+            </Field>
+            <Field label="Ngày xác thực">
+              <Input
+                type="date"
+                value={verifiedAt}
+                onChange={(e) => setVerifiedAt(e.target.value)}
+              />
+            </Field>
+            <Field label="Ghi chú">
+              <Input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setEditing(null)}>
+                Huỷ
+              </Button>
+              <Button onClick={save} disabled={update.isPending || !method}>
+                {update.isPending ? 'Đang lưu...' : 'Ghi xác thực'}
+              </Button>
+            </div>
+          </div>
+        </FormDialog>
+      )}
+    </div>
+  );
+}
+
 function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg border bg-card p-4">
@@ -764,6 +1036,44 @@ function StatTile({ label, value, sub }: { label: string; value: string; sub?: s
 }
 
 /** Quality Dashboard — tỷ lệ đạt lần đầu + hài lòng + chỉ tiêu (BC-06 §7). */
+/** Bảng breakdown chất lượng (theo khóa / theo hạng — HDSD §18.3). */
+function QualityBreakdownTable({ rows }: { rows: QualityBreakdownRow[] }) {
+  if (!rows.length)
+    return <p className="text-sm text-muted-foreground">Chưa có dữ liệu.</p>;
+  return (
+    <div className="ops-data-table">
+      <div className="ops-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Nhóm</th>
+              <th className="text-right">Lượt đầu</th>
+              <th className="text-right">Đạt</th>
+              <th className="text-right">Tỷ lệ đạt lần đầu</th>
+              <th className="text-right">Khảo sát</th>
+              <th className="text-right">Điểm TB</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key ?? r.label}>
+                <td>{r.label ?? r.key}</td>
+                <td className="text-right tabular-nums">{r.first_attempt_denom ?? 0}</td>
+                <td className="text-right tabular-nums">{r.first_attempt_pass ?? 0}</td>
+                <td className="text-right tabular-nums">{pct(r.first_attempt_pass_rate)}</td>
+                <td className="text-right tabular-nums">{r.surveyed ?? 0}</td>
+                <td className="text-right tabular-nums">
+                  {r.avg_score == null ? '—' : r.avg_score.toFixed(2)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function QualityDashboardPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -898,6 +1208,76 @@ export function QualityDashboardPage() {
             />
           </div>
 
+          {/* ORM-126/127 (HDSD §18.3 Hình 43) — GV dưới chỉ tiêu +
+          breakdown theo khóa/hạng; below_target chỉ đặt khi
+          quality.targets đã cấu hình. */}
+          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
+            Giáo viên theo chỉ tiêu
+          </h2>
+          {!r.targets_configured ? (
+            <p className="text-sm text-muted-foreground">
+              Chưa cấu hình <code>quality.targets</code> — không xếp giáo viên
+              dưới chỉ tiêu (không tự đặt ngưỡng 75% vận hành).
+            </p>
+          ) : (r.instructors ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">Chưa có dữ liệu giáo viên.</p>
+          ) : (
+            <div className="ops-data-table">
+              <div className="ops-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã GV</th>
+                      <th>Họ tên</th>
+                      <th className="text-right">Lượt đầu</th>
+                      <th className="text-right">Đạt</th>
+                      <th className="text-right">Tỷ lệ đạt lần đầu</th>
+                      <th>Chỉ tiêu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(r.instructors ?? []).map((i) => (
+                      <tr
+                        key={i.instructor_id}
+                        className={i.below_target === true ? 'bg-red-50' : undefined}
+                      >
+                        <td>{i.instructor_id?.slice(0, 8)}</td>
+                        <td>{i.instructor_name}</td>
+                        <td className="text-right tabular-nums">
+                          {i.first_attempt_denom ?? 0}
+                        </td>
+                        <td className="text-right tabular-nums">
+                          {i.first_attempt_pass ?? 0}
+                        </td>
+                        <td className="text-right tabular-nums">
+                          {pct(i.first_attempt_pass_rate)}
+                        </td>
+                        <td>
+                          {i.below_target === true ? (
+                            <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">
+                              Dưới chỉ tiêu
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Đạt</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
+            Thống kê theo khóa
+          </h2>
+          <QualityBreakdownTable rows={r.by_course ?? []} />
+          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
+            Thống kê theo hạng đào tạo
+          </h2>
+          <QualityBreakdownTable rows={r.by_license_class ?? []} />
+
           {!!r.data_limitations?.length && (
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               <p className="font-medium">Hạn chế dữ liệu</p>
@@ -928,7 +1308,7 @@ export function EvaluationsPage() {
   const columns: ServerColumn<Enrollment>[] = [
     { id: 'id', header: 'Enrollment', cell: (e) => e.id?.slice(0, 8) ?? '—' },
     { id: 'course', header: 'Khóa', cell: (e) => e.course_id?.slice(0, 8) ?? '—' },
-    { id: 'step', header: 'Bước', cell: (e) => e.workflow_step ?? '—' },
+    { id: 'step', header: 'Bước', cell: (e) => workflowStepLabel(e.workflow_step) },
     {
       id: 'sat',
       header: 'Điểm hài lòng',
