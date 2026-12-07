@@ -4,9 +4,13 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { adminPagePath } from '@/configs/app-routes';
 import { getErrorMessage } from '@/utils/error';
-import { cn } from '@/utils/utils';
+import { cn } from '@/lib/utils';
 import { useGetResourceAlerts, useListStudentAlerts } from '@/api/endpoints/alerts/alerts';
-import type { InstructorAlert, VehicleAlert } from '@/api/models';
+import { useListCourses } from '@/api/endpoints/courses/courses';
+import { workflowStepLabel } from '@/lib/workflow-steps';
+import { hasPermission } from '@/auth/permissions';
+import { useAuthStore } from '@/stores/auth';
+import type { AlertItem, InstructorAlert, VehicleAlert } from '@/api/models';
 import { StatusBadge } from './common';
 import { fmtDate } from './format';
 
@@ -190,9 +194,28 @@ const STUDENT_GROUP_LABELS: Record<string, string> = {
   retention_expired: 'Bảo lưu đã hết hạn',
 };
 
+// [Alignment-02 §11/HDSD Hình 28] MỨC: chỉ 2 mức trong tài liệu —
+// "Gấp" (đã xác nhận trên hình) và "Chú ý" (mặc định cho nhóm chưa
+// có căn cứ mức — không tự nâng hạng).
+const SEVERITY_LABELS: Record<string, [string, 'bad' | 'warn']> = {
+  GAP: ['Gấp', 'bad'],
+  CHU_Y: ['Chú ý', 'warn'],
+};
+
 /** GET /api/v1/alerts/students — cảnh báo học viên (§14 + exam-state BC-05.3). */
 function StudentAlertsSection() {
   const query = useListStudentAlerts();
+  const canReadCourse = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'course:read',
+  );
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: canReadCourse } },
+  );
+  const courseCode = new Map(
+    (courses.data?.data ?? []).map((c) => [c.id, c.code ?? c.id ?? '']),
+  );
   const data = query.data?.data;
   const summary = data?.summary ?? {};
   const groups = data?.groups ?? {};
@@ -203,8 +226,8 @@ function StudentAlertsSection() {
         <div>
           <h2 className="text-xl font-semibold">Cảnh báo học viên</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Nhóm cảnh báo theo dữ liệu thực tế — không suy diễn trạng thái vắng thi/bảo lưu khi chưa
-            có nguồn dữ liệu.
+            Nhóm cảnh báo theo dữ liệu thực tế — không suy diễn trạng thái vắng thi/bảo lưu khi
+            chưa có nguồn dữ liệu. Cảnh báo <b>Gấp</b> cần xử lý trước khi đăng ký sát hạch.
           </p>
         </div>
       </header>
@@ -240,25 +263,30 @@ function StudentAlertsSection() {
                     <h3 className="mb-2 font-semibold">
                       {STUDENT_GROUP_LABELS[key] ?? key} ({items.length})
                     </h3>
-                    {items.map((item, i) => (
-                      <Link
-                        key={`${item.enrollment_id}-${i}`}
-                        to={adminPagePath('students')}
-                        className="flex items-start gap-3 border-b py-2 last:border-none"
-                      >
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                        <div className="flex-1 text-sm">
-                          <p className="font-medium">
-                            {item.student_code ?? ''} {item.full_name}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {item.detail}
-                            {item.missing?.length ? ` — thiếu: ${item.missing.join(', ')}` : ''}
-                          </p>
-                        </div>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                      </Link>
-                    ))}
+                    <div className="ops-table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Mức</th>
+                            <th>Học viên</th>
+                            <th>Khoá</th>
+                            <th>Bước</th>
+                            <th>Nội dung</th>
+                            <th>Việc cần làm</th>
+                            <th></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {items.map((item, i) => (
+                            <StudentAlertRow
+                              key={`${item.enrollment_id}-${i}`}
+                              item={item}
+                              courseLabel={courseCode.get(item.course_id ?? '')}
+                            />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 );
               })}
@@ -267,5 +295,45 @@ function StudentAlertsSection() {
         </>
       )}
     </section>
+  );
+}
+
+function StudentAlertRow({
+  item,
+  courseLabel,
+}: {
+  item: AlertItem;
+  courseLabel?: string;
+}) {
+  const [sevLabel, sevTone] =
+    SEVERITY_LABELS[item.severity ?? 'CHU_Y'] ?? SEVERITY_LABELS.CHU_Y;
+  return (
+    <tr>
+      <td>
+        <StatusBadge label={sevLabel} tone={sevTone} />
+      </td>
+      <td className="font-medium">
+        {item.student_code} {item.full_name}
+      </td>
+      <td>{courseLabel ?? '—'}</td>
+      <td>
+        {item.workflow_step ? workflowStepLabel(item.workflow_step) : '—'}
+      </td>
+      <td className="max-w-64">
+        {item.detail}
+        {item.missing?.length ? ` — thiếu: ${item.missing.join(', ')}` : ''}
+        {item.due_date ? ` (${fmtDate(item.due_date)})` : ''}
+      </td>
+      <td className="max-w-72 text-muted-foreground">{item.action ?? '—'}</td>
+      <td>
+        {/* ORM-070: deep-link vào đúng hồ sơ học viên của cảnh báo
+            (StudentsPage mở detail qua ?student=<id>). */}
+        <Link
+          to={`${adminPagePath('students')}?student=${item.student_id}`}
+        >
+          <Button variant="outline">Hồ sơ</Button>
+        </Link>
+      </td>
+    </tr>
   );
 }

@@ -27,4 +27,9 @@ export interface ExamRetakeEntry {
   /** Phần thi PASS còn bảo lưu (< 12 tháng). */
   retained_valid?: string[];
   retained_expired?: string[];
+  /** Lệ phí thi lại dự kiến tính từ `fees.schedule` cho tổ hợp
+`parts_to_retake` (ORM-101). Vắng mặt = chưa cấu hình phí —
+KHÔNG suy ra số.
+ */
+  fee_estimate?: number;
 }

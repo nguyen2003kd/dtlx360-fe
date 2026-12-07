@@ -46,7 +46,7 @@ function errorMessage(error: unknown): string {
 export default function ChangePasswordPage() {
   const mutation = useChangePassword();
   const logout = useLogout();
-  const mustChange = useAuthStore((s) => s.session?.mustChangePassword);
+  const mustChange = useAuthStore((s) => s.user?.must_change_pwd);
   const [show, setShow] = useState<Record<string, boolean>>({});
   const {
     register,
@@ -90,7 +90,6 @@ export default function ChangePasswordPage() {
           className="pr-11"
           aria-invalid={!!errors[id]}
           aria-describedby={errors[id] ? `${id}-error` : undefined}
-          disabled={mutation.isPending}
           {...register(id)}
         />
         <button
@@ -169,7 +168,6 @@ export default function ChangePasswordPage() {
               type="button"
               variant="outline"
               className="w-full min-h-11"
-              disabled={mutation.isPending}
               onClick={() => void logout()}
             >
               <LogOut size={16} /> Đăng xuất

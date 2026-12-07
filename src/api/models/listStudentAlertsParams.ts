@@ -17,4 +17,10 @@ import type { ListStudentAlertsGroup } from './listStudentAlertsGroup';
 
 export type ListStudentAlertsParams = {
 group?: ListStudentAlertsGroup;
+/**
+ * Lọc cảnh báo của một học viên — phục vụ thẻ cảnh báo
+trong hồ sơ (ORM-054/[D] §11.3).
+
+ */
+student_id?: string;
 };

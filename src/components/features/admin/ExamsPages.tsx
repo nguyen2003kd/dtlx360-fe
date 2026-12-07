@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, Pencil, Plus, Upload } from 'lucide-react';
+import { Download, Pencil, Plus, Printer, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { CopyTableButton } from '@/components/shared/CopyTableButton';
+import { printPages, printTableHtml } from '@/lib/print';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
@@ -10,6 +12,7 @@ import { Can } from '@/auth/PermissionGuard';
 import { hasPermission } from '@/auth/permissions';
 import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/utils/error';
+import { workflowStepLabel } from '@/lib/workflow-steps';
 import { queryClient } from '@/lib/query-client';
 import { StatusBadge } from './common';
 import { fmtDate } from './format';
@@ -37,7 +40,13 @@ import {
 } from '@/api/endpoints/examination/examination';
 import { useGraduationEligibilityPreview } from '@/api/endpoints/graduation/graduation';
 import { useExamSessionFees, usePayExamFee } from '@/api/endpoints/exam-fees/exam-fees';
-import type { ExamCandidateView, ExamSession, ImportReport } from '@/api/models';
+import { useRemitExamFee } from '@/api/endpoints/finance/finance';
+import type {
+  ExamCandidateView,
+  ExamFeeRemitView,
+  ExamSession,
+  ImportReport,
+} from '@/api/models';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 export type SessionType = 'GRADUATION' | 'OFFICIAL_EXAM';
@@ -122,7 +131,8 @@ function useEnrollmentLabels(courseId?: string) {
       if (!e.id) continue;
       out.set(e.id, {
         label:
-          (stu.get(e.student_id ?? '') ?? e.id.slice(0, 8)) + ` · bước ${e.workflow_step ?? '?'}`,
+          (stu.get(e.student_id ?? '') ?? e.id.slice(0, 8)) +
+          ` · ${workflowStepLabel(e.workflow_step)}`,
         step: e.workflow_step ?? 0,
         course_id: e.course_id ?? '',
       });
@@ -289,7 +299,10 @@ function SessionFormDialog({
         </Field>
         {type === 'GRADUATION' && !editing && (
           <Field label="Khoá học" required className="col-span-2">
-            <Select value={form.course_id} onChange={(e) => set('course_id', e.target.value)}>
+            <Select
+              value={form.course_id}
+              onChange={(e) => set('course_id', e.target.value)}
+            >
               <option value="">— Chọn khoá —</option>
               {(courses.data?.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
@@ -463,8 +476,8 @@ function ResultDialog({
         </table>
         {session.session_type === 'OFFICIAL_EXAM' && (
           <p className="text-xs text-muted-foreground">
-            Thứ tự thi L→H→Đ theo catalog: một phần chỉ được ghi kết quả khi các phần trước đã đạt
-            hoặc còn bảo lưu — hệ thống kiểm tra phía server.
+            Thứ tự thi L→H→Đ theo catalog: một phần chỉ được ghi kết quả khi các phần trước đã
+            đạt hoặc còn bảo lưu — hệ thống kiểm tra phía server.
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -521,7 +534,10 @@ function ResultDialog({
 // ============================ Import card (shared pattern) ============
 
 interface ImportMutation {
-  mutateAsync: (v: { id: string; data: { file: File } }) => Promise<{ data?: ImportReport }>;
+  mutateAsync: (v: {
+    id: string;
+    data: { file: File };
+  }) => Promise<{ data?: ImportReport }>;
   isPending: boolean;
 }
 
@@ -653,6 +669,10 @@ function AddCandidateDialog({
     added?: string[];
     skipped?: { enrollment_id?: string; student_code?: string; reason?: string }[];
   } | null>(null);
+  // ORM-095 — "Thêm HV đủ điều kiện": picker mặc định chỉ liệt kê
+  // enrollment ở bước 6 (đăng ký SH) hoặc 8 (thi lại) — đúng gate BE
+  // RegisterCandidate; toggle hiện tất cả cho trường hợp đặc biệt.
+  const [showAll, setShowAll] = useState(false);
   const inSession = useMemo(
     () =>
       new Set(
@@ -665,7 +685,10 @@ function AddCandidateDialog({
   const selectable = isGrad
     ? rows.filter((r) => !inSession.has(r.enrollment_id ?? ''))
     : [...labels.entries()]
-        .filter(([id]) => !inSession.has(id))
+        .filter(
+          ([id, v]) =>
+            !inSession.has(id) && (showAll || v.step === 6 || v.step === 8),
+        )
         .map(([id, v]) => ({
           enrollment_id: id,
           student_code: v.label,
@@ -721,9 +744,19 @@ function AddCandidateDialog({
     >
       {isGrad && (
         <p className="mb-3 text-xs text-muted-foreground">
-          Điều kiện đánh giá theo 5 chỉ số + hồ sơ + sức khỏe — cùng một logic với màn Điều kiện tốt
-          nghiệp. Chọn từng học viên hoặc thêm toàn bộ đủ điều kiện.
+          Điều kiện đánh giá theo 5 chỉ số + hồ sơ + sức khỏe — cùng một logic với màn Điều kiện
+          tốt nghiệp. Chọn từng học viên hoặc thêm toàn bộ đủ điều kiện.
         </p>
+      )}
+      {!isGrad && (
+        <label className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={showAll}
+            onChange={(e) => setShowAll(e.target.checked)}
+          />
+          Hiện tất cả (mặc định chỉ HV ở bước Đăng ký sát hạch / Thi lại)
+        </label>
       )}
       {loading || (isGrad && preview.isPending) ? (
         <Loading label="Đang đánh giá điều kiện..." />
@@ -812,10 +845,17 @@ function AddCandidateDialog({
         {isGrad ? (
           <>
             <Can permission="exam:manage">
-              <Button variant="outline" onClick={() => onAddPicked(true)} disabled={bulk.isPending}>
+              <Button
+                variant="outline"
+                onClick={() => onAddPicked(true)}
+                disabled={bulk.isPending}
+              >
                 Thêm toàn bộ đủ điều kiện
               </Button>
-              <Button onClick={() => onAddPicked(false)} disabled={!picked.size || bulk.isPending}>
+              <Button
+                onClick={() => onAddPicked(false)}
+                disabled={!picked.size || bulk.isPending}
+              >
                 Thêm {picked.size} học viên đã chọn
               </Button>
             </Can>
@@ -845,6 +885,12 @@ function PayFeeDialog({
   const [method, setMethod] = useState('CASH');
   const [ref, setRef] = useState('');
   const pay = usePayExamFee();
+  const permissions = useAuthStore((s) => s.permissions);
+  const user = useAuthStore((s) => s.user);
+  // [BUG-05] Thu lệ phí cần finance:write; tài khoản scoped (INVESTOR)
+  // bị BE chặn ghi thu (exam/fees.go PayFee) → ẩn luôn nút.
+  const canCollectFee =
+    hasPermission(permissions, 'finance:write') && user?.role !== 'INVESTOR';
   const debt = (candidate?.fee_amount ?? 0) - (candidate?.fee_paid ?? 0);
 
   const submit = async () => {
@@ -890,11 +936,7 @@ function PayFeeDialog({
             <option value="TRANSFER">Chuyển khoản</option>
           </Select>
         </Field>
-        <Field
-          label="Số phiếu thu / mã GD"
-          className="col-span-2"
-          hint="Khoá chống trùng — trùng sẽ báo lỗi 409."
-        >
+        <Field label="Số phiếu thu / mã GD" className="col-span-2" hint="Khoá chống trùng — trùng sẽ báo lỗi 409.">
           <Input value={ref} onChange={(e) => setRef(e.target.value)} />
         </Field>
       </div>
@@ -902,11 +944,99 @@ function PayFeeDialog({
         <Button variant="outline" onClick={onClose}>
           Đóng
         </Button>
-        <Can permission="exam:manage">
+        {canCollectFee && (
           <Button onClick={submit} disabled={pay.isPending || !amount}>
             {pay.isPending ? 'Đang ghi...' : 'Ghi thu'}
           </Button>
-        </Can>
+        )}
+      </div>
+    </FormDialog>
+  );
+}
+
+// ============================ Remit-to-authority dialog ==============
+// A03 §6 — lệ phí sát hạch thu hộ → trung tâm nộp cơ quan quản lý
+// (EXAM_FEE_REMIT/OUT). Thu hộ ≠ doanh thu; chỉ kỳ OFFICIAL_EXAM —
+// quy tắc nộp lệ phí XTN chưa xác nhận (PENDING).
+
+function RemitExamFeeDialog({
+  session,
+  collected,
+  onClose,
+  onDone,
+}: {
+  session: ExamSession | null;
+  collected: number;
+  onClose: () => void;
+  onDone: (v: ExamFeeRemitView) => void;
+}) {
+  const [amount, setAmount] = useState('');
+  const [receiver, setReceiver] = useState('');
+  const [method, setMethod] = useState('TRANSFER');
+  const [ref, setRef] = useState('');
+  const [note, setNote] = useState('');
+  const remit = useRemitExamFee();
+
+  const submit = async () => {
+    if (!session?.id || !amount || !receiver) return;
+    try {
+      const out = await remit.mutateAsync({
+        data: {
+          session_id: session.id,
+          amount: Number(amount),
+          receiver,
+          payment_method: method as 'TRANSFER',
+          reference: ref || undefined,
+          note: note || undefined,
+        },
+      });
+      toast.success('Đã ghi nộp lệ phí cho cơ quan');
+      if (out.data) onDone(out.data);
+      void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance'] });
+      onClose();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  return (
+    <FormDialog
+      open={!!session}
+      onOpenChange={(o) => !o && onClose()}
+      title={`Nộp lệ phí cơ quan — ${session?.code ?? ''}`}
+      description="Khoản TT đã thu hộ của kỳ nộp cho cơ quan quản lý — KHÔNG phải chi vận hành; tổng nộp không vượt đã thu hộ."
+      className="max-w-md"
+    >
+      <p className="mb-3 text-sm">
+        Kỳ đã thu hộ <b>{collected.toLocaleString('vi-VN')}đ</b>
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Số tiền nộp (đ)" required>
+          <Input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="Cơ quan nhận" required hint="Sở GTVT / Tổng cục Đường bộ…">
+          <Input value={receiver} onChange={(e) => setReceiver(e.target.value)} />
+        </Field>
+        <Field label="Hình thức">
+          <Select value={method} onChange={(e) => setMethod(e.target.value)}>
+            <option value="TRANSFER">Chuyển khoản</option>
+            <option value="CASH">Tiền mặt</option>
+          </Select>
+        </Field>
+        <Field label="Số chứng từ" hint="Khoá chống trùng — trùng sẽ báo lỗi 409.">
+          <Input value={ref} onChange={(e) => setRef(e.target.value)} />
+        </Field>
+        <Field label="Ghi chú" className="col-span-2">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>
+          Đóng
+        </Button>
+        <Button onClick={() => void submit()} disabled={remit.isPending || !amount || !receiver}>
+          {remit.isPending ? 'Đang ghi...' : 'Ghi nộp cơ quan'}
+        </Button>
       </div>
     </FormDialog>
   );
@@ -921,18 +1051,28 @@ export function SessionDetail({ session }: { session: ExamSession }) {
   const retakes = useListExamRetakes(session.id ?? '', {
     query: { enabled: !isGrad },
   });
-  const fees = useExamSessionFees(session.id ?? '', { query: { enabled: !isGrad } });
   const confirm = useConfirmExamSession();
   const remove = useRemoveExamCandidate();
   const [addOpen, setAddOpen] = useState(false);
   const [resultFor, setResultFor] = useState<ExamCandidateView | null>(null);
   const [payFor, setPayFor] = useState<ExamCandidateView | null>(null);
   const [removing, setRemoving] = useState<ExamCandidateView | null>(null);
+  const [remitOpen, setRemitOpen] = useState(false);
+  const [remitView, setRemitView] = useState<ExamFeeRemitView | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [tab, setTab] = useState<'list' | 'retakes' | 'fees' | 'imports'>('list');
+  const [feeDebtOnly, setFeeDebtOnly] = useState(false);
+  const fees = useExamSessionFees(session.id ?? '', {
+    query: { enabled: tab === 'fees' },
+  });
   const [exporting, setExporting] = useState(false);
   const permissions = useAuthStore((s) => s.permissions);
+  const user = useAuthStore((s) => s.user);
   const editable = session.status === 'OPEN';
+  // [BUG-05] Thu lệ phí = finance:write (POST exam-candidates/:id/payments);
+  // INVESTOR có finance:write nhưng bị BE chặn ghi thu (scoped) → ẩn nút.
+  const canCollectFee =
+    hasPermission(permissions, 'finance:write') && user?.role !== 'INVESTOR';
 
   const onExport = async () => {
     if (!session.id || exporting) return;
@@ -1026,6 +1166,104 @@ export function SessionDetail({ session }: { session: ExamSession }) {
             <Download size={15} />
             Xuất danh sách
           </Button>
+          {/* HDSD §16: "Bấm Sao chép danh sách dự sát hạch khi cần
+              gửi danh sách." */}
+          <CopyTableButton
+            label={isGrad ? 'Sao chép danh sách' : 'Sao chép danh sách dự sát hạch'}
+            scope="filtered"
+            headers={[
+              'Mã HV',
+              'Họ tên',
+              'Khoá',
+              isGrad ? 'Điều kiện' : 'SBD',
+              'Phần thi',
+              'Lệ phí phải thu',
+              'Lệ phí đã thu',
+              'Kết quả',
+            ]}
+            rows={() =>
+              (candidates.data?.data ?? []).map((c) => [
+                c.student_code ?? '',
+                c.full_name ?? '',
+                c.course_code ?? '',
+                isGrad
+                  ? (ELIGIBILITY_LABELS[c.eligibility?.status ?? ''] ??
+                    c.eligibility?.status ??
+                    '')
+                  : (c.sbd ?? ''),
+                parseParts(c.exam_parts).map(partLabel).join(' → '),
+                c.fee_amount ?? '',
+                c.fee_paid ?? '',
+                c.result_status ? (RESULT_LABELS[c.result_status] ?? c.result_status) : '',
+              ])
+            }
+          />
+          {/* ORM-082 — báo cáo tổng hợp kỳ cho Giám đốc: thống kê
+              + danh sách kết quả, in nội bộ (không phải biểu mẫu Sở). */}
+          <Button
+            variant="outline"
+            onClick={() => {
+              const meta = [
+                session.code,
+                session.name,
+                fmtDate(session.exam_date),
+                session.location,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              const statRows = s
+                ? [
+                    ['Tổng danh sách', s.total_candidates ?? 0],
+                    ...(isGrad ? [] : [['Có SBD', s.with_sbd ?? 0]]),
+                    ['Có kết quả', s.with_result ?? 0],
+                    ['Đạt', s.pass ?? 0],
+                    ['Không đạt', s.fail ?? 0],
+                    [
+                      'Lệ phí phải thu / đã thu / còn nợ',
+                      `${(s.total_fee ?? 0).toLocaleString('vi-VN')}đ / ${(
+                        s.total_paid ?? 0
+                      ).toLocaleString('vi-VN')}đ / ${(s.total_debt ?? 0).toLocaleString(
+                        'vi-VN',
+                      )}đ`,
+                    ],
+                  ]
+                : [];
+              void printPages(
+                printTableHtml({
+                  title: `Báo cáo tổng hợp kỳ ${isGrad ? 'tốt nghiệp' : 'sát hạch'}`,
+                  subtitle: meta,
+                  headers: ['Chỉ số', 'Giá trị'],
+                  rows: statRows,
+                  draftNote: 'Bản in nội bộ — không phải biểu mẫu cơ quan quản lý',
+                }) +
+                  printTableHtml({
+                    title: 'Danh sách kết quả',
+                    subtitle: session.code ?? '',
+                    headers: [
+                      'Mã HV',
+                      'Họ tên',
+                      'Khoá',
+                      isGrad ? 'Điều kiện' : 'SBD',
+                      'Kết quả',
+                    ],
+                    rows: (candidates.data?.data ?? []).map((c) => [
+                      c.student_code ?? '',
+                      c.full_name ?? '',
+                      c.course_code ?? '',
+                      isGrad
+                        ? (ELIGIBILITY_LABELS[c.eligibility?.status ?? ''] ?? '')
+                        : (c.sbd ?? ''),
+                      c.result_status
+                        ? (RESULT_LABELS[c.result_status] ?? c.result_status)
+                        : '',
+                    ]),
+                  }),
+              );
+            }}
+          >
+            <Printer size={15} />
+            In báo cáo tổng hợp
+          </Button>
           <Can permission="exam:manage">
             <Button
               variant="outline"
@@ -1036,28 +1274,28 @@ export function SessionDetail({ session }: { session: ExamSession }) {
             </Button>
           </Can>
         </div>
-        {!isGrad && (
+        {(
           <div className="mt-3 flex gap-1 border-b">
             {(
               [
-                ['list', 'Thí sinh', true],
-                ['retakes', 'Thi lại & bảo lưu', true],
+                ['list', isGrad ? 'Học viên' : 'Thí sinh', true],
+                ['retakes', 'Thi lại & bảo lưu', !isGrad],
                 ['fees', 'Lệ phí', true],
-                ['imports', 'Import', hasPermission(permissions, 'data:import')],
+                ['imports', 'Import', !isGrad && hasPermission(permissions, 'data:import')],
               ] as const
             )
               .filter(([, , visible]) => visible)
               .map(([k, l]) => (
-                <button
-                  key={k}
-                  onClick={() => setTab(k)}
-                  className={`px-3 py-1.5 text-sm ${
-                    tab === k ? 'border-b-2 border-primary font-medium' : 'text-muted-foreground'
-                  }`}
-                >
-                  {l}
-                </button>
-              ))}
+              <button
+                key={k}
+                onClick={() => setTab(k)}
+                className={`px-3 py-1.5 text-sm ${
+                  tab === k ? 'border-b-2 border-primary font-medium' : 'text-muted-foreground'
+                }`}
+              >
+                {l}
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -1072,7 +1310,7 @@ export function SessionDetail({ session }: { session: ExamSession }) {
                   'Khoá',
                   isGrad ? 'Điều kiện' : 'SBD',
                   'Phần thi',
-                  !isGrad && 'Lệ phí',
+                  'Lệ phí',
                   'Kết quả',
                   '',
                 ]
@@ -1109,17 +1347,15 @@ export function SessionDetail({ session }: { session: ExamSession }) {
                   <td className="p-3 text-xs">
                     {parseParts(c.exam_parts).map(partLabel).join(' → ') || '—'}
                   </td>
-                  {!isGrad && (
-                    <td className="p-3 text-xs">
-                      {(c.fee_amount ?? 0).toLocaleString('vi-VN')}đ /{' '}
-                      {(c.fee_paid ?? 0).toLocaleString('vi-VN')}đ
-                      {(c.fee_amount ?? 0) > (c.fee_paid ?? 0) && (
-                        <span className="block text-amber-700">
-                          Nợ {((c.fee_amount ?? 0) - (c.fee_paid ?? 0)).toLocaleString('vi-VN')}đ
-                        </span>
-                      )}
-                    </td>
-                  )}
+                  <td className="p-3 text-xs">
+                    {(c.fee_amount ?? 0).toLocaleString('vi-VN')}đ /{' '}
+                    {(c.fee_paid ?? 0).toLocaleString('vi-VN')}đ
+                    {(c.fee_amount ?? 0) > (c.fee_paid ?? 0) && (
+                      <span className="block text-amber-700">
+                        Nợ {((c.fee_amount ?? 0) - (c.fee_paid ?? 0)).toLocaleString('vi-VN')}đ
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3">
                     {c.result_status ? (
                       <StatusBadge
@@ -1135,7 +1371,7 @@ export function SessionDetail({ session }: { session: ExamSession }) {
                       <Button variant="ghost" onClick={() => setResultFor(c)}>
                         Kết quả
                       </Button>
-                      {!isGrad && (
+                      {canCollectFee && (
                         <Button variant="ghost" onClick={() => setPayFor(c)}>
                           Thu phí
                         </Button>
@@ -1163,15 +1399,34 @@ export function SessionDetail({ session }: { session: ExamSession }) {
 
       {!isGrad && tab === 'retakes' && (
         <div className={panel}>
-          <h3 className="font-semibold">Thi lại & bảo lưu</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Thi lại & bảo lưu</h3>
+            <CopyTableButton
+              label="Sao chép danh sách thi lại"
+              scope="filtered"
+              headers={['Học viên', 'Trạng thái', 'Phần phải thi lại', 'Còn bảo lưu', 'Hết bảo lưu', 'Lệ phí dự kiến']}
+              rows={() =>
+                (retakes.data?.data ?? []).map((r) => [
+                  `${r.student_code ?? ''} ${r.full_name ?? ''}`.trim(),
+                  r.absent ? 'Vắng thi' : 'Không đạt',
+                  (r.parts_to_retake ?? []).map(partLabel).join(', '),
+                  (r.retained_valid ?? []).map(partLabel).join(', '),
+                  (r.retained_expired ?? []).map(partLabel).join(', '),
+                  r.fee_estimate != null
+                    ? `${r.fee_estimate.toLocaleString('vi-VN')}đ`
+                    : 'Chưa cấu hình phí',
+                ])
+              }
+            />
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Bảo lưu theo alerts.config.deferment_months (tài liệu giới thiệu: 12 tháng — G3 chưa xác
-            nhận). Vắng thi (ABSENT) phải thi lại toàn bộ phần đã đăng ký.
+            Bảo lưu theo alerts.config.deferment_months (tài liệu giới thiệu: 12 tháng — G3 chưa
+            xác nhận). Vắng thi (ABSENT) phải thi lại toàn bộ phần đã đăng ký.
           </p>
           <table className="mt-3 w-full text-left text-sm">
             <thead className="bg-muted">
               <tr>
-                {['Học viên', 'Trạng thái', 'Phần phải thi lại', 'Còn bảo lưu', 'Hết bảo lưu'].map(
+                {['Học viên', 'Trạng thái', 'Phần phải thi lại', 'Còn bảo lưu', 'Hết bảo lưu', 'Lệ phí dự kiến'].map(
                   (c) => (
                     <th key={c} className="whitespace-nowrap p-3">
                       {c}
@@ -1201,11 +1456,20 @@ export function SessionDetail({ session }: { session: ExamSession }) {
                   <td className="p-3 text-xs text-destructive">
                     {(r.retained_expired ?? []).map(partLabel).join(', ') || '—'}
                   </td>
+                  <td className="p-3 text-sm">
+                    {/* ORM-101 — lệ phí thi lại tính theo Cài đặt
+                        (fees.schedule); null = chưa cấu hình. */}
+                    {r.fee_estimate != null ? (
+                      `${r.fee_estimate.toLocaleString('vi-VN')}đ`
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Chưa cấu hình phí</span>
+                    )}
+                  </td>
                 </tr>
               ))}
               {!retakes.data?.data?.length && (
                 <tr>
-                  <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                  <td colSpan={6} className="p-4 text-center text-muted-foreground">
                     Không có thí sinh thi lại.
                   </td>
                 </tr>
@@ -1215,9 +1479,11 @@ export function SessionDetail({ session }: { session: ExamSession }) {
         </div>
       )}
 
-      {!isGrad && tab === 'fees' && (
+      {tab === 'fees' && (
         <div className={panel}>
-          <h3 className="font-semibold">Lệ phí sát hạch</h3>
+          <h3 className="font-semibold">
+            {isGrad ? 'Lệ phí xét tốt nghiệp' : 'Lệ phí sát hạch'}
+          </h3>
           {fees.data?.data && (
             <div className="mt-2 flex flex-wrap gap-2 text-sm">
               <StatusBadge
@@ -1234,6 +1500,47 @@ export function SessionDetail({ session }: { session: ExamSession }) {
               />
             </div>
           )}
+          {!isGrad && (
+            <div className="mt-3 rounded-md border bg-slate-50 p-3 text-sm">
+              <p className="font-medium">Nộp cơ quan quản lý</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Lệ phí sát hạch là khoản thu hộ — trung tâm nộp cho cơ quan quản
+                lý, không tính doanh thu. Tổng nộp không vượt tổng đã thu hộ của kỳ.
+              </p>
+              {remitView && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <StatusBadge
+                    label={`Đã nộp ${(remitView.remitted ?? 0).toLocaleString('vi-VN')}đ`}
+                    tone="good"
+                  />
+                  <StatusBadge
+                    label={`Còn giữ ${(remitView.outstanding ?? 0).toLocaleString('vi-VN')}đ`}
+                    tone={(remitView.outstanding ?? 0) > 0 ? 'warn' : 'muted'}
+                  />
+                </div>
+              )}
+              {canCollectFee && (
+                <Button
+                  className="mt-2"
+                  variant="outline"
+                  onClick={() => setRemitOpen(true)}
+                >
+                  Ghi nộp cơ quan
+                </Button>
+              )}
+            </div>
+          )}
+          {/* ORM-098 (HDSD §16) — lọc "Chưa đóng" chỉ hiện HV còn nợ phí. */}
+          <div className="mt-3 flex items-center gap-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={feeDebtOnly}
+                onChange={(e) => setFeeDebtOnly(e.target.checked)}
+              />
+              Chỉ hiện chưa đóng
+            </label>
+          </div>
           <table className="mt-3 w-full text-left text-sm">
             <thead className="bg-muted">
               <tr>
@@ -1245,7 +1552,9 @@ export function SessionDetail({ session }: { session: ExamSession }) {
               </tr>
             </thead>
             <tbody>
-              {(fees.data?.data?.candidates ?? []).map((f) => (
+              {(fees.data?.data?.candidates ?? [])
+                .filter((f) => !feeDebtOnly || (f.debt ?? 0) > 0)
+                .map((f) => (
                 <tr key={f.candidate_id} className="border-t">
                   <td className="p-3">
                     {f.student_code} {f.full_name}
@@ -1262,24 +1571,33 @@ export function SessionDetail({ session }: { session: ExamSession }) {
                     )}
                   </td>
                   <td className="p-3">
-                    {(f.debt ?? 0) > 0 && (
-                      <Can permission="exam:manage">
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            const c = (candidates.data?.data ?? []).find(
-                              (x) => x.id === f.candidate_id,
-                            );
-                            if (c) setPayFor(c);
-                          }}
-                        >
-                          Thu phí
-                        </Button>
-                      </Can>
+                    {(f.debt ?? 0) > 0 && canCollectFee && (
+                      <Button
+                       
+                        variant="outline"
+                        onClick={() => {
+                          const c = (candidates.data?.data ?? []).find(
+                            (x) => x.id === f.candidate_id,
+                          );
+                          if (c) setPayFor(c);
+                        }}
+                      >
+                        Thu phí
+                      </Button>
                     )}
                   </td>
                 </tr>
               ))}
+              {!fees.isPending &&
+                !(fees.data?.data?.candidates ?? []).filter(
+                  (f) => !feeDebtOnly || (f.debt ?? 0) > 0,
+                ).length && (
+                  <tr>
+                    <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                      {feeDebtOnly ? 'Không còn học viên nợ phí.' : 'Chưa có dữ liệu lệ phí.'}
+                    </td>
+                  </tr>
+                )}
             </tbody>
           </table>
         </div>
@@ -1288,8 +1606,8 @@ export function SessionDetail({ session }: { session: ExamSession }) {
       {!isGrad && tab === 'imports' && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Template nội bộ — chưa có file mẫu chính thức của Sở (NOT VERIFIED). Import kết quả dùng
-            chung validation thứ tự L→H→Đ với nhập tay; không cập nhật kỳ đã CONFIRMED.
+            Template nội bộ — chưa có file mẫu chính thức của Sở (NOT VERIFIED). Import kết quả
+            dùng chung validation thứ tự L→H→Đ với nhập tay; không cập nhật kỳ đã CONFIRMED.
           </p>
           <SessionImportCard
             title="Import số báo danh"
@@ -1316,6 +1634,13 @@ export function SessionDetail({ session }: { session: ExamSession }) {
         onClose={() => setResultFor(null)}
       />
       <PayFeeDialog key={payFor?.id ?? 'none'} candidate={payFor} onClose={() => setPayFor(null)} />
+      <RemitExamFeeDialog
+        key={remitOpen ? session.id : 'closed'}
+        session={remitOpen ? session : null}
+        collected={fees.data?.data?.total_paid ?? 0}
+        onClose={() => setRemitOpen(false)}
+        onDone={setRemitView}
+      />
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
@@ -1435,16 +1760,21 @@ export function ExamSessionsPage({
                 </p>
                 {s.location && <p className="text-muted-foreground">{s.location}</p>}
                 {s.reg_date && (
-                  <p className="text-xs text-muted-foreground">ĐK CSGT: {fmtDate(s.reg_date)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    ĐK CSGT: {fmtDate(s.reg_date)}
+                  </p>
                 )}
                 {!!s.license_classes?.length && (
                   <p className="text-xs">Hạng: {s.license_classes.join(', ')}</p>
                 )}
               </div>
               <div className="mt-3 flex gap-2">
-                <Button onClick={() => (onPick ? onPick(s) : setDetail(s))}>Mở danh sách</Button>
+                <Button onClick={() => (onPick ? onPick(s) : setDetail(s))}>
+                  Mở danh sách
+                </Button>
                 <Can permission="exam:manage">
                   <Button
+                   
                     variant="outline"
                     onClick={() => setEditing(s)}
                     disabled={s.status === 'CONFIRMED'}
@@ -1458,7 +1788,11 @@ export function ExamSessionsPage({
           ))}
         </div>
       )}
-      <SessionFormDialog type={type} session={editing} onClose={() => setEditing(null)} />
+      <SessionFormDialog
+        type={type}
+        session={editing}
+        onClose={() => setEditing(null)}
+      />
     </div>
   );
 }

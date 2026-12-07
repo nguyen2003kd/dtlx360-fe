@@ -14,7 +14,6 @@ export class ApiError extends Error {
   readonly requestId?: string;
   readonly isNetwork: boolean;
   readonly isTimeout: boolean;
-  readonly retryAfter?: string | number;
 
   constructor(init: {
     status?: number;
@@ -24,7 +23,6 @@ export class ApiError extends Error {
     requestId?: string;
     isNetwork?: boolean;
     isTimeout?: boolean;
-    retryAfter?: string | number;
   }) {
     super(init.message);
     this.name = 'ApiError';
@@ -34,7 +32,6 @@ export class ApiError extends Error {
     this.requestId = init.requestId;
     this.isNetwork = init.isNetwork ?? false;
     this.isTimeout = init.isTimeout ?? false;
-    this.retryAfter = init.retryAfter;
   }
 }
 
@@ -64,7 +61,6 @@ export function toApiError(error: unknown): ApiError {
       | undefined;
     const env = body?.error;
     const isTimeout = error.code === 'ECONNABORTED';
-    const retryAfter = error.response?.headers?.['retry-after'];
     const code =
       env?.code ||
       (status === 0 ? (isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR') : STATUS_CODES[status]) ||
@@ -77,7 +73,6 @@ export function toApiError(error: unknown): ApiError {
       requestId: env?.request_id || requestIdHeader(error.response?.headers),
       isNetwork: status === 0 && !isTimeout,
       isTimeout,
-      retryAfter: typeof retryAfter === 'string' || typeof retryAfter === 'number' ? retryAfter : undefined,
     });
   }
   return new ApiError({

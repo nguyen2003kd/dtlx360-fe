@@ -1,20 +1,24 @@
 import type { AxiosRequestConfig } from 'axios';
-import { apiClient, isPublicAuthRequest, publicApiClient } from '@/lib/axios';
+import { apiClient } from '@/lib/axios';
 import { toApiError } from '@/lib/api-error';
-import axios from 'axios';
 
+// Orval mutator: returns the raw `{data, meta}` envelope (matching the
+// generated response types) and always rejects with a normalised
+// ApiError. `options.signal` wires TanStack Query cancellation; do not
+// set a default JSON Content-Type — multipart uploads carry their own.
 export const customInstance = async <T>(
   config: AxiosRequestConfig,
   options?: AxiosRequestConfig,
 ): Promise<T> => {
-  const request = { ...config, ...options, signal: options?.signal ?? config.signal,
-    headers: { ...config.headers, ...options?.headers } };
-  const client = isPublicAuthRequest(request.url) ? publicApiClient : apiClient;
   try {
-    const response = await client.request<T>(request);
+    const response = await apiClient.request<T>({
+      ...config,
+      ...options,
+      signal: options?.signal ?? config.signal,
+      headers: { ...config.headers, ...options?.headers },
+    });
     return response.data;
   } catch (error) {
-    if (axios.isCancel(error)) throw error;
     throw toApiError(error);
   }
 };

@@ -10,6 +10,7 @@ import { Can } from '@/auth/PermissionGuard';
 import { hasPermission } from '@/auth/permissions';
 import { useServerList } from '@/hooks/use-server-list';
 import { getErrorMessage } from '@/utils/error';
+import { workflowStepLabel } from '@/lib/workflow-steps';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import {
@@ -41,6 +42,10 @@ import {
 } from '@/api/endpoints/finance/finance';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import { useListEnrollments } from '@/api/endpoints/enrollments/enrollments';
+import {
+  useListExamCandidates,
+  useListExamSessions,
+} from '@/api/endpoints/examination/examination';
 import { useListInstructors } from '@/api/endpoints/instructors/instructors';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
 import { useListVehicles } from '@/api/endpoints/vehicles/vehicles';
@@ -59,14 +64,13 @@ import type {
 } from '@/api/models';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS } from './format';
+import { escapeHtml, printPages } from '@/lib/print';
 import { downloadCsv } from './download';
+import { prepareDocumentFile } from './upload';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 
-const SUBMISSION_STATUS: Record<
-  string,
-  { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }
-> = {
+const SUBMISSION_STATUS: Record<string, { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }> = {
   PENDING: { label: 'Chưa thanh toán', tone: 'warn' },
   PARTIAL: { label: 'Thanh toán một phần', tone: 'warn' },
   PAID: { label: 'Đã thanh toán', tone: 'good' },
@@ -95,6 +99,21 @@ const SHIFTS: Record<string, string> = { SANG: 'Ca sáng (07:00)', CHIEU: 'Ca ch
 function approvalBadge(s?: string) {
   const meta = (s && INVOICE_STATUS[s]) || { label: s || '—', tone: 'muted' as const };
   return <StatusBadge label={meta.label} tone={meta.tone} />;
+}
+// A03 §8 — tầng duyệt theo spending.limits; BE chỉ fill khi
+// approval_status=PENDING. "" + tier_configured=false = thiếu
+// cấu hình → approve trả CONFIGURATION_REQUIRED.
+const TIER_LABELS: Record<string, { label: string; tone: 'warn' | 'bad' | 'muted' }> = {
+  DIRECTOR: { label: 'Chờ GĐ duyệt', tone: 'warn' },
+  OWNER: { label: 'Cần CSH duyệt', tone: 'bad' },
+  BLOCKED: { label: 'Vượt trần duyệt', tone: 'bad' },
+};
+function tierBadge(r: InvoiceView) {
+  if (r.approval_status !== 'PENDING') return null;
+  if (r.tier_configured === false)
+    return <StatusBadge label="Thiếu spending.limits" tone="warn" />;
+  const t = TIER_LABELS[r.required_tier ?? ''];
+  return t ? <StatusBadge label={t.label} tone={t.tone} /> : null;
 }
 function submissionBadge(s?: string) {
   const meta = (s && SUBMISSION_STATUS[s]) || { label: s || '—', tone: 'muted' as const };
@@ -222,9 +241,9 @@ interface SubmissionForm {
   note: string;
 }
 
-function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
-  const user = useAuthStore((s) => s.session?.user);
-  const fixedInvestor = user?.role === 'INVESTOR' ? (user?.linkedEntityId ?? '') : '';
+export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
+  const user = useAuthStore((s) => s.user);
+  const fixedInvestor = user?.role === 'INVESTOR' ? (user?.linked_entity_id ?? '') : '';
   const [form, setForm] = useState<SubmissionForm>({
     investor_id: fixedInvestor,
     course_id: '',
@@ -349,7 +368,7 @@ function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
                   onChange={() => toggleEnr(e.enrollment_id)}
                 />
                 {e.student_code} — {e.full_name}
-                <span className="text-xs text-muted-foreground">bước {e.workflow_step}</span>
+                <span className="text-xs text-muted-foreground">{workflowStepLabel(e.workflow_step)}</span>
               </label>
             ))}
             {eligible.isSuccess && !(eligible.data?.data ?? []).length && (
@@ -366,7 +385,7 @@ function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
           <p className="text-sm font-medium">Khoản thu theo biểu phí</p>
           <Button
             variant="outline"
-
+           
             onClick={() => {
               setForm((f) => ({
                 ...f,
@@ -415,9 +434,7 @@ function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
                   setForm((f) => ({
                     ...f,
                     fee_items: f.fee_items.map((x, j) =>
-                      j === i
-                        ? { ...x, quantity: Math.max(0, Math.round(Number(e.target.value))) }
-                        : x,
+                      j === i ? { ...x, quantity: Math.max(0, Math.round(Number(e.target.value))) } : x,
                     ),
                   }))
                 }
@@ -439,7 +456,7 @@ function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
             </Field>
             <Button
               variant="outline"
-
+             
               className="col-span-1"
               onClick={() => {
                 setForm((f) => ({ ...f, fee_items: f.fee_items.filter((_, j) => j !== i) }));
@@ -550,10 +567,7 @@ function SubmissionDetailDialog({
   const q = useGetSubmission(id ?? '', { query: { enabled: !!id } });
   const view = q.data?.data;
   const d = view?.details ? detailsOf(view as { details?: Record<string, unknown> }) : {};
-  const canWrite = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'finance:write',
-  );
+  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
   const outstanding = view?.outstanding ?? 0;
   return (
     <FormDialog
@@ -637,27 +651,73 @@ function SubmissionDetailDialog({
               <p className="text-xs text-muted-foreground">Chưa ghi nhận khoản thanh toán nào.</p>
             )}
           </div>
-          {canWrite && view.approval_status !== 'CANCELLED' && outstanding > 0 && (
-            <div className="flex justify-end">
-              <Button onClick={() => view && onPay(view as SubmissionView)}>
-                Ghi nhận thanh toán
-              </Button>
-            </div>
-          )}
+          <div className="flex justify-end gap-2">
+            {/* ORM-064 — in phiếu nộp (bản in nội bộ; phôi phiếu thu
+                chính thức chờ khách hàng cung cấp). */}
+            <Button
+              variant="outline"
+              onClick={() => void printPages(submissionReceiptHtml(view as SubmissionView, d))}
+            >
+              In phiếu
+            </Button>
+            {canWrite && view.approval_status !== 'CANCELLED' && outstanding > 0 && (
+              <Button onClick={() => view && onPay(view as SubmissionView)}>Ghi nhận thanh toán</Button>
+            )}
+          </div>
         </div>
       )}
     </FormDialog>
   );
 }
 
+/** Bản in phiếu nộp hồ sơ — HTML nội bộ, không phải phôi phiếu thu. */
+function submissionReceiptHtml(
+  s: SubmissionView,
+  d: ReturnType<typeof detailsOf>,
+): string {
+  const feeRows = (d.fee_items ?? [])
+    .map(
+      (f) =>
+        `<tr><td>${escapeHtml(f.fee_code ?? '')}</td><td>${escapeHtml(f.fee_name ?? '')}</td>` +
+        `<td style="text-align:right">${escapeHtml(fmtMoney(f.unit_amount))}</td>` +
+        `<td style="text-align:right">${f.quantity ?? ''}</td>` +
+        `<td style="text-align:right">${escapeHtml(fmtMoney(f.total_amount))}</td></tr>`,
+    )
+    .join('');
+  const payRows = (d.payments ?? [])
+    .map(
+      (p) =>
+        `<tr><td>${escapeHtml(fmtDate(p.paid_at))}</td>` +
+        `<td style="text-align:right">${escapeHtml(fmtMoney(p.amount))}</td>` +
+        `<td>${escapeHtml(PAYMENT_METHODS[p.payment_method ?? ''] ?? p.payment_method ?? '')}</td>` +
+        `<td>${escapeHtml(p.reference ?? '')}</td><td>${escapeHtml(p.paid_by ?? '')}</td></tr>`,
+    )
+    .join('');
+  return `<div class="print-page">
+  <p class="print-meta"><i>Bản in nội bộ — chưa phải phôi phiếu thu chính thức</i></p>
+  <h2 style="margin:0 0 8px;font-size:18px">PHIẾU NỘP HỒ SƠ ${escapeHtml(s.investor_code ?? '')}</h2>
+  <table class="print-table"><tbody>
+    <tr><td><b>Nhà đầu tư</b></td><td>${escapeHtml(`${s.investor_code ?? ''} ${s.investor_name ?? ''}`.trim())}</td></tr>
+    <tr><td><b>Ngày lập</b></td><td>${escapeHtml(fmtDateTime(s.created_at))}</td></tr>
+    <tr><td><b>Trạng thái</b></td><td>${escapeHtml(s.approval_status ?? '')}</td></tr>
+    <tr><td><b>Khóa học</b></td><td>${escapeHtml(String(d.course_code ?? '—'))}</td></tr>
+    <tr><td><b>Số hồ sơ</b></td><td>${(d.enrollment_ids ?? []).length}</td></tr>
+    <tr><td><b>Phải thu</b></td><td>${escapeHtml(fmtMoney(s.amount))}</td></tr>
+    <tr><td><b>Đã thu</b></td><td>${escapeHtml(fmtMoney(s.paid_amount))}</td></tr>
+    <tr><td><b>Còn nợ</b></td><td>${escapeHtml(fmtMoney(s.outstanding))}</td></tr>
+  </tbody></table>
+  ${feeRows ? `<h3 style="font-size:14px;margin:16px 0 4px">Khoản thu</h3><table class="print-table"><thead><tr><th>Mã phí</th><th>Tên</th><th>Đơn giá</th><th>SL</th><th>Thành tiền</th></tr></thead><tbody>${feeRows}</tbody></table>` : ''}
+  <h3 style="font-size:14px;margin:16px 0 4px">Lịch sử thanh toán</h3>
+  ${payRows ? `<table class="print-table"><thead><tr><th>Ngày</th><th>Số tiền</th><th>Phương thức</th><th>Tham chiếu</th><th>Người nộp</th></tr></thead><tbody>${payRows}</tbody></table>` : '<p class="print-meta">Chưa ghi nhận khoản thanh toán nào.</p>'}
+</div>`;
+}
+
 export function SubmissionsPage() {
-  const list = useServerList<{ status?: string; investor_id?: string; from?: string; to?: string }>(
-    {
-      perPage: 10,
-      sort: 'created_at',
-      order: 'desc',
-    },
-  );
+  const list = useServerList<{ status?: string; investor_id?: string; from?: string; to?: string }>({
+    perPage: 10,
+    sort: 'created_at',
+    order: 'desc',
+  });
   const query = useListSubmissions(list.params);
   const investors = useListInvestors({ per_page: 100 });
   const [creating, setCreating] = useState(false);
@@ -666,14 +726,8 @@ export function SubmissionsPage() {
   const [cancelling, setCancelling] = useState<SubmissionView | null>(null);
   const pay = usePaySubmission();
   const cancel = useCancelSubmission();
-  const canWrite = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'finance:write',
-  );
-  const canExport = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'data:export',
-  );
+  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
+  const canExport = hasPermission(useAuthStore((s) => s.permissions), 'data:export');
 
   const columns: ServerColumn<SubmissionView>[] = [
     {
@@ -743,7 +797,7 @@ export function SubmissionsPage() {
           {canExport && (
             <Button
               variant="outline"
-
+             
               onClick={async () => {
                 try {
                   const csv = await exportSubmissions({
@@ -875,9 +929,16 @@ export function SubmissionsPage() {
 
 // ============================ Hóa đơn phương tiện ============================
 
-function InvoiceCreateDialog({ onClose }: { onClose: () => void }) {
+export function InvoiceCreateDialog({
+  onClose,
+  vehicleId,
+}: {
+  onClose: () => void;
+  /** ORM-025 — prefill xe khi mở từ tab Bảo dưỡng trên trang Giấy tờ xe. */
+  vehicleId?: string;
+}) {
   const [form, setForm] = useState({
-    vehicle_id: '',
+    vehicle_id: vehicleId ?? '',
     kind: 'FUEL' as CreateInvoiceRequestKind,
     invoice_no: '',
     supplier: '',
@@ -918,7 +979,8 @@ function InvoiceCreateDialog({ onClose }: { onClose: () => void }) {
           payment_method: form.payment_method as 'CASH',
           paid_by: form.paid_by || undefined,
           payer: form.payer as 'CENTER',
-          liters: form.kind === 'FUEL' && form.liters !== '' ? Number(form.liters) : undefined,
+          liters:
+            form.kind === 'FUEL' && form.liters !== '' ? Number(form.liters) : undefined,
           tax_amount: form.tax_amount !== '' ? Math.round(Number(form.tax_amount)) : undefined,
           description: form.description || undefined,
         },
@@ -941,7 +1003,11 @@ function InvoiceCreateDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Field label="Xe" required>
-          <Select value={form.vehicle_id} onChange={(e) => set('vehicle_id', e.target.value)}>
+          <Select
+            value={form.vehicle_id}
+            onChange={(e) => set('vehicle_id', e.target.value)}
+            disabled={!!vehicleId}
+          >
             <option value="">— Chọn xe —</option>
             {(vehicles.data?.data ?? []).map((v) => (
               <option key={v.id} value={v.id}>
@@ -1069,24 +1135,14 @@ function InvoiceDetailDialog({
   onClose: () => void;
 }) {
   const d = invoice ? detailsOf(invoice) : {};
-  const payments = (d.payments ?? []) as {
-    amount?: number;
-    paid_at?: string;
-    payment_method?: string;
-    reference?: string;
-    paid_by?: string;
-    note?: string;
-  }[];
+  const payments = (d.payments ?? []) as { amount?: number; paid_at?: string; payment_method?: string; reference?: string; paid_by?: string; note?: string }[];
+  // A03 §8 — vết duyệt hai tầng (actor/tier/action/at).
+  const approvals = (d.approvals ?? []) as { actor_id?: string; role?: string; tier?: string; action?: string; at?: string }[];
   const fileKey = d.file_key ? String(d.file_key) : '';
-  const fileUrl = useInvoiceFileUrl(invoice?.id ?? '', {
-    query: { enabled: !!invoice?.id && !!fileKey },
-  });
+  const fileUrl = useInvoiceFileUrl(invoice?.id ?? '', { query: { enabled: !!invoice?.id && !!fileKey } });
   const upload = useUploadInvoiceFile();
   const fileRef = useRef<HTMLInputElement>(null);
-  const canWrite = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'finance:write',
-  );
+  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
   return (
     <FormDialog
       open={!!invoice}
@@ -1098,7 +1154,12 @@ function InvoiceDetailDialog({
         <div className="space-y-3 text-sm">
           <div className="grid grid-cols-2 gap-x-4">
             <DetailRow label="Loại">{INVOICE_KINDS[String(d.kind ?? '')] ?? '—'}</DetailRow>
-            <DetailRow label="Trạng thái duyệt">{approvalBadge(invoice.approval_status)}</DetailRow>
+            <DetailRow label="Trạng thái duyệt">
+              <span className="flex flex-wrap items-center gap-1">
+                {approvalBadge(invoice.approval_status)}
+                {tierBadge(invoice)}
+              </span>
+            </DetailRow>
             <DetailRow label="Nhà cung cấp">{String(d.supplier ?? '—')}</DetailRow>
             <DetailRow label="Ngày hóa đơn">{fmtDate(String(d.invoice_date ?? ''))}</DetailRow>
             <DetailRow label="Người chi">{PAYERS[String(d.payer ?? '')] ?? '—'}</DetailRow>
@@ -1112,9 +1173,7 @@ function InvoiceDetailDialog({
             <DetailRow label="Số tiền">{fmtMoney(invoice.amount)}</DetailRow>
             <DetailRow label="Đã thực chi">{fmtMoney(invoice.paid_amount)}</DetailRow>
             <DetailRow label="Còn phải chi">
-              <span
-                className={(invoice.outstanding ?? 0) > 0 ? 'font-semibold text-amber-700' : ''}
-              >
+              <span className={(invoice.outstanding ?? 0) > 0 ? 'font-semibold text-amber-700' : ''}>
                 {fmtMoney(invoice.outstanding)}
               </span>
             </DetailRow>
@@ -1150,8 +1209,14 @@ function InvoiceDetailDialog({
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f || !invoice.id) return;
+                  // Ảnh thu nhỏ trước khi lưu (HDSD §3 — ≤1,5 MB).
+                  const prepared = await prepareDocumentFile(f);
+                  if (!prepared || prepared.size > 1536 * 1024) {
+                    toast.error('Ảnh không nén được về dưới 1,5 MB.');
+                    return;
+                  }
                   try {
-                    await upload.mutateAsync({ id: invoice.id, data: { file: f } });
+                    await upload.mutateAsync({ id: invoice.id, data: { file: prepared } });
                     toast.success('Đã tải chứng từ');
                     void queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
                   } catch (err) {
@@ -1162,6 +1227,33 @@ function InvoiceDetailDialog({
               <Button variant="outline" onClick={() => fileRef.current?.click()}>
                 <Paperclip size={14} /> {fileKey ? 'Thay chứng từ' : 'Tải chứng từ'}
               </Button>
+            </div>
+          )}
+          {!!approvals.length && (
+            <div>
+              <p className="mb-1 font-medium">Vết phê duyệt (hai tầng)</p>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b text-left">
+                    <th className="p-1">Thời điểm</th>
+                    <th className="p-1">Tầng</th>
+                    <th className="p-1">Vai trò</th>
+                    <th className="p-1">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {approvals.map((a, i) => (
+                    <tr key={i} className="border-b last:border-none">
+                      <td className="p-1">{fmtDate(a.at)}</td>
+                      <td className="p-1">{a.tier === 'OWNER' ? 'Chủ sở hữu' : 'Giám đốc'}</td>
+                      <td className="p-1">{a.role ?? '—'}</td>
+                      <td className="p-1">
+                        {a.action === 'APPROVED' ? 'Đã duyệt' : 'Đã từ chối'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
           <div>
@@ -1202,13 +1294,7 @@ function InvoiceDetailDialog({
 }
 
 export function InvoicesPage() {
-  const list = useServerList<{
-    kind?: string;
-    status?: string;
-    vehicle_id?: string;
-    from?: string;
-    to?: string;
-  }>({
+  const list = useServerList<{ kind?: string; status?: string; vehicle_id?: string; from?: string; to?: string }>({
     perPage: 10,
     sort: 'created_at',
     order: 'desc',
@@ -1226,6 +1312,17 @@ export function InvoicesPage() {
   const perms = useAuthStore((s) => s.permissions);
   const canWrite = hasPermission(perms, 'finance:write');
   const canApprove = hasPermission(perms, 'finance:approve');
+  // A03 §8 — tầng OWNER chỉ owner:approve_large duyệt được
+  // (finance:approve của GĐ không đủ); tầng DIRECTOR chấp nhận
+  // cả hai quyền. BE enforce — FE chỉ ẩn nút không thẩm quyền.
+  const canApproveLarge = hasPermission(perms, 'owner:approve_large');
+  const canApproveTier = (r: InvoiceView) => {
+    if (r.approval_status !== 'PENDING') return false;
+    if (r.tier_configured === false || r.required_tier === 'BLOCKED')
+      return false;
+    if (r.required_tier === 'OWNER') return canApproveLarge;
+    return canApprove || canApproveLarge;
+  };
   const canExport = hasPermission(perms, 'data:export');
 
   const columns: ServerColumn<InvoiceView>[] = [
@@ -1243,7 +1340,9 @@ export function InvoicesPage() {
         return (
           <span>
             <b>{String(d.invoice_no ?? '—')}</b>
-            <span className="block text-xs text-muted-foreground">{String(d.supplier ?? '')}</span>
+            <span className="block text-xs text-muted-foreground">
+              {String(d.supplier ?? '')}
+            </span>
           </span>
         );
       },
@@ -1265,7 +1364,16 @@ export function InvoicesPage() {
         </span>
       ),
     },
-    { id: 'status', header: 'Duyệt', cell: (r) => approvalBadge(r.approval_status) },
+    {
+      id: 'status',
+      header: 'Duyệt',
+      cell: (r) => (
+        <span className="flex flex-wrap items-center gap-1">
+          {approvalBadge(r.approval_status)}
+          {tierBadge(r)}
+        </span>
+      ),
+    },
     {
       id: 'act',
       header: '',
@@ -1274,11 +1382,11 @@ export function InvoicesPage() {
           <Button variant="outline" onClick={() => setDetail(r)}>
             <Eye size={14} /> Chi tiết
           </Button>
-          {canApprove && r.approval_status === 'PENDING' && (
+          {canApproveTier(r) && (
             <>
               <Button
                 variant="outline"
-
+               
                 disabled={approve.isPending}
                 onClick={async () => {
                   if (!r.id) return;
@@ -1291,7 +1399,7 @@ export function InvoicesPage() {
                   }
                 }}
               >
-                Duyệt
+                {r.required_tier === 'OWNER' ? 'Duyệt (CSH)' : 'Duyệt'}
               </Button>
               <Button variant="outline" onClick={() => setRejecting(r)}>
                 Từ chối
@@ -1322,7 +1430,7 @@ export function InvoicesPage() {
           {canExport && (
             <Button
               variant="outline"
-
+             
               onClick={async () => {
                 try {
                   const csv = await exportInvoices({
@@ -1464,11 +1572,12 @@ export function InvoicesPage() {
 
 // ============================ Tập sân ============================
 
-function YardCreateDialog({ onClose }: { onClose: () => void }) {
+export function YardCreateDialog({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({
     course_id: '',
     instructor_id: '',
     vehicle_id: '',
+    exam_session_id: '',
     date: '',
     shift: 'SANG',
     hours: '1',
@@ -1478,10 +1587,35 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
   const courses = useListCourses({ per_page: 100 });
   const instructors = useListInstructors({ per_page: 100 });
   const vehicles = useListVehicles({ per_page: 100 });
+  // ORM-108 — [D] §16.1: tập sân gắn kỳ sát hạch (tuỳ chọn). Khi
+  // chọn kỳ, chỉ hiện HV là thí sinh kỳ đó và HV của GV đã chọn.
+  const sessions = useListExamSessions({ per_page: 100 });
+  const officialSessions = (sessions.data?.data ?? []).filter(
+    (s) => s.session_type === 'OFFICIAL_EXAM',
+  );
+  const sessionCands = useListExamCandidates(form.exam_session_id, {
+    query: { enabled: !!form.exam_session_id },
+  });
+  const candEnrollIds = useMemo(
+    () =>
+      new Set(
+        (sessionCands.data?.data ?? [])
+          .map((c) => c.enrollment_id)
+          .filter(Boolean) as string[],
+      ),
+    [sessionCands.data],
+  );
   const enrollments = useListEnrollments(
     { per_page: 200, ...(form.course_id ? { course_id: form.course_id } : {}) },
     { query: { enabled: !!form.course_id } },
   );
+  const enrollmentRows = (enrollments.data?.data ?? []).filter((e) => {
+    if (!form.exam_session_id) return true;
+    return (
+      (e.id ? candEnrollIds.has(e.id) : false) &&
+      e.instructor_id === form.instructor_id
+    );
+  });
   const students = useListStudents({ per_page: 500 });
   const create = useCreateYardBooking();
   const studentLabel = (e: { student_id?: string }) =>
@@ -1509,6 +1643,7 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
           shift: form.shift as 'SANG',
           hours,
           enrollment_ids: [...form.enrollment_ids],
+          exam_session_id: form.exam_session_id || undefined,
           note: form.note || undefined,
         },
       });
@@ -1546,7 +1681,10 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
           </Select>
         </Field>
         <Field label="Giáo viên" required>
-          <Select value={form.instructor_id} onChange={(e) => set('instructor_id', e.target.value)}>
+          <Select
+            value={form.instructor_id}
+            onChange={(e) => set('instructor_id', e.target.value)}
+          >
             <option value="">— Chọn GV —</option>
             {(instructors.data?.data ?? []).map((i) => (
               <option key={i.id} value={i.id}>
@@ -1587,12 +1725,37 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => set('hours', e.target.value)}
           />
         </Field>
+        <Field label="Kỳ sát hạch (tuỳ chọn)">
+          <Select
+            value={form.exam_session_id}
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                exam_session_id: e.target.value,
+                enrollment_ids: new Set(),
+              }))
+            }
+          >
+            <option value="">— Không gắn kỳ —</option>
+            {officialSessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.code} · {s.name ?? ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </div>
+      {form.exam_session_id && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Gắn kỳ sát hạch: chỉ thí sinh của kỳ là HV của GV đã chọn được đăng ký
+          (HDSD §16.1).
+        </p>
+      )}
       {form.course_id && (
         <div className="mt-4">
           <p className="mb-2 text-sm font-medium">Học viên tham gia</p>
           <div className="max-h-44 overflow-y-auto rounded-md border p-2">
-            {(enrollments.data?.data ?? []).map((e) => (
+            {enrollmentRows.map((e) => (
               <label key={e.id} className="flex items-center gap-2 px-1 py-1 text-sm">
                 <input
                   type="checkbox"
@@ -1607,11 +1770,15 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
                   }
                 />
                 {studentLabel(e)}
-                <span className="text-xs text-muted-foreground">bước {e.workflow_step}</span>
+                <span className="text-xs text-muted-foreground">{workflowStepLabel(e.workflow_step)}</span>
               </label>
             ))}
-            {enrollments.isSuccess && !(enrollments.data?.data ?? []).length && (
-              <p className="p-2 text-sm text-muted-foreground">Khóa chưa có học viên ghi danh.</p>
+            {enrollments.isSuccess && !enrollmentRows.length && (
+              <p className="p-2 text-sm text-muted-foreground">
+                {form.exam_session_id
+                  ? 'Không có thí sinh của kỳ là HV của GV này.'
+                  : 'Khóa chưa có học viên ghi danh.'}
+              </p>
             )}
           </div>
         </div>
@@ -1631,27 +1798,22 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function YardDetailDialog({
-  booking,
-  onClose,
-}: {
-  booking: YardBookingView | null;
-  onClose: () => void;
-}) {
-  const q = useGetYardBooking(booking?.schedule_id ?? '', {
-    query: { enabled: !!booking?.schedule_id },
-  });
+export function YardDetailDialog({ booking, onClose }: { booking: YardBookingView | null; onClose: () => void }) {
+  const q = useGetYardBooking(booking?.schedule_id ?? '', { query: { enabled: !!booking?.schedule_id } });
   const view = q.data?.data ?? booking;
   const collect = useCollectYardFee();
   const remit = useRemitYardFee();
-  const [payingPart, setPayingPart] = useState<{
-    p: YardParticipantView;
-    mode: 'collect' | 'remit';
-  } | null>(null);
-  const canWrite = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'finance:write',
-  );
+  const [payingPart, setPayingPart] = useState<{ p: YardParticipantView; mode: 'collect' | 'remit' } | null>(null);
+  // A03 §12–13: staff dùng finance:write; GV dùng quyền chuyên biệt
+  // yard:collect / yard:remit trong scope chính mình (BE vẫn chặn
+  // thao tác ngoài scope — FE chỉ hiện nút theo quyền).
+  const perms = useAuthStore((s) => s.permissions);
+  const canCollect =
+    hasPermission(perms, 'finance:write') || hasPermission(perms, 'yard:collect');
+  const canRemit =
+    hasPermission(perms, 'finance:write') || hasPermission(perms, 'yard:remit');
+  const isTeacher = useAuthStore((s) => s.user?.role === 'TEACHER');
+  const canWrite = canCollect || canRemit;
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: getListYardBookingsQueryKey() });
     void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/practice-yard/summary'] });
@@ -1670,7 +1832,9 @@ function YardDetailDialog({
       className="max-w-4xl"
     >
       <p className="mb-3 text-xs text-muted-foreground">
-        3 chặng: HV phải trả → GV thu hộ (GV giữ) → GV nộp trung tâm (thực thu).
+        3 chặng: HV phải trả → GV thu hộ (GV giữ) → GV nộp trung tâm. GV khai báo
+        nộp = chờ kế toán xác nhận (chưa thực thu); chỉ khoản đã xác nhận mới tính
+        thực thu.
       </p>
       <table className="w-full text-sm">
         <thead>
@@ -1679,6 +1843,7 @@ function YardDetailDialog({
             <th className="p-2 text-right">Phải trả</th>
             <th className="p-2 text-right">GV đã thu</th>
             <th className="p-2 text-right">Đã nộp TT</th>
+            <th className="p-2 text-right">Chờ XN</th>
             <th className="p-2 text-right">Nợ HV</th>
             <th className="p-2 text-right">GV còn giữ</th>
             {canWrite && <th className="p-2" />}
@@ -1694,6 +1859,11 @@ function YardDetailDialog({
               <td className="p-2 text-right">{fmtMoney(p.collected)}</td>
               <td className="p-2 text-right">{fmtMoney(p.remitted)}</td>
               <td className="p-2 text-right">
+                <span className={(p.remitted_pending ?? 0) > 0 ? 'font-medium text-blue-700' : ''}>
+                  {fmtMoney(p.remitted_pending)}
+                </span>
+              </td>
+              <td className="p-2 text-right">
                 <span className={(p.student_debt ?? 0) > 0 ? 'font-medium text-amber-700' : ''}>
                   {fmtMoney(p.student_debt)}
                 </span>
@@ -1706,22 +1876,22 @@ function YardDetailDialog({
               {canWrite && (
                 <td className="p-2">
                   <div className="flex gap-1">
-                    {(p.student_debt ?? 0) > 0 && (
+                    {(p.student_debt ?? 0) > 0 && canCollect && (
                       <Button
                         variant="outline"
-
+                       
                         onClick={() => setPayingPart({ p, mode: 'collect' })}
                       >
                         Thu hộ
                       </Button>
                     )}
-                    {(p.instructor_debt ?? 0) > 0 && (
+                    {(p.instructor_debt ?? 0) > 0 && canRemit && (
                       <Button
                         variant="outline"
-
+                       
                         onClick={() => setPayingPart({ p, mode: 'remit' })}
                       >
-                        Nộp TT
+                        {isTeacher ? 'Khai báo nộp' : 'Ghi nhận nộp'}
                       </Button>
                     )}
                   </div>
@@ -1744,12 +1914,14 @@ function YardDetailDialog({
         title={
           payingPart?.mode === 'collect'
             ? `GV thu hộ — ${payingPart?.p.student_code} (nợ ${fmtMoney(payingPart?.p.student_debt)})`
-            : `Nộp trung tâm — ${payingPart?.p.student_code} (GV giữ ${fmtMoney(payingPart?.p.instructor_debt)})`
+            : `${isTeacher ? 'Khai báo nộp' : 'Ghi nhận nộp'} trung tâm — ${payingPart?.p.student_code} (GV giữ ${fmtMoney(payingPart?.p.instructor_debt)})`
         }
         hint={
           payingPart?.mode === 'collect'
             ? 'Tiền GV thu từ học viên — chưa phải thực thu của trung tâm.'
-            : 'Ghi PRACTICE_FEE — chỉ khoản nộp TT mới tính thực thu.'
+            : isTeacher
+              ? 'Khai báo đã nộp — kế toán xác nhận mới tính thực thu (PRACTICE_FEE chờ duyệt).'
+              : 'Ghi nhận trực tiếp — tính thực thu ngay (PRACTICE_FEE).'
         }
         onSubmit={async (v) => {
           if (!payingPart?.p.participant_id) return;
@@ -1758,7 +1930,13 @@ function YardDetailDialog({
             id: payingPart.p.participant_id,
             data: { ...v, payment_method: v.payment_method as 'CASH' },
           });
-          toast.success(payingPart.mode === 'collect' ? 'Đã ghi thu hộ' : 'Đã ghi nộp trung tâm');
+          toast.success(
+            payingPart.mode === 'collect'
+              ? 'Đã ghi thu hộ'
+              : isTeacher
+                ? 'Đã khai báo nộp — chờ kế toán xác nhận'
+                : 'Đã ghi nộp trung tâm',
+          );
           invalidate();
         }}
       />
@@ -1767,12 +1945,7 @@ function YardDetailDialog({
 }
 
 export function YardBookingsPage() {
-  const list = useServerList<{
-    course_id?: string;
-    instructor_id?: string;
-    from?: string;
-    to?: string;
-  }>({
+  const list = useServerList<{ course_id?: string; instructor_id?: string; from?: string; to?: string }>({
     perPage: 10,
   });
   const query = useListYardBookings(list.params);
@@ -1835,11 +2008,12 @@ export function YardBookingsPage() {
           </Button>
         </Can>
       </div>
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
         {[
           ['Phải thu', s?.expected],
           ['GV đã thu hộ', s?.collected],
           ['Đã nộp TT (thực thu)', s?.remitted],
+          ['Chờ XN nộp', (s?.remitted_declared ?? 0) - (s?.remitted ?? 0)],
           ['HV còn nợ', s?.student_debt],
           ['GV còn giữ', s?.instructor_debt],
         ].map(([label, v]) => (

@@ -1,58 +1,42 @@
 import { create } from 'zustand';
-import type { AuthSession, AuthTokens, AuthUser } from '@/types/auth';
-
+import type { User } from '@/api/models';
 import { resolvePermissions } from '@/auth/permissions';
 
-export type SessionEndReason = 'logged_out' | 'expired' | 'password_changed' | 'account_disabled' | 'server_unavailable';
+export type AuthStatus = 'initializing' | 'authenticated' | 'unauthenticated';
+export type SessionEndReason =
+  'logged_out' | 'expired' | 'password_changed' | 'account_disabled' | 'server_unavailable';
 
 interface AuthState {
+  status: AuthStatus;
+  user: User | null;
+  /** Effective permissions (role baseline ∪ extra_permissions) — UI only. */
   permissions: ReadonlySet<string>;
   sessionEndReason: SessionEndReason | null;
-  session: AuthSession | null;
-  sessionVersion: number;
-  setSession: (session: AuthSession) => void;
-  rotateTokens: (version: number, tokens: AuthTokens) => boolean;
-  requirePasswordChange: (version: number) => void;
-  updateProfile: (version: number, user: AuthUser, mustChangePassword: boolean) => boolean;
-  resetStore: (reason?: SessionEndReason) => void;
+  setAuthenticated: (user: User) => void;
+  setUnauthenticated: (reason?: SessionEndReason) => void;
+  /** Raised when an API call hits 403 PASSWORD_CHANGE_REQUIRED mid-session. */
+  markPasswordChangeRequired: () => void;
 }
 
-// Keep credentials in memory. A version identifies a login, not a token rotation.
-export const useAuthStore = create<AuthState>((set, get) => ({
-  session: null,
+export const useAuthStore = create<AuthState>((set) => ({
+  status: 'initializing',
+  user: null,
   permissions: new Set<string>(),
   sessionEndReason: null,
-  sessionVersion: 0,
-  setSession: (session) =>
-    set((state) => ({
-      session,
-      permissions: resolvePermissions(session.user),
+  setAuthenticated: (user) =>
+    set({
+      status: 'authenticated',
+      user,
+      permissions: resolvePermissions(user.role, user.extra_permissions),
       sessionEndReason: null,
-      sessionVersion: state.sessionVersion + 1,
-    })),
-  rotateTokens: (version, tokens) => {
-    const { session, sessionVersion } = get();
-    if (!session || version !== sessionVersion) return false;
-    set({ session: { ...session, ...tokens } });
-    return true;
-  },
-  updateProfile: (version, user, mustChangePassword) => {
-    const { session, sessionVersion } = get();
-    if (!session || sessionVersion !== version || session.user?.id !== user.id) return false;
-    set({ session: { ...session, user, mustChangePassword }, permissions: resolvePermissions(user) });
-    return true;
-  },
-  requirePasswordChange: (version) => {
-    const { session, sessionVersion } = get();
-    if (session && version === sessionVersion && !session.mustChangePassword) {
-      set({ session: { ...session, mustChangePassword: true } });
-    }
-  },
-  resetStore: (reason) =>
-    set((state) => ({
-      session: null,
+    }),
+  setUnauthenticated: (reason?: SessionEndReason) =>
+    set({
+      status: 'unauthenticated',
+      user: null,
       permissions: new Set<string>(),
       sessionEndReason: reason ?? null,
-      sessionVersion: state.sessionVersion + 1,
-    })),
+    }),
+  markPasswordChangeRequired: () =>
+    set((state) => (state.user ? { user: { ...state.user, must_change_pwd: true } } : state)),
 }));

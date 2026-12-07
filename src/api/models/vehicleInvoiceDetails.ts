@@ -16,6 +16,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 import type { VehicleInvoiceDetailsKind } from './vehicleInvoiceDetailsKind';
 import type { VehicleInvoiceDetailsPayer } from './vehicleInvoiceDetailsPayer';
 import type { PaymentEntry } from './paymentEntry';
+import type { ApprovalEntry } from './approvalEntry';
 
 export interface VehicleInvoiceDetails {
   kind?: VehicleInvoiceDetailsKind;
@@ -35,4 +36,7 @@ export interface VehicleInvoiceDetails {
   /** lịch sử THỰC CHI — APPROVED ≠ đã trả (BC-05 §8) */
   payments?: PaymentEntry[];
   reject_reason?: string;
+  /** vết duyệt hai tầng (A03 §8) — ai duyệt, ở tầng nào,
+lúc nào; ngoài audit_logs. */
+  approvals?: ApprovalEntry[];
 }

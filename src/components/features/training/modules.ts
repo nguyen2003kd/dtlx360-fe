@@ -247,6 +247,7 @@ export const NAV_GROUPS = [
   {
     title: 'Cổng của tôi',
     items: [
+      ['my-center', 'Tổng quan CSH'],
       ['my-group', 'Nhóm của tôi (NĐT)'],
       ['my-teaching', 'Cổng giáo viên'],
       ['my-learning', 'Cổng học viên'],
@@ -319,7 +320,7 @@ export const NAV_GROUPS = [
     items: [
       ['accounts', 'Tài khoản và phân quyền'],
       ['settings', 'Cài đặt'],
-      ['audit', 'Nhật ký thử nghiệm'],
+      ['audit', 'Nhật ký hoạt động'],
       ['roadmap', 'Phạm vi còn lại'],
     ],
   },

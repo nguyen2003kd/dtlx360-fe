@@ -35,4 +35,14 @@ export interface Investor {
   note?: string | null;
   created_at?: string;
   updated_at?: string;
+  /** Tổng xe của NĐT (list-only). */
+  vehicles_total?: number;
+  /** Xe còn hạn giấy phép (list-only). */
+  vehicles_permit_valid?: number;
+  /** Xe hết hạn giấy phép (list-only). */
+  vehicles_permit_expired?: number;
+  /** Số giáo viên đang dạy (list-only). */
+  instructors_active?: number;
+  /** Điểm lưu lượng theo công thức hiện hành (list-only). */
+  quota_points?: number;
 }

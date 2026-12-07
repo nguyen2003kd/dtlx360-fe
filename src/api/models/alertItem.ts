@@ -13,6 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { AlertItemSeverity } from './alertItemSeverity';
 
 export interface AlertItem {
   enrollment_id?: string;
@@ -20,6 +21,14 @@ export interface AlertItem {
   student_code?: string;
   full_name?: string;
   course_id?: string;
+  /** Mức cảnh báo (Hình 28): GAP = Gấp (cần xử lý trước khi
+đăng ký sát hạch); CHU_Y = Chú ý.
+ */
+  severity?: AlertItemSeverity;
+  /** Cột "Việc cần làm" — hành động gợi ý cho nhóm cảnh báo. */
+  action?: string;
+  /** Bước quy trình 9 bước của ghi danh liên quan. */
+  workflow_step?: number;
   detail?: string;
   missing?: string[];
   due_date?: string;

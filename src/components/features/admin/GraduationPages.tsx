@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Eye, FileSpreadsheet, Printer } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Download, Eye, FileSpreadsheet, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
@@ -7,19 +8,36 @@ import { FormDialog } from '@/components/shared/FormDialog';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Can } from '@/auth/PermissionGuard';
+import { hasPermission } from '@/auth/permissions';
+import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
 import { StatusBadge, DetailRow } from './common';
+import { WORKFLOW_STEP_LABELS } from '@/lib/workflow-steps';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import { useCourseGraduationEligibility } from '@/api/endpoints/graduation/graduation';
 import {
+  certPreview,
+  printCertificate,
   usePreviewReport2,
   useSubmitReport2,
   useListCertificates,
   useCertPreview,
   usePrintCertificate,
 } from '@/api/endpoints/report2/report2';
-import type { CertificateView } from '@/api/models';
+import {
+  downloadEnrollmentDocument,
+  useGetEnrollmentDossierStatus,
+} from '@/api/endpoints/enrollments/enrollments';
+import { customInstance } from '@/api/mutator/custom-instance';
+import {
+  printPages,
+  printTableHtml,
+  escapeHtml as escapeHtmlShared,
+  studentCardPageHtml,
+} from '@/lib/print';
+import { CopyTableButton } from '@/components/shared/CopyTableButton';
+import type { CertificateView, CertPrintView } from '@/api/models';
 import { ExamSessionsPage, SessionDetail } from './ExamsPages';
 import type { ExamSession } from '@/api/models';
 
@@ -35,17 +53,9 @@ const ELIGIBILITY_TONE: Record<string, 'good' | 'bad' | 'warn' | 'muted'> = {
   INELIGIBLE: 'bad',
   UNDETERMINED: 'warn',
 };
-const STEP_LABELS: Record<number, string> = {
-  1: 'Tiếp nhận',
-  2: 'Hồ sơ',
-  3: 'Lý thuyết',
-  4: 'Thực hành',
-  5: 'Xét tốt nghiệp',
-  6: 'Chờ sát hạch',
-  7: 'Sát hạch',
-  8: 'Thi lại',
-  9: 'Hoàn thành',
-};
+const STEP_LABELS: Record<number, string> = Object.fromEntries(
+  WORKFLOW_STEP_LABELS.map((l, i) => [i + 1, l]),
+);
 
 function useCoursePicker() {
   const courses = useListCourses({ per_page: 100 });
@@ -204,7 +214,38 @@ export function Report2Page() {
   const q = usePreviewReport2(courseId, { query: { enabled: !!courseId } });
   const submit = useSubmitReport2();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // ORM-085/§14: lập BC2 theo HV được chọn — tick từng HV hoặc cả khoá.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setSelected(new Set());
+  }, [courseId]);
   const d = q.data?.data;
+  const eligibleIds = (d?.entries ?? [])
+    .filter((e) => e.eligible && e.enrollment_id)
+    .map((e) => e.enrollment_id as string);
+  const toggle = (id: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  const selectedCount = [...selected].filter((id) =>
+    eligibleIds.includes(id),
+  ).length;
+  const permissions = useAuthStore((s) => s.permissions);
+  const user = useAuthStore((s) => s.user);
+  // [BUG-06] "Ghi nhận đã lập BC2" = việc nhân sự trung tâm — route
+  // chấp enrollment:write hoặc report:approve, BE chặn tài khoản
+  // scoped (SubmitReport2). Nút ẩn với INVESTOR/GV/HV/OWNER.
+  const SCOPED = new Set(['INVESTOR', 'TEACHER', 'STUDENT', 'OWNER']);
+  const canMarkReport2 =
+    (hasPermission(permissions, 'enrollment:write') ||
+      hasPermission(permissions, 'report:approve')) &&
+    !SCOPED.has(user?.role ?? '');
 
   return (
     <div className="space-y-4">
@@ -221,23 +262,103 @@ export function Report2Page() {
       <div className={panel}>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-72">{picker}</div>
+          {d && canMarkReport2 && eligibleIds.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                setSelected(
+                  selectedCount === eligibleIds.length
+                    ? new Set()
+                    : new Set(eligibleIds),
+                )
+              }
+            >
+              {selectedCount === eligibleIds.length
+                ? 'Bỏ chọn tất cả'
+                : 'Chọn cả khoá'}
+            </Button>
+          )}
+          {d && canMarkReport2 && (
+            <Button
+              variant="outline"
+              onClick={() => setConfirmOpen(true)}
+              disabled={submit.isPending || selectedCount === 0}
+            >
+              <FileSpreadsheet size={15} />
+              {`Ghi nhận đã lập BC2 (${selectedCount})`}
+            </Button>
+          )}
           {d && (
-            <Can permission="exam:manage">
+            <>
+              {/* HDSD §15.2/§20.2 — In + Sao chép BC2; bản in nội bộ,
+              không phải biểu mẫu pháp lý của Sở. */}
+              <CopyTableButton
+                label="Sao chép bảng BC2"
+                scope="filtered"
+                headers={[
+                  'Học viên',
+                  'Số CC',
+                  'Đã TN',
+                  'Sức khoẻ',
+                  'eKYC',
+                  'Hồ sơ thiếu',
+                  'Đã gửi',
+                  'ĐK đưa BC2',
+                ]}
+                rows={() =>
+                  (d.entries ?? []).map((e) => [
+                    `${e.student_code ?? ''} ${e.full_name ?? ''}`.trim(),
+                    e.cert_no ?? '',
+                    e.graduated ? 'Đã TN' : 'Chưa',
+                    e.health_expired ? 'Hết hạn' : 'Còn hạn',
+                    e.ekyc_missing ? 'Thiếu' : 'Đủ',
+                    (e.missing ?? []).join(', '),
+                    e.sent ? 'Đã gửi' : 'Chưa gửi',
+                    e.eligible ? 'Đưa vào' : 'Không',
+                  ])
+                }
+              />
               <Button
                 variant="outline"
-                onClick={() => setConfirmOpen(true)}
-                disabled={submit.isPending || !(d.eligible_count ?? 0)}
+                onClick={() =>
+                  void printPages(
+                    printTableHtml({
+                      title: 'Báo cáo 2 — danh sách tốt nghiệp',
+                      subtitle: `Khoá ${courseId.slice(0, 8)} · ${d.total ?? 0} học viên · ${d.sent_count ?? 0} đã gửi`,
+                      headers: [
+                        'Học viên',
+                        'Số CC',
+                        'Đã TN',
+                        'Sức khoẻ',
+                        'eKYC',
+                        'Hồ sơ thiếu',
+                        'Đã gửi',
+                      ],
+                      rows: (d.entries ?? []).map((e) => [
+                        `${e.student_code ?? ''} ${e.full_name ?? ''}`.trim(),
+                        e.cert_no ?? '',
+                        e.graduated ? 'Đã TN' : 'Chưa',
+                        e.health_expired ? 'Hết hạn' : 'Còn hạn',
+                        e.ekyc_missing ? 'Thiếu' : 'Đủ',
+                        (e.missing ?? []).join(', '),
+                        e.sent ? 'Đã gửi' : 'Chưa gửi',
+                      ]),
+                      draftNote: 'Bản in nội bộ — không phải biểu mẫu pháp lý của Sở.',
+                    }),
+                  )
+                }
               >
-                <FileSpreadsheet size={15} />
-                Ghi nhận đã lập BC2
+                <Printer size={15} />
+                In
               </Button>
-            </Can>
+            </>
           )}
         </div>
         {d && (
           <div className="mt-3 flex flex-wrap gap-2">
             <StatusBadge label={`${d.total ?? 0} học viên`} tone="muted" />
             <StatusBadge label={`${d.eligible_count ?? 0} đưa vào BC2`} tone="good" />
+            <StatusBadge label={`${selectedCount} đã chọn`} tone="muted" />
             <StatusBadge label={`${d.sent_count ?? 0} đã gửi`} tone="warn" />
           </div>
         )}
@@ -258,6 +379,7 @@ export function Report2Page() {
               <thead className="bg-muted">
                 <tr>
                   {[
+                    ...(canMarkReport2 ? ['Chọn'] : []),
                     'Học viên',
                     'Số CC',
                     'Đã TN',
@@ -276,6 +398,22 @@ export function Report2Page() {
               <tbody>
                 {(d?.entries ?? []).map((e) => (
                   <tr key={e.enrollment_id} className="border-t">
+                    {canMarkReport2 && (
+                      <td className="p-3">
+                        {e.eligible && e.enrollment_id ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn ${e.student_code}`}
+                            checked={selected.has(e.enrollment_id)}
+                            onChange={(ev) =>
+                              toggle(e.enrollment_id as string, ev.target.checked)
+                            }
+                          />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    )}
                     <td className="p-3">
                       <p className="font-medium">{e.student_code}</p>
                       <p className="text-xs text-muted-foreground">{e.full_name}</p>
@@ -314,7 +452,7 @@ export function Report2Page() {
                 ))}
                 {!d?.entries?.length && (
                   <tr>
-                    <td colSpan={8} className="p-6 text-center text-muted-foreground">
+                    <td colSpan={9} className="p-6 text-center text-muted-foreground">
                       Khoá chưa có học viên.
                     </td>
                   </tr>
@@ -328,13 +466,21 @@ export function Report2Page() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Ghi nhận đã lập Báo cáo 2?"
-        description="Đánh dấu các học viên đủ điều kiện của khoá là đã lập BC2 (sent). Không tự gửi Sở — việc nộp hồ sơ theo quy trình riêng."
+        description={`Đánh dấu ${selectedCount} học viên đã chọn là đã lập BC2 (sent). Không tự gửi Sở — việc nộp hồ sơ theo quy trình riêng.`}
         pending={submit.isPending}
         onConfirm={async () => {
           try {
-            await submit.mutateAsync({ id: courseId });
+            await submit.mutateAsync({
+              id: courseId,
+              data: {
+                enrollment_ids: [...selected].filter((id) =>
+                  eligibleIds.includes(id),
+                ),
+              },
+            });
             toast.success('Đã ghi nhận Báo cáo 2');
             setConfirmOpen(false);
+            setSelected(new Set());
             void q.refetch();
           } catch (err) {
             toast.error(getErrorMessage(err));
@@ -451,15 +597,405 @@ function CertPrintDialog({
   );
 }
 
+// ===================== §15: in hàng loạt / thẻ / hồ sơ học =====================
+
+// printPages/escapeHtml — shared lib (src/lib/print.ts); mỗi
+// `.print-page` = 1 học viên — "mỗi trang một học viên" (§15.3).
+const escapeHtml = (v: string | undefined | null) => escapeHtmlShared(v ?? '');
+
+function certPageHtml(d: CertPrintView): string {
+  return `<div class="print-page">
+  <h2 style="margin:0 0 4px">CHỨNG CHỈ HOÀN THÀNH KHOÁ ĐÀO TẠO</h2>
+  <p style="margin:0 0 16px;color:#666">Bản in nội bộ — chưa phải phôi chứng chỉ chính thức</p>
+  <table style="font-size:14px;line-height:1.8">
+    <tr><td style="padding-right:24px;color:#666">Học viên</td><td><b>${escapeHtml(d.student_code)} — ${escapeHtml(d.full_name)}</b></td></tr>
+    <tr><td style="padding-right:24px;color:#666">CCCD</td><td>${escapeHtml(d.cccd_number ?? '—')}</td></tr>
+    <tr><td style="padding-right:24px;color:#666">Hạng đào tạo</td><td>${escapeHtml(d.license_class ?? '—')}</td></tr>
+    <tr><td style="padding-right:24px;color:#666">Số chứng chỉ</td><td><b>${escapeHtml(d.cert_no ?? 'Chưa cấp')}</b></td></tr>
+  </table>
+</div>`;
+}
+
+
+
+// BatchCertDialog — "Đánh dấu học viên → In chứng chỉ đã chọn"
+// (§15.3). Mỗi HV một tx riêng qua printCertificate: đã cấp → in
+// lại số cũ; chưa cấp → nhập số từng HV (không tự sinh quy tắc số).
+function BatchCertDialog({
+  certs,
+  onClose,
+}: {
+  certs: CertificateView[];
+  onClose: () => void;
+}) {
+  const ids = certs.map((c) => c.enrollment_id ?? '').filter(Boolean);
+  const previews = useQuery({
+    queryKey: ['cert-previews', ...ids],
+    queryFn: () => Promise.all(ids.map((id) => certPreview(id))),
+    enabled: ids.length > 0,
+  });
+  const [certNos, setCertNos] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const rows = previews.data?.map((r) => r.data) ?? [];
+  const allReady =
+    rows.length > 0 &&
+    rows.every(
+      (d) =>
+        d?.graduated &&
+        (d.cert_no || (certNos[d.enrollment_id ?? ''] ?? '').trim()),
+    );
+
+  const run = async () => {
+    setBusy(true);
+    const errs: Record<string, string> = {};
+    const printed: CertPrintView[] = [];
+    for (const d of rows) {
+      if (!d?.enrollment_id) continue;
+      try {
+        const resp = await printCertificate(d.enrollment_id, {
+          cert_no: d.cert_no ? undefined : certNos[d.enrollment_id],
+        });
+        if (resp.data) printed.push(resp.data);
+      } catch (err) {
+        errs[d.enrollment_id] = getErrorMessage(err);
+      }
+    }
+    setErrors(errs);
+    setBusy(false);
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/courses'] });
+    if (printed.length) {
+      await printPages(printed.map(certPageHtml).join('\n'));
+    }
+    if (!Object.keys(errs).length) {
+      toast.success(`Đã in ${printed.length} chứng chỉ`);
+      onClose();
+    } else {
+      toast.error(`${Object.keys(errs).length} học viên lỗi — xem chi tiết`);
+    }
+  };
+
+  return (
+    <FormDialog
+      open={certs.length > 0}
+      onOpenChange={(o) => !o && onClose()}
+      title={`In chứng chỉ đã chọn (${certs.length} học viên)`}
+      className="max-w-3xl"
+    >
+      {previews.isPending ? (
+        <Loading label="Đang tải dữ liệu in..." />
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            Số chứng chỉ cấp khi in lần đầu — nhập số cho từng học viên chưa cấp; in lại dùng số
+            cũ. Mỗi học viên một trang.
+          </p>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted">
+              <tr>
+                {['Học viên', 'Hạng', 'Số chứng chỉ', ''].map((c) => (
+                  <th key={c} className="whitespace-nowrap p-2">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((d) => (
+                <tr key={d?.enrollment_id} className="border-t">
+                  <td className="p-2">
+                    {d?.student_code} · {d?.full_name}
+                  </td>
+                  <td className="p-2 text-xs">{d?.license_class || '—'}</td>
+                  <td className="p-2">
+                    {d?.cert_no ? (
+                      <span className="font-mono text-xs">{d.cert_no}</span>
+                    ) : (
+                      <Input
+                        value={certNos[d?.enrollment_id ?? ''] ?? ''}
+                        onChange={(e) =>
+                          setCertNos((prev) => ({
+                            ...prev,
+                            [d?.enrollment_id ?? '']: e.target.value,
+                          }))
+                        }
+                        placeholder="Nhập số cấp lần đầu"
+                      />
+                    )}
+                  </td>
+                  <td className="p-2 text-xs text-destructive">
+                    {errors[d?.enrollment_id ?? ''] ?? ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Đóng
+            </Button>
+            <Button onClick={run} disabled={busy || !allReady}>
+              <Printer size={15} />
+              {busy ? 'Đang in...' : 'In chứng chỉ đã chọn'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </FormDialog>
+  );
+}
+
+// CardPrintDialog — tab 2: thẻ học viên đi đường trường (preview
+// nội bộ — chưa có phôi chính thức; không cấp số, không audit
+// phát hành).
+function CardPrintDialog({
+  certs,
+  onClose,
+}: {
+  certs: CertificateView[];
+  onClose: () => void;
+}) {
+  const ids = certs.map((c) => c.enrollment_id ?? '').filter(Boolean);
+  const previews = useQuery({
+    queryKey: ['card-previews', ...ids],
+    queryFn: () =>
+      Promise.all(
+        ids.map(async (id) => {
+          const pv = await certPreview(id);
+          let photo: string | undefined;
+          try {
+            const u = await downloadEnrollmentDocument(id, 'portrait');
+            photo = u.data?.url;
+          } catch {
+            photo = undefined;
+          }
+          return { view: pv.data, photo };
+        }),
+      ),
+    enabled: ids.length > 0,
+  });
+  const [busy, setBusy] = useState(false);
+  const rows = previews.data ?? [];
+
+  const run = async () => {
+    setBusy(true);
+    await printPages(
+      rows
+        .filter((r) => r.view)
+        .map((r) => studentCardPageHtml(r.view as CertPrintView, r.photo))
+        .join('\n'),
+    );
+    setBusy(false);
+    onClose();
+  };
+
+  return (
+    <FormDialog
+      open={certs.length > 0}
+      onOpenChange={(o) => !o && onClose()}
+      title={`Thẻ học viên đi đường trường (${certs.length})`}
+      className="max-w-3xl"
+    >
+      {previews.isPending ? (
+        <Loading label="Đang tải dữ liệu thẻ..." />
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            Bản xem trước nội bộ — chưa phải mẫu thẻ chính thức. Ảnh chân dung lấy từ giấy tờ
+            "portrait" đã upload.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {rows.map((r) => (
+              <div key={r.view?.enrollment_id} className="flex gap-3 rounded border p-3">
+                {r.photo ? (
+                  <img src={r.photo} alt="" className="h-24 w-[72px] rounded object-cover" />
+                ) : (
+                  <div className="flex h-24 w-[72px] items-center justify-center rounded border border-dashed text-[10px] text-muted-foreground">
+                    Chưa có ảnh
+                  </div>
+                )}
+                <div className="text-sm">
+                  <p className="font-medium">{r.view?.full_name}</p>
+                  <p className="text-xs text-muted-foreground">{r.view?.student_code}</p>
+                  <p className="text-xs">Hạng: {r.view?.license_class || '—'}</p>
+                  <p className="text-xs">CCCD: {r.view?.cccd_number || '—'}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Đóng
+            </Button>
+            <Button onClick={run} disabled={busy || !rows.length}>
+              <Printer size={15} />
+              {busy ? 'Đang in...' : 'In thẻ đã chọn'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </FormDialog>
+  );
+}
+
+// DossierDialog — tab 3: danh sách giấy tờ + tải từng file + tải
+// bộ hồ sơ (zip — BE scope-check + audit DOSSIER_DOWNLOAD).
+function DossierDialog({
+  cert,
+  onClose,
+}: {
+  cert: CertificateView | null;
+  onClose: () => void;
+}) {
+  const eid = cert?.enrollment_id ?? '';
+  const q = useGetEnrollmentDossierStatus(eid, { query: { enabled: !!eid } });
+  const [busyKey, setBusyKey] = useState('');
+
+  const downloadOne = async (docType: string) => {
+    if (!eid) return;
+    setBusyKey(docType);
+    try {
+      const r = await downloadEnrollmentDocument(eid, docType);
+      if (r.data?.url) window.open(r.data.url, '_blank', 'noopener');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const downloadAll = async () => {
+    if (!eid) return;
+    setBusyKey('all');
+    try {
+      const blob = await customInstance<Blob>({
+        url: `/api/v1/enrollments/${eid}/dossier/download`,
+        method: 'GET',
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ho-so-${cert?.student_code ?? eid}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const items = q.data?.data?.items ?? [];
+  const fileCount = items.filter((i) => i.has_file).length;
+  return (
+    <FormDialog
+      open={!!cert}
+      onOpenChange={(o) => !o && onClose()}
+      title={`Hồ sơ học — ${cert?.student_code ?? ''} ${cert?.full_name ?? ''}`}
+      className="max-w-2xl"
+    >
+      {q.isPending ? (
+        <Loading label="Đang tải hồ sơ..." />
+      ) : (
+        <div className="space-y-3">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted">
+              <tr>
+                {['Giấy tờ', 'File', 'Bản giấy', ''].map((c) => (
+                  <th key={c} className="whitespace-nowrap p-2">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.doc_type} className="border-t">
+                  <td className="p-2">
+                    {i.label}
+                    {i.required ? <span className="text-destructive"> *</span> : null}
+                  </td>
+                  <td className="p-2">
+                    <StatusBadge
+                      label={i.has_file ? 'Có file' : 'Chưa có'}
+                      tone={i.has_file ? 'good' : 'muted'}
+                    />
+                  </td>
+                  <td className="p-2">
+                    <StatusBadge
+                      label={i.has_paper ? 'Có giấy' : '—'}
+                      tone={i.has_paper ? 'good' : 'muted'}
+                    />
+                  </td>
+                  <td className="p-2 text-right">
+                    {i.has_file && i.doc_type && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => downloadOne(i.doc_type as string)}
+                        disabled={busyKey === i.doc_type}
+                      >
+                        <Download size={14} />
+                        Tải
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted-foreground">
+              {fileCount} file · quyền tải kiểm tra theo phạm vi từng hồ sơ.
+            </p>
+            <Button
+              variant="outline"
+              onClick={downloadAll}
+              disabled={busyKey === 'all' || fileCount === 0}
+            >
+              <Download size={14} />
+              {busyKey === 'all' ? 'Đang đóng gói...' : 'Tải bộ hồ sơ (.zip)'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </FormDialog>
+  );
+}
+
 export function CertificatesPage() {
   const { courseId, picker } = useCoursePicker();
+  const [tab, setTab] = useState<'certs' | 'cards' | 'dossier'>('certs');
   const [issued, setIssued] = useState<string>('');
   const q = useListCertificates(
     courseId,
-    issued === '' ? {} : { issued: issued === 'yes' },
+    tab === 'certs' && issued !== '' ? { issued: issued === 'yes' } : {},
     { query: { enabled: !!courseId } },
   );
   const [viewing, setViewing] = useState<CertificateView | null>(null);
+  const [batch, setBatch] = useState<CertificateView[]>([]);
+  const [cardBatch, setCardBatch] = useState<CertificateView[]>([]);
+  const [dossierFor, setDossierFor] = useState<CertificateView | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setSelected(new Set());
+  }, [courseId, tab]);
+
+  const rows = q.data?.data ?? [];
+  const selectable = (c: CertificateView) =>
+    tab === 'certs' ? !!c.graduated : tab === 'cards';
+  const selectedCerts = rows.filter(
+    (c) => c.enrollment_id && selected.has(c.enrollment_id),
+  );
+
+  const toggleAll = () => {
+    const ids = rows
+      .filter(selectable)
+      .map((c) => c.enrollment_id as string);
+    setSelected(
+      selected.size === ids.length && ids.length > 0 ? new Set() : new Set(ids),
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -468,26 +1004,66 @@ export function CertificatesPage() {
           <h1>Chứng chỉ & thẻ học viên</h1>
           <p>
             Cấp số chứng chỉ khi in (số do người dùng nhập, duy nhất toàn hệ thống); in lại dùng
-            số cũ. Giấy xác nhận hoàn thành khoá / thẻ học viên đi đường trường dùng chung dữ
-            liệu preview.
+            số cũ. Thẻ học viên và chứng chỉ là bản in nội bộ — chưa phải phôi chính thức.
           </p>
         </div>
       </header>
       <div className={panel}>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-72">{picker}</div>
-          <Field label="Trạng thái cấp">
-            <Select value={issued} onChange={(e) => setIssued(e.target.value)}>
-              <option value="">Tất cả</option>
-              <option value="yes">Đã cấp số</option>
-              <option value="no">Chưa cấp</option>
-            </Select>
-          </Field>
+          <div className="flex gap-1 border-b">
+            {(
+              [
+                ['certs', 'Chứng chỉ'],
+                ['cards', 'Thẻ học viên đi đường trường'],
+                ['dossier', 'Tải hồ sơ học'],
+              ] as const
+            ).map(([k, l]) => (
+              <button
+                key={k}
+                onClick={() => setTab(k)}
+                className={`px-3 py-1.5 text-sm ${
+                  tab === k ? 'border-b-2 border-primary font-medium' : 'text-muted-foreground'
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          {tab === 'certs' && (
+            <Field label="Trạng thái cấp">
+              <Select value={issued} onChange={(e) => setIssued(e.target.value)}>
+                <option value="">Tất cả</option>
+                <option value="yes">Đã cấp số</option>
+                <option value="no">Chưa cấp</option>
+              </Select>
+            </Field>
+          )}
+          {tab !== 'dossier' && selected.size > 0 && (
+            <>
+              <Button variant="outline" onClick={toggleAll}>
+                Bỏ chọn ({selected.size})
+              </Button>
+              <Can permission="exam:manage">
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    tab === 'certs' ? setBatch(selectedCerts) : setCardBatch(selectedCerts)
+                  }
+                >
+                  <Printer size={15} />
+                  {tab === 'certs'
+                    ? `In chứng chỉ đã chọn (${selected.size})`
+                    : `In thẻ đã chọn (${selected.size})`}
+                </Button>
+              </Can>
+            </>
+          )}
         </div>
       </div>
       {courseId &&
         (q.isPending ? (
-          <Loading label="Đang tải danh sách chứng chỉ..." />
+          <Loading label="Đang tải danh sách..." />
         ) : q.isError ? (
           <div role="alert" className={panel}>
             <p>Không tải được danh sách.</p>
@@ -500,16 +1076,57 @@ export function CertificatesPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-muted">
                 <tr>
-                  {['Học viên', 'Số chứng chỉ', 'Đã TN', 'BC2 gửi', 'Bước', ''].map((c) => (
+                  {[
+                    ...(tab !== 'dossier' ? ['Chọn'] : []),
+                    'Học viên',
+                    'Số chứng chỉ',
+                    'Đã TN',
+                    'BC2 gửi',
+                    'Bước',
+                    '',
+                  ].map((c) => (
                     <th key={c} className="whitespace-nowrap p-3">
-                      {c}
+                      {c === 'Chọn' ? (
+                        <input
+                          type="checkbox"
+                          aria-label="Chọn tất cả"
+                          onChange={toggleAll}
+                          checked={selected.size > 0}
+                        />
+                      ) : (
+                        c
+                      )}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {(q.data?.data ?? []).map((c) => (
+                {rows.map((c) => (
                   <tr key={c.enrollment_id} className="border-t">
+                    {tab !== 'dossier' && (
+                      <td className="p-3">
+                        {selectable(c) && c.enrollment_id ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn ${c.student_code}`}
+                            checked={selected.has(c.enrollment_id)}
+                            onChange={(e) =>
+                              setSelected((prev) => {
+                                const next = new Set(prev);
+                                if (e.target.checked) {
+                                  next.add(c.enrollment_id as string);
+                                } else {
+                                  next.delete(c.enrollment_id as string);
+                                }
+                                return next;
+                              })
+                            }
+                          />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    )}
                     <td className="p-3">
                       <p className="font-medium">{c.student_code}</p>
                       <p className="text-xs text-muted-foreground">{c.full_name}</p>
@@ -531,16 +1148,23 @@ export function CertificatesPage() {
                       {c.workflow_step} · {STEP_LABELS[c.workflow_step ?? 0] ?? ''}
                     </td>
                     <td className="p-3 text-right">
-                      <Button variant="outline" onClick={() => setViewing(c)}>
-                        <Eye size={14} />
-                        Xem / in
-                      </Button>
+                      {tab === 'dossier' ? (
+                        <Button variant="outline" onClick={() => setDossierFor(c)}>
+                          <Download size={14} />
+                          Hồ sơ
+                        </Button>
+                      ) : (
+                        <Button variant="outline" onClick={() => setViewing(c)}>
+                          <Eye size={14} />
+                          Xem / in
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
-                {!q.data?.data?.length && (
+                {!rows.length && (
                   <tr>
-                    <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                    <td colSpan={7} className="p-6 text-center text-muted-foreground">
                       Không có học viên phù hợp.
                     </td>
                   </tr>
@@ -551,6 +1175,9 @@ export function CertificatesPage() {
         ))}
       {!courseId && <EmptyState title="Chọn khoá để xem chứng chỉ" />}
       <CertPrintDialog cert={viewing} onClose={() => setViewing(null)} />
+      <BatchCertDialog certs={batch} onClose={() => setBatch([])} />
+      <CardPrintDialog certs={cardBatch} onClose={() => setCardBatch([])} />
+      <DossierDialog cert={dossierFor} onClose={() => setDossierFor(null)} />
     </div>
   );
 }

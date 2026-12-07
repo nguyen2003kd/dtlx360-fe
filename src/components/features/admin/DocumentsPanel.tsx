@@ -5,7 +5,12 @@ import { Input } from '@/components/shared/Field';
 import { EmptyState } from '@/components/shared/Feedback';
 import type { DocEntry } from '@/api/models';
 import { fmtDateTime } from './format';
-import { ALLOWED_DOC_EXT, DOC_TYPE_RE, validateUploadFile } from './upload';
+import {
+  ALLOWED_DOC_EXT,
+  DOC_TYPE_RE,
+  prepareDocumentFile,
+  validateUploadFile,
+} from './upload';
 
 function fmtSize(bytes?: number): string {
   if (!bytes) return '—';
@@ -21,13 +26,18 @@ export interface DocumentsPanelProps {
   uploading: boolean;
   downloading: string | null;
   onUpload: (file: File, docType: string) => void;
+  /** Ẩn ô nhập doc_type khi caller đã cố định loại giấy tờ. */
+  fixedDocType?: string;
+  /** Gợi ý tải ảnh từ camera trên điện thoại (HDSD §3 "Chụp/tải ảnh"). */
+  cameraCapture?: boolean;
   onDownload: (docType: string) => void;
 }
 
 /**
  * Hồ sơ giấy tờ (documents JSONB map doc_type → DocEntry).
- * Upload multipart ≤10MB theo whitelist ext của BE; download qua
- * Presigned URL 900s — URL không được lưu lại, xin URL mới mỗi lần.
+ * Upload multipart ≤1,5 MB — ảnh tự thu nhỏ trước khi lưu
+ * (HDSD §3); download qua Presigned URL 900s — URL không được
+ * lưu lại, xin URL mới mỗi lần.
  */
 export function DocumentsPanel({
   documents,
@@ -36,20 +46,22 @@ export function DocumentsPanel({
   uploading,
   downloading,
   onUpload,
+  fixedDocType,
+  cameraCapture,
   onDownload,
 }: DocumentsPanelProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [docType, setDocType] = useState('');
+  const [docType, setDocType] = useState(fixedDocType ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
   const entries = Object.entries(documents ?? {}).sort(([a], [b]) => a.localeCompare(b));
 
-  const submit = () => {
+  const submit = async () => {
     if (!file) {
       setErr('Vui lòng chọn file.');
       return;
     }
-    const t = docType.trim();
+    const t = (fixedDocType ?? docType).trim();
     if (!DOC_TYPE_RE.test(t)) {
       setErr('doc_type chỉ gồm chữ, số, gạch dưới/gạch ngang (tối đa 50 ký tự).');
       return;
@@ -59,8 +71,18 @@ export function DocumentsPanel({
       setErr(fileErr);
       return;
     }
+    // Ảnh thu nhỏ trước khi lưu (HDSD §3 — tệp tài liệu ≤1,5 MB).
+    const prepared = await prepareDocumentFile(file);
+    if (!prepared) {
+      setErr('Không đọc được ảnh — vui lòng chọn lại.');
+      return;
+    }
+    if (prepared.size > 1536 * 1024) {
+      setErr('Ảnh không nén được về dưới 1,5 MB — chụp lại ảnh nhỏ hơn.');
+      return;
+    }
     setErr('');
-    onUpload(file, t);
+    onUpload(prepared, t);
     setDocType('');
     setFile(null);
     if (fileRef.current) fileRef.current.value = '';
@@ -78,32 +100,41 @@ export function DocumentsPanel({
         >
           <p className="mb-2 text-sm font-medium">Tải giấy tờ lên MinIO</p>
           <div className="flex flex-wrap items-end gap-3">
-            <div className="w-44">
-              <label className="mb-1 block text-xs text-muted-foreground">doc_type</label>
-              <Input
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-                placeholder="dang_kiem"
-                list="doc-type-suggestions"
-                disabled={uploading}
-              />
-              <datalist id="doc-type-suggestions">
-                <option value="giay_phep_tap_lai" />
-                <option value="dang_kiem" />
-                <option value="bao_hiem" />
-                <option value="hop_dong_thue" />
-                <option value="dang_ky_xe" />
-                <option value="chung_chi" />
-              </datalist>
-            </div>
+            {!fixedDocType && (
+              <div className="w-44">
+                <label className="mb-1 block text-xs text-muted-foreground">doc_type</label>
+                <Input
+                  value={docType}
+                  onChange={(e) => setDocType(e.target.value)}
+                  placeholder="dang_kiem"
+                  list="doc-type-suggestions"
+                  disabled={uploading}
+                />
+                <datalist id="doc-type-suggestions">
+                  <option value="giay_phep_tap_lai" />
+                  <option value="dang_kiem" />
+                  <option value="bao_hiem" />
+                  <option value="hop_dong_thue" />
+                  <option value="dang_ky_xe" />
+                  <option value="chung_chi" />
+                </datalist>
+              </div>
+            )}
             <div className="min-w-52 flex-1">
               <label className="mb-1 block text-xs text-muted-foreground">
-                File (≤10MB: pdf/ảnh/word/excel/csv)
+                {cameraCapture
+                  ? 'Ảnh giấy tờ (chụp hoặc chọn — tự thu nhỏ ≤1,5 MB)'
+                  : 'File (≤1,5 MB — ảnh tự thu nhỏ: pdf/ảnh/word/excel/csv)'}
               </label>
               <Input
                 ref={fileRef}
                 type="file"
-                accept={ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')}
+                accept={
+                  cameraCapture
+                    ? 'image/*'
+                    : ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')
+                }
+                capture={cameraCapture ? 'environment' : undefined}
                 disabled={uploading}
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />

@@ -17,6 +17,8 @@ import type { ReconcileRow } from './reconcileRow';
 
 export interface ReconcileSummary {
   rows?: ReconcileRow[];
+  /** true khi danh sách hiển thị chạm trần 5000 dòng; các tổng (candidates/total_*) luôn đủ trên toàn bộ tập. */
+  rows_truncated?: boolean;
   candidates?: number;
   mismatched?: number;
   total_fee?: number;

@@ -13,6 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { InvoiceViewAllOfRequiredTier } from './invoiceViewAllOfRequiredTier';
 
 export type InvoiceViewAllOf = {
   plate_number?: string;
@@ -22,4 +23,12 @@ export type InvoiceViewAllOf = {
   paid_amount?: number;
   /** amount − paid_amount */
   outstanding?: number;
+  /** tầng duyệt cần thiết theo spending.limits (A03 §8);
+BLOCKED = reserved — không còn trả sau A04 §3 (ngưỡng
+CSH không phải trần chi tối đa; quy tắc khoản vượt
+trần OWNER giữ PENDING). */
+  required_tier?: InvoiceViewAllOfRequiredTier;
+  /** false = spending.limits chưa cấu hình → approve trả
+CONFIGURATION_REQUIRED (không hardcode hạn mức). */
+  tier_configured?: boolean;
 };

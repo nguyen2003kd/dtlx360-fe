@@ -13,7 +13,10 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery
+} from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -26,7 +29,7 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
@@ -47,223 +50,175 @@ import type {
   UnauthorizedResponse,
   UpdateParticipantRequest,
   UpdateScheduleRequest,
-  ValidationErrorResponse,
+  ValidationErrorResponse
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
 
 /**
  * @summary Danh sách lịch đào tạo (CABIN/DAT/PRACTICE_YARD)
  */
 export const listSchedules = (
-  params?: ListSchedulesParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: ListSchedulesParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<ScheduleListResponse>(
-    { url: `/api/v1/schedules`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<ScheduleListResponse>(
+      {url: `/api/v1/schedules`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getListSchedulesQueryKey = (params?: ListSchedulesParams) => {
-  return [`/api/v1/schedules`, ...(params ? [params] : [])] as const;
-};
 
-export const getListSchedulesQueryOptions = <
-  TData = Awaited<ReturnType<typeof listSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getListSchedulesQueryKey = (params?: ListSchedulesParams,) => {
+    return [
+    `/api/v1/schedules`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListSchedulesQueryOptions = <TData = Awaited<ReturnType<typeof listSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListSchedulesQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSchedules>>> = ({ signal }) =>
-    listSchedules(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getListSchedulesQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listSchedules>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type ListSchedulesQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedules>>>;
-export type ListSchedulesQueryError = UnauthorizedResponse | ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSchedules>>> = ({ signal }) => listSchedules(params, requestOptions, signal);
 
-export function useListSchedules<
-  TData = Awaited<ReturnType<typeof listSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params: undefined | ListSchedulesParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSchedulesQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedules>>>
+export type ListSchedulesQueryError = UnauthorizedResponse | ForbiddenResponse
+
+
+export function useListSchedules<TData = Awaited<ReturnType<typeof listSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params: undefined |  ListSchedulesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedules>>,
           TError,
           Awaited<ReturnType<typeof listSchedules>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListSchedules<
-  TData = Awaited<ReturnType<typeof listSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSchedules<TData = Awaited<ReturnType<typeof listSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedules>>,
           TError,
           Awaited<ReturnType<typeof listSchedules>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListSchedules<
-  TData = Awaited<ReturnType<typeof listSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSchedules<TData = Awaited<ReturnType<typeof listSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Danh sách lịch đào tạo (CABIN/DAT/PRACTICE_YARD)
  */
 
-export function useListSchedules<
-  TData = Awaited<ReturnType<typeof listSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getListSchedulesQueryOptions(params, options);
+export function useListSchedules<TData = Awaited<ReturnType<typeof listSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getListSchedulesQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * Hard rule duy nhất: cùng instructor/vehicle/enrollment không thể ở 2 nơi một lúc (overlap → 409). Advisory lock serialize bookings đồng thời. KHÔNG suy diễn sức chứa Cabin/sân tập.
  * @summary Tạo lịch (conflict-checked, concurrent-safe)
  */
 export const createSchedule = (
-  createScheduleRequest: CreateScheduleRequest,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    createScheduleRequest: CreateScheduleRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<ScheduleResponse>(
-    {
-      url: `/api/v1/schedules`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: createScheduleRequest,
-      signal,
+      
+      
+      return customInstance<ScheduleResponse>(
+      {url: `/api/v1/schedules`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createScheduleRequest, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getCreateScheduleMutationOptions = <
-  TError = ValidationErrorResponse | ForbiddenResponse | ErrorResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createSchedule>>,
-    TError,
-    { data: CreateScheduleRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof createSchedule>>,
-  TError,
-  { data: CreateScheduleRequest },
-  TContext
-> => {
-  const mutationKey = ['createSchedule'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createSchedule>>,
-    { data: CreateScheduleRequest }
-  > = (props) => {
-    const { data } = props ?? {};
+export const getCreateScheduleMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSchedule>>, TError,{data: CreateScheduleRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSchedule>>, TError,{data: CreateScheduleRequest}, TContext> => {
 
-    return createSchedule(data, requestOptions);
-  };
+const mutationKey = ['createSchedule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type CreateScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof createSchedule>>>;
-export type CreateScheduleMutationBody = CreateScheduleRequest;
-export type CreateScheduleMutationError =
-  ValidationErrorResponse | ForbiddenResponse | ErrorResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSchedule>>, {data: CreateScheduleRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSchedule(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof createSchedule>>>
+    export type CreateScheduleMutationBody = CreateScheduleRequest
+    export type CreateScheduleMutationError = ValidationErrorResponse | ForbiddenResponse | ErrorResponse
+
+    /**
  * @summary Tạo lịch (conflict-checked, concurrent-safe)
  */
-export const useCreateSchedule = <
-  TError = ValidationErrorResponse | ForbiddenResponse | ErrorResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof createSchedule>>,
-      TError,
-      { data: CreateScheduleRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof createSchedule>>,
-  TError,
-  { data: CreateScheduleRequest },
-  TContext
-> => {
-  const mutationOptions = getCreateScheduleMutationOptions(options);
+export const useCreateSchedule = <TError = ValidationErrorResponse | ForbiddenResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSchedule>>, TError,{data: CreateScheduleRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSchedule>>,
+        TError,
+        {data: CreateScheduleRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getCreateScheduleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Cùng filter với GET /schedules (schedule_type/course_id/
 instructor_id/vehicle_id/from/to). Mỗi dòng = 1 participant
 (hoặc 1 dòng rỗng participant khi chưa ai đăng ký). CSV nội
@@ -272,121 +227,94 @@ bộ — không phải biểu mẫu chính thức. _BC-03 §13._
  * @summary Xuất CSV lịch đào tạo (nội bộ)
  */
 export const exportSchedules = (
-  params?: ExportSchedulesParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: ExportSchedulesParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<string>(
-    { url: `/api/v1/schedules/export`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<string>(
+      {url: `/api/v1/schedules/export`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getExportSchedulesQueryKey = (params?: ExportSchedulesParams) => {
-  return [`/api/v1/schedules/export`, ...(params ? [params] : [])] as const;
-};
 
-export const getExportSchedulesQueryOptions = <
-  TData = Awaited<ReturnType<typeof exportSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ExportSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getExportSchedulesQueryKey = (params?: ExportSchedulesParams,) => {
+    return [
+    `/api/v1/schedules/export`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getExportSchedulesQueryOptions = <TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getExportSchedulesQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportSchedules>>> = ({ signal }) =>
-    exportSchedules(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getExportSchedulesQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof exportSchedules>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type ExportSchedulesQueryResult = NonNullable<Awaited<ReturnType<typeof exportSchedules>>>;
-export type ExportSchedulesQueryError = UnauthorizedResponse | ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportSchedules>>> = ({ signal }) => exportSchedules(params, requestOptions, signal);
 
-export function useExportSchedules<
-  TData = Awaited<ReturnType<typeof exportSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params: undefined | ExportSchedulesParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportSchedulesQueryResult = NonNullable<Awaited<ReturnType<typeof exportSchedules>>>
+export type ExportSchedulesQueryError = UnauthorizedResponse | ForbiddenResponse
+
+
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params: undefined |  ExportSchedulesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof exportSchedules>>,
           TError,
           Awaited<ReturnType<typeof exportSchedules>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useExportSchedules<
-  TData = Awaited<ReturnType<typeof exportSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ExportSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof exportSchedules>>,
           TError,
           Awaited<ReturnType<typeof exportSchedules>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useExportSchedules<
-  TData = Awaited<ReturnType<typeof exportSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ExportSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Xuất CSV lịch đào tạo (nội bộ)
  */
 
-export function useExportSchedules<
-  TData = Awaited<ReturnType<typeof exportSchedules>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ExportSchedulesParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getExportSchedulesQueryOptions(params, options);
+export function useExportSchedules<TData = Awaited<ReturnType<typeof exportSchedules>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ExportSchedulesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSchedules>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getExportSchedulesQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * BC-03 §11. Eligibility: enrollment step 3–4, đủ định mức LT,
@@ -402,94 +330,68 @@ mỗi entry là cảnh báo mềm so với lịch đã có. Perm:
  * @summary Sinh nháp lịch Cabin (không ghi DB)
  */
 export const previewCabinPlan = (
-  id: string,
-  planParams: PlanParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    id: string,
+    planParams: PlanParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<PlanDraftResponse>(
-    {
-      url: `/api/v1/courses/${id}/cabin-plan/preview`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: planParams,
-      signal,
+      
+      
+      return customInstance<PlanDraftResponse>(
+      {url: `/api/v1/courses/${id}/cabin-plan/preview`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: planParams, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getPreviewCabinPlanMutationOptions = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof previewCabinPlan>>,
-    TError,
-    { id: string; data: PlanParams },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof previewCabinPlan>>,
-  TError,
-  { id: string; data: PlanParams },
-  TContext
-> => {
-  const mutationKey = ['previewCabinPlan'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof previewCabinPlan>>,
-    { id: string; data: PlanParams }
-  > = (props) => {
-    const { id, data } = props ?? {};
+export const getPreviewCabinPlanMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCabinPlan>>, TError,{id: string;data: PlanParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCabinPlan>>, TError,{id: string;data: PlanParams}, TContext> => {
 
-    return previewCabinPlan(id, data, requestOptions);
-  };
+const mutationKey = ['previewCabinPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type PreviewCabinPlanMutationResult = NonNullable<
-  Awaited<ReturnType<typeof previewCabinPlan>>
->;
-export type PreviewCabinPlanMutationBody = PlanParams;
-export type PreviewCabinPlanMutationError =
-  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCabinPlan>>, {id: string;data: PlanParams}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  previewCabinPlan(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCabinPlanMutationResult = NonNullable<Awaited<ReturnType<typeof previewCabinPlan>>>
+    export type PreviewCabinPlanMutationBody = PlanParams
+    export type PreviewCabinPlanMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
  * @summary Sinh nháp lịch Cabin (không ghi DB)
  */
-export const usePreviewCabinPlan = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof previewCabinPlan>>,
-      TError,
-      { id: string; data: PlanParams },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof previewCabinPlan>>,
-  TError,
-  { id: string; data: PlanParams },
-  TContext
-> => {
-  const mutationOptions = getPreviewCabinPlanMutationOptions(options);
+export const usePreviewCabinPlan = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCabinPlan>>, TError,{id: string;data: PlanParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewCabinPlan>>,
+        TError,
+        {id: string;data: PlanParams},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getPreviewCabinPlanMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * BC-03 §12. Xe đủ điều kiện: ACTIVE + dat_status ACTIVE + đúng
 hạng khóa + GP còn hạn (auto-pick, hoặc `vehicle_ids` chọn
 sẵn). HV: step 3–4 chưa đủ `dat_km` vs snapshot; lọc theo
@@ -500,92 +402,68 @@ KHÔNG tự cộng tiến độ. Perm: `schedule:manage`.
  * @summary Sinh nháp lịch DAT (không ghi DB)
  */
 export const previewDatPlan = (
-  id: string,
-  datPlanRequest: DatPlanRequest,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    id: string,
+    datPlanRequest: DatPlanRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<PlanDraftResponse>(
-    {
-      url: `/api/v1/courses/${id}/dat-plan/preview`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: datPlanRequest,
-      signal,
+      
+      
+      return customInstance<PlanDraftResponse>(
+      {url: `/api/v1/courses/${id}/dat-plan/preview`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: datPlanRequest, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getPreviewDatPlanMutationOptions = <
-  TError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof previewDatPlan>>,
-    TError,
-    { id: string; data: DatPlanRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof previewDatPlan>>,
-  TError,
-  { id: string; data: DatPlanRequest },
-  TContext
-> => {
-  const mutationKey = ['previewDatPlan'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof previewDatPlan>>,
-    { id: string; data: DatPlanRequest }
-  > = (props) => {
-    const { id, data } = props ?? {};
+export const getPreviewDatPlanMutationOptions = <TError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewDatPlan>>, TError,{id: string;data: DatPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewDatPlan>>, TError,{id: string;data: DatPlanRequest}, TContext> => {
 
-    return previewDatPlan(id, data, requestOptions);
-  };
+const mutationKey = ['previewDatPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type PreviewDatPlanMutationResult = NonNullable<Awaited<ReturnType<typeof previewDatPlan>>>;
-export type PreviewDatPlanMutationBody = DatPlanRequest;
-export type PreviewDatPlanMutationError =
-  ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewDatPlan>>, {id: string;data: DatPlanRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  previewDatPlan(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewDatPlanMutationResult = NonNullable<Awaited<ReturnType<typeof previewDatPlan>>>
+    export type PreviewDatPlanMutationBody = DatPlanRequest
+    export type PreviewDatPlanMutationError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
  * @summary Sinh nháp lịch DAT (không ghi DB)
  */
-export const usePreviewDatPlan = <
-  TError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof previewDatPlan>>,
-      TError,
-      { id: string; data: DatPlanRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof previewDatPlan>>,
-  TError,
-  { id: string; data: DatPlanRequest },
-  TContext
-> => {
-  const mutationOptions = getPreviewDatPlanMutationOptions(options);
+export const usePreviewDatPlan = <TError = ErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewDatPlan>>, TError,{id: string;data: DatPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewDatPlan>>,
+        TError,
+        {id: string;data: DatPlanRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getPreviewDatPlanMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Draft (có thể đã chỉnh) được re-check dưới advisory locks:
 instructor + vehicle + từng enrollment — race booking giữa
 preview và confirm → 409 kèm `conflicts`. Enrollment khóa
@@ -594,618 +472,475 @@ khác → 409. Perm: `schedule:manage`. _BC-03 §11–§12._
  * @summary Confirm kế hoạch → tạo lịch + participants (1 tx)
  */
 export const confirmPlan = (
-  id: string,
-  confirmPlanRequest: ConfirmPlanRequest,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    id: string,
+    confirmPlanRequest: ConfirmPlanRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<PlanDraftResponse>(
-    {
-      url: `/api/v1/courses/${id}/plan-confirm`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: confirmPlanRequest,
-      signal,
+      
+      
+      return customInstance<PlanDraftResponse>(
+      {url: `/api/v1/courses/${id}/plan-confirm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: confirmPlanRequest, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getConfirmPlanMutationOptions = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof confirmPlan>>,
-    TError,
-    { id: string; data: ConfirmPlanRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof confirmPlan>>,
-  TError,
-  { id: string; data: ConfirmPlanRequest },
-  TContext
-> => {
-  const mutationKey = ['confirmPlan'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof confirmPlan>>,
-    { id: string; data: ConfirmPlanRequest }
-  > = (props) => {
-    const { id, data } = props ?? {};
+export const getConfirmPlanMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPlan>>, TError,{id: string;data: ConfirmPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmPlan>>, TError,{id: string;data: ConfirmPlanRequest}, TContext> => {
 
-    return confirmPlan(id, data, requestOptions);
-  };
+const mutationKey = ['confirmPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type ConfirmPlanMutationResult = NonNullable<Awaited<ReturnType<typeof confirmPlan>>>;
-export type ConfirmPlanMutationBody = ConfirmPlanRequest;
-export type ConfirmPlanMutationError =
-  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmPlan>>, {id: string;data: ConfirmPlanRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  confirmPlan(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmPlanMutationResult = NonNullable<Awaited<ReturnType<typeof confirmPlan>>>
+    export type ConfirmPlanMutationBody = ConfirmPlanRequest
+    export type ConfirmPlanMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse
+
+    /**
  * @summary Confirm kế hoạch → tạo lịch + participants (1 tx)
  */
-export const useConfirmPlan = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof confirmPlan>>,
-      TError,
-      { id: string; data: ConfirmPlanRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof confirmPlan>>,
-  TError,
-  { id: string; data: ConfirmPlanRequest },
-  TContext
-> => {
-  const mutationOptions = getConfirmPlanMutationOptions(options);
+export const useConfirmPlan = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPlan>>, TError,{id: string;data: ConfirmPlanRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmPlan>>,
+        TError,
+        {id: string;data: ConfirmPlanRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getConfirmPlanMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Chi tiết lịch (kèm participants)
  */
 export const getSchedule = (
-  id: string,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<ScheduleResponse>(
-    { url: `/api/v1/schedules/${id}`, method: 'GET', signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<ScheduleResponse>(
+      {url: `/api/v1/schedules/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+  
 
-export const getGetScheduleQueryKey = (id?: string) => {
-  return [`/api/v1/schedules/${id}`] as const;
-};
 
-export const getGetScheduleQueryOptions = <
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getGetScheduleQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/schedules/${id}`
+    ] as const;
+    }
+
+    
+export const getGetScheduleQueryOptions = <TData = Awaited<ReturnType<typeof getSchedule>>, TError = NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetScheduleQueryKey(id);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSchedule>>> = ({ signal }) =>
-    getSchedule(id, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getGetScheduleQueryKey(id);
 
-  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getSchedule>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type GetScheduleQueryResult = NonNullable<Awaited<ReturnType<typeof getSchedule>>>;
-export type GetScheduleQueryError = NotFoundResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSchedule>>> = ({ signal }) => getSchedule(id, requestOptions, signal);
 
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = NotFoundResponse,
->(
-  id: string,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetScheduleQueryResult = NonNullable<Awaited<ReturnType<typeof getSchedule>>>
+export type GetScheduleQueryError = NotFoundResponse
+
+
+export function useGetSchedule<TData = Awaited<ReturnType<typeof getSchedule>>, TError = NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSchedule>>,
           TError,
           Awaited<ReturnType<typeof getSchedule>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSchedule<TData = Awaited<ReturnType<typeof getSchedule>>, TError = NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSchedule>>,
           TError,
           Awaited<ReturnType<typeof getSchedule>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSchedule<TData = Awaited<ReturnType<typeof getSchedule>>, TError = NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Chi tiết lịch (kèm participants)
  */
 
-export function useGetSchedule<
-  TData = Awaited<ReturnType<typeof getSchedule>>,
-  TError = NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetScheduleQueryOptions(id, options);
+export function useGetSchedule<TData = Awaited<ReturnType<typeof getSchedule>>, TError = NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getGetScheduleQueryOptions(id,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * @summary Cập nhật lịch (re-check conflicts)
  */
 export const updateSchedule = (
-  id: string,
-  updateScheduleRequest: UpdateScheduleRequest,
-  options?: SecondParameter<typeof customInstance>,
-) => {
-  return customInstance<ScheduleResponse>(
-    {
-      url: `/api/v1/schedules/${id}`,
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      data: updateScheduleRequest,
+    id: string,
+    updateScheduleRequest: UpdateScheduleRequest,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<ScheduleResponse>(
+      {url: `/api/v1/schedules/${id}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateScheduleRequest
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getUpdateScheduleMutationOptions = <
-  TError = NotFoundResponse | ErrorResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateSchedule>>,
-    TError,
-    { id: string; data: UpdateScheduleRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof updateSchedule>>,
-  TError,
-  { id: string; data: UpdateScheduleRequest },
-  TContext
-> => {
-  const mutationKey = ['updateSchedule'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof updateSchedule>>,
-    { id: string; data: UpdateScheduleRequest }
-  > = (props) => {
-    const { id, data } = props ?? {};
+export const getUpdateScheduleMutationOptions = <TError = NotFoundResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSchedule>>, TError,{id: string;data: UpdateScheduleRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSchedule>>, TError,{id: string;data: UpdateScheduleRequest}, TContext> => {
 
-    return updateSchedule(id, data, requestOptions);
-  };
+const mutationKey = ['updateSchedule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type UpdateScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof updateSchedule>>>;
-export type UpdateScheduleMutationBody = UpdateScheduleRequest;
-export type UpdateScheduleMutationError = NotFoundResponse | ErrorResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSchedule>>, {id: string;data: UpdateScheduleRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSchedule(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof updateSchedule>>>
+    export type UpdateScheduleMutationBody = UpdateScheduleRequest
+    export type UpdateScheduleMutationError = NotFoundResponse | ErrorResponse
+
+    /**
  * @summary Cập nhật lịch (re-check conflicts)
  */
-export const useUpdateSchedule = <TError = NotFoundResponse | ErrorResponse, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof updateSchedule>>,
-      TError,
-      { id: string; data: UpdateScheduleRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof updateSchedule>>,
-  TError,
-  { id: string; data: UpdateScheduleRequest },
-  TContext
-> => {
-  const mutationOptions = getUpdateScheduleMutationOptions(options);
+export const useUpdateSchedule = <TError = NotFoundResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSchedule>>, TError,{id: string;data: UpdateScheduleRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSchedule>>,
+        TError,
+        {id: string;data: UpdateScheduleRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getUpdateScheduleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Xóa mềm lịch (cascade participants)
  */
-export const deleteSchedule = (id: string, options?: SecondParameter<typeof customInstance>) => {
-  return customInstance<void>({ url: `/api/v1/schedules/${id}`, method: 'DELETE' }, options);
-};
+export const deleteSchedule = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<void>(
+      {url: `/api/v1/schedules/${id}`, method: 'DELETE'
+    },
+      options);
+    }
+  
 
-export const getDeleteScheduleMutationOptions = <
-  TError = NotFoundResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteSchedule>>,
-    TError,
-    { id: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteSchedule>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  const mutationKey = ['deleteSchedule'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSchedule>>, { id: string }> = (
-    props,
-  ) => {
-    const { id } = props ?? {};
+export const getDeleteScheduleMutationOptions = <TError = NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSchedule>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSchedule>>, TError,{id: string}, TContext> => {
 
-    return deleteSchedule(id, requestOptions);
-  };
+const mutationKey = ['deleteSchedule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type DeleteScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSchedule>>>;
 
-export type DeleteScheduleMutationError = NotFoundResponse;
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSchedule>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
 
-/**
+          return  deleteSchedule(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSchedule>>>
+    
+    export type DeleteScheduleMutationError = NotFoundResponse
+
+    /**
  * @summary Xóa mềm lịch (cascade participants)
  */
-export const useDeleteSchedule = <TError = NotFoundResponse, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof deleteSchedule>>,
-      TError,
-      { id: string },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof deleteSchedule>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  const mutationOptions = getDeleteScheduleMutationOptions(options);
+export const useDeleteSchedule = <TError = NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSchedule>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSchedule>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getDeleteScheduleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Enrollment phải thuộc khóa của lịch; trùng lịch → 409; xung đột thời gian học viên → 409.
  * @summary Thêm học viên vào lịch
  */
 export const addScheduleParticipant = (
-  id: string,
-  addParticipantRequest: AddParticipantRequest,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    id: string,
+    addParticipantRequest: AddParticipantRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<ParticipantResponse>(
-    {
-      url: `/api/v1/schedules/${id}/participants`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: addParticipantRequest,
-      signal,
+      
+      
+      return customInstance<ParticipantResponse>(
+      {url: `/api/v1/schedules/${id}/participants`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: addParticipantRequest, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getAddScheduleParticipantMutationOptions = <
-  TError = ValidationErrorResponse | ErrorResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof addScheduleParticipant>>,
-    TError,
-    { id: string; data: AddParticipantRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof addScheduleParticipant>>,
-  TError,
-  { id: string; data: AddParticipantRequest },
-  TContext
-> => {
-  const mutationKey = ['addScheduleParticipant'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof addScheduleParticipant>>,
-    { id: string; data: AddParticipantRequest }
-  > = (props) => {
-    const { id, data } = props ?? {};
+export const getAddScheduleParticipantMutationOptions = <TError = ValidationErrorResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addScheduleParticipant>>, TError,{id: string;data: AddParticipantRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof addScheduleParticipant>>, TError,{id: string;data: AddParticipantRequest}, TContext> => {
 
-    return addScheduleParticipant(id, data, requestOptions);
-  };
+const mutationKey = ['addScheduleParticipant'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type AddScheduleParticipantMutationResult = NonNullable<
-  Awaited<ReturnType<typeof addScheduleParticipant>>
->;
-export type AddScheduleParticipantMutationBody = AddParticipantRequest;
-export type AddScheduleParticipantMutationError = ValidationErrorResponse | ErrorResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addScheduleParticipant>>, {id: string;data: AddParticipantRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addScheduleParticipant(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddScheduleParticipantMutationResult = NonNullable<Awaited<ReturnType<typeof addScheduleParticipant>>>
+    export type AddScheduleParticipantMutationBody = AddParticipantRequest
+    export type AddScheduleParticipantMutationError = ValidationErrorResponse | ErrorResponse
+
+    /**
  * @summary Thêm học viên vào lịch
  */
-export const useAddScheduleParticipant = <
-  TError = ValidationErrorResponse | ErrorResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof addScheduleParticipant>>,
-      TError,
-      { id: string; data: AddParticipantRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof addScheduleParticipant>>,
-  TError,
-  { id: string; data: AddParticipantRequest },
-  TContext
-> => {
-  const mutationOptions = getAddScheduleParticipantMutationOptions(options);
+export const useAddScheduleParticipant = <TError = ValidationErrorResponse | ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addScheduleParticipant>>, TError,{id: string;data: AddParticipantRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addScheduleParticipant>>,
+        TError,
+        {id: string;data: AddParticipantRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getAddScheduleParticipantMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Ghi nhận trạng thái tham gia + kết quả học
  */
 export const updateScheduleParticipant = (
-  id: string,
-  pid: string,
-  updateParticipantRequest: UpdateParticipantRequest,
-  options?: SecondParameter<typeof customInstance>,
-) => {
-  return customInstance<ParticipantResponse>(
-    {
-      url: `/api/v1/schedules/${id}/participants/${pid}`,
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      data: updateParticipantRequest,
+    id: string,
+    pid: string,
+    updateParticipantRequest: UpdateParticipantRequest,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<ParticipantResponse>(
+      {url: `/api/v1/schedules/${id}/participants/${pid}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateParticipantRequest
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getUpdateScheduleParticipantMutationOptions = <
-  TError = NotFoundResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateScheduleParticipant>>,
-    TError,
-    { id: string; pid: string; data: UpdateParticipantRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof updateScheduleParticipant>>,
-  TError,
-  { id: string; pid: string; data: UpdateParticipantRequest },
-  TContext
-> => {
-  const mutationKey = ['updateScheduleParticipant'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof updateScheduleParticipant>>,
-    { id: string; pid: string; data: UpdateParticipantRequest }
-  > = (props) => {
-    const { id, pid, data } = props ?? {};
+export const getUpdateScheduleParticipantMutationOptions = <TError = NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateScheduleParticipant>>, TError,{id: string;pid: string;data: UpdateParticipantRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateScheduleParticipant>>, TError,{id: string;pid: string;data: UpdateParticipantRequest}, TContext> => {
 
-    return updateScheduleParticipant(id, pid, data, requestOptions);
-  };
+const mutationKey = ['updateScheduleParticipant'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type UpdateScheduleParticipantMutationResult = NonNullable<
-  Awaited<ReturnType<typeof updateScheduleParticipant>>
->;
-export type UpdateScheduleParticipantMutationBody = UpdateParticipantRequest;
-export type UpdateScheduleParticipantMutationError = NotFoundResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateScheduleParticipant>>, {id: string;pid: string;data: UpdateParticipantRequest}> = (props) => {
+          const {id,pid,data} = props ?? {};
+
+          return  updateScheduleParticipant(id,pid,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateScheduleParticipantMutationResult = NonNullable<Awaited<ReturnType<typeof updateScheduleParticipant>>>
+    export type UpdateScheduleParticipantMutationBody = UpdateParticipantRequest
+    export type UpdateScheduleParticipantMutationError = NotFoundResponse
+
+    /**
  * @summary Ghi nhận trạng thái tham gia + kết quả học
  */
-export const useUpdateScheduleParticipant = <TError = NotFoundResponse, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof updateScheduleParticipant>>,
-      TError,
-      { id: string; pid: string; data: UpdateParticipantRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof updateScheduleParticipant>>,
-  TError,
-  { id: string; pid: string; data: UpdateParticipantRequest },
-  TContext
-> => {
-  const mutationOptions = getUpdateScheduleParticipantMutationOptions(options);
+export const useUpdateScheduleParticipant = <TError = NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateScheduleParticipant>>, TError,{id: string;pid: string;data: UpdateParticipantRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateScheduleParticipant>>,
+        TError,
+        {id: string;pid: string;data: UpdateParticipantRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getUpdateScheduleParticipantMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Xóa học viên khỏi lịch
  */
 export const removeScheduleParticipant = (
-  id: string,
-  pid: string,
-  options?: SecondParameter<typeof customInstance>,
-) => {
-  return customInstance<void>(
-    { url: `/api/v1/schedules/${id}/participants/${pid}`, method: 'DELETE' },
-    options,
-  );
-};
+    id: string,
+    pid: string,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<void>(
+      {url: `/api/v1/schedules/${id}/participants/${pid}`, method: 'DELETE'
+    },
+      options);
+    }
+  
 
-export const getRemoveScheduleParticipantMutationOptions = <
-  TError = NotFoundResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof removeScheduleParticipant>>,
-    TError,
-    { id: string; pid: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof removeScheduleParticipant>>,
-  TError,
-  { id: string; pid: string },
-  TContext
-> => {
-  const mutationKey = ['removeScheduleParticipant'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof removeScheduleParticipant>>,
-    { id: string; pid: string }
-  > = (props) => {
-    const { id, pid } = props ?? {};
+export const getRemoveScheduleParticipantMutationOptions = <TError = NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeScheduleParticipant>>, TError,{id: string;pid: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeScheduleParticipant>>, TError,{id: string;pid: string}, TContext> => {
 
-    return removeScheduleParticipant(id, pid, requestOptions);
-  };
+const mutationKey = ['removeScheduleParticipant'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type RemoveScheduleParticipantMutationResult = NonNullable<
-  Awaited<ReturnType<typeof removeScheduleParticipant>>
->;
 
-export type RemoveScheduleParticipantMutationError = NotFoundResponse;
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeScheduleParticipant>>, {id: string;pid: string}> = (props) => {
+          const {id,pid} = props ?? {};
 
-/**
+          return  removeScheduleParticipant(id,pid,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveScheduleParticipantMutationResult = NonNullable<Awaited<ReturnType<typeof removeScheduleParticipant>>>
+    
+    export type RemoveScheduleParticipantMutationError = NotFoundResponse
+
+    /**
  * @summary Xóa học viên khỏi lịch
  */
-export const useRemoveScheduleParticipant = <TError = NotFoundResponse, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof removeScheduleParticipant>>,
-      TError,
-      { id: string; pid: string },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof removeScheduleParticipant>>,
-  TError,
-  { id: string; pid: string },
-  TContext
-> => {
-  const mutationOptions = getRemoveScheduleParticipantMutationOptions(options);
+export const useRemoveScheduleParticipant = <TError = NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeScheduleParticipant>>, TError,{id: string;pid: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeScheduleParticipant>>,
+        TError,
+        {id: string;pid: string},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
+      const mutationOptions = getRemoveScheduleParticipantMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

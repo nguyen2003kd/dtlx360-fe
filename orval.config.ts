@@ -1,12 +1,8 @@
 import { defineConfig } from 'orval';
 import { loadEnv } from 'vite';
-
-// The checked-in snapshot keeps generation reproducible without a running API.
-const spec =
-  process.env.OPENAPI_SPEC?.trim() ||
-  loadEnv('development', process.cwd(), '').OPENAPI_SPEC?.trim() ||
-  './docs/openapi.yaml';
-
+const spec = process.env.OPENAPI_SPEC || loadEnv('development', process.cwd(), '').OPENAPI_SPEC;
+if (!spec)
+  throw new Error('Set OPENAPI_SPEC in .env or the environment before generating API clients.');
 export default defineConfig({
   dtlx360: {
     input: { target: spec },
@@ -15,8 +11,6 @@ export default defineConfig({
       schemas: './src/api/models',
       mode: 'tags-split',
       client: 'react-query',
-      httpClient: 'axios',
-      prettier: true,
       override: {
         mutator: { path: './src/api/mutator/custom-instance.ts', name: 'customInstance' },
       },

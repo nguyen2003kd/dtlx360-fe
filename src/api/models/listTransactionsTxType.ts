@@ -21,6 +21,8 @@ export type ListTransactionsTxType = typeof ListTransactionsTxType[keyof typeof 
 export const ListTransactionsTxType = {
   SUBMISSION: 'SUBMISSION',
   EXAM_FEE: 'EXAM_FEE',
+  GRADUATION_FEE: 'GRADUATION_FEE',
+  EXAM_FEE_REMIT: 'EXAM_FEE_REMIT',
   VEHICLE_INVOICE: 'VEHICLE_INVOICE',
   PRACTICE_FEE: 'PRACTICE_FEE',
   EXPENSE: 'EXPENSE',

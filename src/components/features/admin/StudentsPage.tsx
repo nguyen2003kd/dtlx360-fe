@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { BarChart3, Camera, Eye, Pencil, Plus, QrCode, Trash2, Upload } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -35,36 +36,39 @@ import {
   useGetEnrollmentProgress,
   useListEnrollments,
   useMarkEnrollmentDocument,
+  useUpdateEnrollmentProgress,
   useUploadEnrollmentDocument,
 } from '@/api/endpoints/enrollments/enrollments';
+import type { ProgressDomain } from '@/api/models/progressDomain';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
-import { useListInstructors } from '@/api/endpoints/instructors/instructors';
+import { useListStudentAlerts } from '@/api/endpoints/alerts/alerts';
+import {
+  useExamHistory,
+  useListExamSessions,
+} from '@/api/endpoints/examination/examination';
+import {
+  useListInstructors,
+  useUpdateInstructor,
+} from '@/api/endpoints/instructors/instructors';
 import type {
   CreateEnrollmentRequest,
   CreateStudentRequest,
   DocEntry,
   Enrollment,
+  Progress,
   Student,
   UpdateStudentRequest,
 } from '@/api/models';
 import { ListStudentsAlert } from '@/api/models';
-import { cn } from '@/utils/utils';
+import { cn } from '@/lib/utils';
 import { DetailRow, StatusBadge } from './common';
 import { DomainsTable } from './ProgressDomains';
+import { ALLOWED_DOC_EXT, prepareDocumentFile, validateUploadFile } from './upload';
 import { domainLabel, fmtDate } from './format';
+import { WORKFLOW_STEP_LABELS, workflowStepLabel } from '@/lib/workflow-steps';
 
-const WORKFLOW_STEPS = [
-  'Tiếp nhận hồ sơ',
-  'Báo cáo 1',
-  'Lý thuyết trực tuyến',
-  'Cabin & DAT',
-  'Đường trường',
-  'Xét tốt nghiệp',
-  'Sát hạch',
-  'Chờ cấp GPLX',
-  'Hoàn thành',
-];
+const WORKFLOW_STEPS = WORKFLOW_STEP_LABELS;
 
 const ALERT_GROUPS: Array<[ListStudentsAlert, string]> = [
   [ListStudentsAlert.health_check_expired, 'Khám SK hết hạn'],
@@ -99,7 +103,7 @@ const DOC_TYPES: Array<[DocType, string]> = [
 ];
 
 function stepLabel(step?: number) {
-  return step && step >= 1 && step <= 9 ? `${step} · ${WORKFLOW_STEPS[step - 1]}` : '—';
+  return workflowStepLabel(step);
 }
 
 // ---------- Student form (create/edit — hồ sơ gốc) ----------
@@ -140,7 +144,9 @@ export function StudentFormDialog({
       code: editing?.code ?? preset?.code ?? '',
       full_name: editing?.full_name ?? preset?.full_name ?? '',
       cccd_number: editing?.cccd_number ?? preset?.cccd_number ?? '',
-      birth_year: editing?.birth_year ? String(editing.birth_year) : (preset?.birth_year ?? ''),
+      birth_year: editing?.birth_year
+        ? String(editing.birth_year)
+        : (preset?.birth_year ?? ''),
       phone: editing?.phone ?? preset?.phone ?? '',
       address: editing?.address ?? preset?.address ?? '',
     },
@@ -276,10 +282,24 @@ const intakeSchema = z.object({
   address: z.string(),
   course_id: z.string().min(1, 'Chọn khoá'),
   investor_id: z.string(),
+  // [Alignment-02 §7/HDSD §11.1] Hai vai trò riêng biệt: giáo viên
+  // phụ trách (instructor_id) và đầu mối nộp hồ sơ
+  // (contact_instructor_id — lịch cabin/DAT xếp theo đầu mối).
   instructor_id: z.string(),
+  contact_instructor_id: z.string(),
   health_check_date: z.string(),
 });
 type IntakeValues = z.infer<typeof intakeSchema>;
+
+// Giấy tờ đánh dấu đã nhận lúc tiếp nhận — đúng danh mục §11.1.
+const INTAKE_RECEIVED_DOCS: DocType[] = [
+  'portrait',
+  'cccd',
+  'health_check',
+  'application_form',
+  'commitment',
+  'training_contract',
+];
 
 function IntakeDialog({ onClose }: { onClose: () => void }) {
   const parseQR = useParseStudentQR();
@@ -287,11 +307,23 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
   const qrImageInput = useRef<HTMLInputElement>(null);
   const createStudent = useCreateStudent();
   const createEnrollment = useCreateEnrollment();
+  const markDoc = useMarkEnrollmentDocument();
   const courses = useListCourses({ per_page: 100, status: 'OPEN' });
   const investors = useListInvestors({ per_page: 100 });
   const instructors = useListInstructors({ per_page: 100 });
+  const updateInstructor = useUpdateInstructor();
+  const canWriteInstructor = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'instructor:manage',
+  );
   const [cccdWarning, setCccdWarning] = useState('');
-  const pending = createStudent.isPending || createEnrollment.isPending;
+  const [receivedDocs, setReceivedDocs] = useState<Set<DocType>>(
+    () => new Set(),
+  );
+  const pending =
+    createStudent.isPending ||
+    createEnrollment.isPending ||
+    markDoc.isPending;
   const {
     register,
     handleSubmit,
@@ -312,12 +344,13 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
       course_id: '',
       investor_id: '',
       instructor_id: '',
+      contact_instructor_id: '',
       health_check_date: '',
     },
   });
 
   const selectedInstructor = (instructors.data?.data ?? []).find(
-    (t) => t.id === watch('instructor_id'),
+    (t) => t.id === watch('contact_instructor_id'),
   );
 
   const applyParsed = (d: NonNullable<Awaited<ReturnType<typeof parseQR.mutateAsync>>>) => {
@@ -379,13 +412,32 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
             student_id: sid,
             course_id: values.course_id,
             ...(values.investor_id ? { investor_id: values.investor_id } : {}),
-            ...(values.instructor_id ? { contact_instructor_id: values.instructor_id } : {}),
-            ...(values.health_check_date ? { health_check_date: values.health_check_date } : {}),
+            ...(values.instructor_id
+              ? { instructor_id: values.instructor_id }
+              : {}),
+            ...(values.contact_instructor_id
+              ? { contact_instructor_id: values.contact_instructor_id }
+              : {}),
+            ...(values.health_check_date
+              ? { health_check_date: values.health_check_date }
+              : {}),
           };
           createEnrollment.mutate(
             { data: enrollData },
             {
-              onSuccess: () => {
+              onSuccess: (enrollRes) => {
+                // [§11.1] Đánh dấu giấy tờ bản giấy đã nhận ngay lúc
+                // tiếp nhận — không coi upload là đủ hồ sơ.
+                const eid = enrollRes.data?.id;
+                if (eid && receivedDocs.size) {
+                  for (const dt of receivedDocs) {
+                    markDoc.mutate({
+                      id: eid,
+                      docType: dt,
+                      data: { has_paper: true },
+                    });
+                  }
+                }
                 void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
                 void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
                 toast.success(`Đã tiếp nhận ${values.full_name} và ghi danh vào khoá`);
@@ -423,14 +475,23 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
       description="Dán payload QR CCCD (đọc bằng thiết bị/app quét mã) hoặc nhập tay. Parse phía server — không OCR, không gửi dữ liệu ra ngoài; đọc QR thành công không phải xác thực định danh."
       className="max-w-4xl"
     >
+      {/* [§11.1] Luồng hai bước theo tài liệu: hồ sơ gốc khai báo ở
+          hệ thống của Sở trước, DTLX 360 chỉ ghi nhận để theo dõi —
+          không giả lập xác nhận từ hệ thống Sở. */}
+      <p className="mb-3 rounded-md bg-blue-50 p-2 text-sm text-blue-800">
+        Hồ sơ học viên được nhập vào hệ thống quản lý, giám sát đào
+        tạo lái xe của Sở trước, sau đó ghi nhận vào DTLX 360 để theo
+        dõi. Khi Lưu, phần mềm kiểm tra lưu lượng của nhà đầu tư — hết
+        lưu lượng sẽ báo.
+      </p>
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="rounded-md border p-3">
-          <Field
-            label="Payload QR CCCD"
-            hint="Dạng: cccd|cmnd_cũ|họ tên|ddMMyyyy|giới tính|địa chỉ|…"
-          >
+          <Field label="Payload QR CCCD" hint="Dạng: cccd|cmnd_cũ|họ tên|ddMMyyyy|giới tính|địa chỉ|…">
             <div className="flex gap-2">
-              <Input placeholder="0790…|…|NGUYEN VAN A|01011990|Nam|…|…" {...register('qr_data')} />
+              <Input
+                placeholder="0790…|…|NGUYEN VAN A|01011990|Nam|…|…"
+                {...register('qr_data')}
+              />
               <Button
                 type="button"
                 variant="outline"
@@ -475,12 +536,7 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
           <Field label="Mã học viên" required error={errors.code?.message}>
             <Input placeholder="HV-2026-001" {...register('code')} />
           </Field>
-          <Field
-            label="Họ tên"
-            required
-            error={errors.full_name?.message}
-            className="sm:col-span-2"
-          >
+          <Field label="Họ tên" required error={errors.full_name?.message} className="sm:col-span-2">
             <Input {...register('full_name')} />
           </Field>
           <Field label="Số CCCD" error={errors.cccd_number?.message}>
@@ -519,13 +575,9 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
             </Select>
           </Field>
           <Field
-            label="Giáo viên đầu mối"
+            label="Giáo viên phụ trách"
             error={errors.instructor_id?.message}
-            hint={
-              selectedInstructor
-                ? `SĐT: ${selectedInstructor.phone ?? '—'} · Zalo: ${selectedInstructor.has_zalo ? 'Có' : 'Không'}`
-                : undefined
-            }
+            hint="GV dạy/phụ trách học viên — khác với đầu mối nộp hồ sơ"
           >
             <Select {...register('instructor_id')}>
               <option value="">Chưa phân công</option>
@@ -536,10 +588,97 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
               ))}
             </Select>
           </Field>
+          <Field
+            label="Đầu mối nộp hồ sơ (thầy)"
+            error={errors.contact_instructor_id?.message}
+            hint={
+              selectedInstructor
+                ? `SĐT: ${selectedInstructor.phone ?? '—'} · Zalo: ${selectedInstructor.has_zalo ? 'Có' : 'Không'} · Lịch cabin/DAT xếp theo đầu mối này`
+                : 'Lịch cabin, DAT được xếp theo đầu mối này'
+            }
+          >
+            <Select {...register('contact_instructor_id')}>
+              <option value="">Chưa phân công</option>
+              {(instructors.data?.data ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.code} — {t.full_name}
+                </option>
+              ))}
+            </Select>
+            {/* ORM-049 ([D] §11.1) — toggle "Thầy có Zalo" ngay tại
+                intake: PATCH instructor.has_zalo của đầu mối đang
+                chọn (chỉ khi có quyền instructor:write). */}
+            {selectedInstructor?.id && canWriteInstructor && (
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!selectedInstructor.has_zalo}
+                  disabled={updateInstructor.isPending}
+                  onChange={(e) =>
+                    updateInstructor.mutate(
+                      {
+                        id: selectedInstructor.id!,
+                        data: { has_zalo: e.target.checked },
+                      },
+                      {
+                        onSuccess: () => {
+                          toast.success(
+                            e.target.checked
+                              ? 'Đã đánh dấu thầy có Zalo'
+                              : 'Đã bỏ đánh dấu Zalo',
+                          );
+                          void queryClient.invalidateQueries({
+                            queryKey: ['/api/v1/instructors'],
+                          });
+                        },
+                        onError: (err) => toast.error(getErrorMessage(err)),
+                      },
+                    )
+                  }
+                />
+                Thầy có Zalo
+              </label>
+            )}
+          </Field>
           <Field label="Ngày khám sức khoẻ" error={errors.health_check_date?.message}>
             <Input type="date" {...register('health_check_date')} />
           </Field>
         </div>
+
+        {/* [§11.1] Đánh dấu giấy tờ bản giấy đã nhận khi tiếp nhận —
+            ghi has_paper, không phải upload file. */}
+        <fieldset className="space-y-2 rounded-md border p-3">
+          <legend className="px-1 text-xs font-medium text-muted-foreground">
+            Giấy tờ đã nhận (bản giấy)
+          </legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {INTAKE_RECEIVED_DOCS.map((dt) => {
+              const label =
+                DOC_TYPES.find(([k]) => k === dt)?.[1] ?? dt;
+              const checked = receivedDocs.has(dt);
+              return (
+                <label
+                  key={dt}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) =>
+                      setReceivedDocs((s) => {
+                        const n = new Set(s);
+                        if (e.target.checked) n.add(dt);
+                        else n.delete(dt);
+                        return n;
+                      })
+                    }
+                  />
+                  {label}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
         {errors.root?.message && (
           <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">
@@ -559,10 +698,62 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+// ---------- Per-student alerts (ORM-054 / [D] §11.3) ----------
+
+function StudentAlertsCard({ studentId }: { studentId: string }) {
+  const q = useListStudentAlerts(
+    { student_id: studentId },
+    { query: { retry: false } },
+  );
+  const items = Object.values(q.data?.data?.groups ?? {}).flat();
+  return (
+    <div className="mt-4 rounded-md border p-3">
+      <h3 className="mb-2 text-sm font-semibold">Cảnh báo của học viên</h3>
+      {q.isPending && <Loading label="Đang tải cảnh báo..." />}
+      {q.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {getErrorMessage(q.error)}
+        </p>
+      )}
+      {q.data && !items.length && (
+        <p className="text-sm text-muted-foreground">Không có cảnh báo.</p>
+      )}
+      {items.map((a, i) => (
+        <div key={i} className="border-b py-2 text-sm last:border-none">
+          <div className="flex items-center gap-2">
+            <StatusBadge
+              label={a.severity === 'GAP' ? 'Gấp' : 'Chú ý'}
+              tone={a.severity === 'GAP' ? 'bad' : 'warn'}
+            />
+            <span className="font-medium">{a.action ?? ''}</span>
+          </div>
+          {a.detail && (
+            <p className="mt-1 text-muted-foreground">{a.detail}</p>
+          )}
+          {(a.missing ?? []).length > 0 && (
+            <p className="mt-1 text-muted-foreground">
+              Thiếu: {a.missing!.join(', ')}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ---------- Enrollment progress (5 chỉ số BC-03 §6) ----------
 
 function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
   const q = useGetEnrollmentProgress(enrollment.id ?? '');
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'enrollment:write',
+  );
+  const save = useUpdateEnrollmentProgress();
+  const [manual, setManual] = useState<{
+    theory?: string; cabin?: string; km?: string; night?: string; auto?: string;
+  } | null>(null);
+  const enrollmentId = enrollment.id ?? '';
   if (q.isPending) return <Loading label="Đang tải tiến độ..." />;
   if (q.isError)
     return (
@@ -572,6 +763,53 @@ function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
     );
   const view = q.data?.data;
   if (!view) return <EmptyState title="Chưa có dữ liệu tiến độ" />;
+  // Record nguồn MANUAL (key "manual") — giá trị nhập tay hiện có;
+  // totals = records import/lịch + record này (ORM-056).
+  const manualRec = (d?: ProgressDomain) =>
+    d?.records?.find((r) => r.key === 'manual');
+  const startEdit = () =>
+    setManual({
+      theory: String(manualRec(view.progress?.theory)?.hours ?? ''),
+      cabin: String(manualRec(view.progress?.cabin)?.hours ?? ''),
+      km: String(manualRec(view.progress?.dat)?.km ?? ''),
+      night: String(manualRec(view.progress?.dat)?.night_hours ?? ''),
+      auto: String(manualRec(view.progress?.dat)?.auto_hours ?? ''),
+    });
+  const num = (s?: string) =>
+    s === undefined || s.trim() === '' ? undefined : Number(s);
+  const onSave = async () => {
+    if (!manual) return;
+    const body = {
+      theory_hours: num(manual.theory),
+      cabin_hours: num(manual.cabin),
+      dat_km: num(manual.km),
+      dat_night_hours: num(manual.night),
+      dat_auto_hours: num(manual.auto),
+    };
+    for (const v of Object.values(body)) {
+      if (v !== undefined && (Number.isNaN(v) || v < 0)) {
+        toast.error('Giá trị phải là số không âm.');
+        return;
+      }
+    }
+    try {
+      await save.mutateAsync({ id: enrollmentId, data: body });
+      toast.success('Đã lưu tiến độ nhập tay');
+      setManual(null);
+      void queryClient.invalidateQueries({
+        queryKey: [`/api/v1/enrollments/${enrollmentId}/progress`],
+      });
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const fields: ['theory' | 'cabin' | 'km' | 'night' | 'auto', string][] = [
+    ['theory', 'Giờ lý thuyết'],
+    ['cabin', 'Giờ cabin'],
+    ['km', 'Km DAT'],
+    ['night', 'Giờ DAT ban đêm'],
+    ['auto', 'Giờ DAT số tự động'],
+  ];
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -587,10 +825,49 @@ function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Đối chiếu với định mức đóng băng trong program_snapshot của khoá — “đủ điều kiện” ở đây là
-        đánh giá đào tạo tập trung, không phải xét tốt nghiệp chính thức.
+        Đối chiếu với định mức đóng băng trong program_snapshot của khoá — “đủ điều kiện” ở đây
+        là đánh giá đào tạo tập trung, không phải xét tốt nghiệp chính thức.
       </p>
       <DomainsTable domains={view.domains} />
+      {canWrite && (
+        <div className="rounded-md border p-3">
+          <p className="mb-2 text-xs font-medium">Nhập tay tiến độ</p>
+          {manual === null ? (
+            <Button variant="outline" onClick={startEdit}>
+              Nhập tay giờ/km
+            </Button>
+          ) : (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {fields.map(([k, label]) => (
+                  <Field key={k} label={label}>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={manual[k] ?? ''}
+                      onChange={(e) =>
+                        setManual((m) => m && { ...m, [k]: e.target.value })
+                      }
+                    />
+                  </Field>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Giờ/km nhập tay cộng vào dữ liệu import — lưu lại thay thế lần nhập trước.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setManual(null)}>
+                  Huỷ
+                </Button>
+                <Button onClick={() => void onSave()} disabled={save.isPending}>
+                  {save.isPending ? 'Đang lưu...' : 'Lưu tiến độ'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -602,15 +879,14 @@ function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
   const mark = useMarkEnrollmentDocument();
   const upload = useUploadEnrollmentDocument();
   const dossier = useGetEnrollmentDossierStatus(enrollmentId);
-  const canWrite = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'enrollment:write',
-  );
+  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploadType, setUploadType] = useState<DocType>('cccd');
   const docs = (enrollment.documents ?? {}) as Record<string, DocEntry | undefined>;
   const rules = dossier.data?.data;
-  const statusByType = new Map((rules?.items ?? []).map((it) => [it.doc_type, it]));
+  const statusByType = new Map(
+    (rules?.items ?? []).map((it) => [it.doc_type, it]),
+  );
 
   const togglePaper = (docType: DocType, has: boolean) => {
     mark.mutate(
@@ -628,9 +904,24 @@ function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
     );
   };
 
-  const onUpload = (file: File) => {
+  const onUpload = async (file: File) => {
+    const fileErr = validateUploadFile(file.name, file.size);
+    if (fileErr) {
+      toast.error(fileErr);
+      return;
+    }
+    // Ảnh thu nhỏ trước khi lưu (HDSD §3 — tệp tài liệu ≤1,5 MB).
+    const prepared = await prepareDocumentFile(file);
+    if (!prepared) {
+      toast.error('Không đọc được ảnh — vui lòng chọn lại.');
+      return;
+    }
+    if (prepared.size > 1536 * 1024) {
+      toast.error('Tệp vượt quá 1,5 MB sau khi thu nhỏ.');
+      return;
+    }
     upload.mutate(
-      { id: enrollmentId, data: { file, doc_type: uploadType } },
+      { id: enrollmentId, data: { file: prepared, doc_type: uploadType } },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
@@ -701,7 +992,9 @@ function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
                     </label>
                   </td>
                   <td className="text-muted-foreground">
-                    {d?.updated_at || d?.paper_at ? fmtDate(d.updated_at ?? d.paper_at) : '—'}
+                    {d?.updated_at || d?.paper_at
+                      ? fmtDate(d.updated_at ?? d.paper_at)
+                      : '—'}
                   </td>
                 </tr>
               );
@@ -735,9 +1028,10 @@ function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
             ref={fileRef}
             type="file"
             className="hidden"
+            accept={ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')}
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) onUpload(f);
+              if (f) void onUpload(f);
               e.target.value = '';
             }}
           />
@@ -749,9 +1043,135 @@ function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
 
 // ---------- Student detail ----------
 
+// ---------- Enrollment exam history (ORM-057/058/062 — [D] §11.3
+// thẻ Tốt nghiệp + thẻ Sát hạch + tiền thi lại) ----------
+
+const EXAM_PART_LABELS: Record<string, string> = {
+  LT: 'Lý thuyết',
+  SH: 'Sa hình',
+  DT: 'Đường trường',
+  MP: 'Mô phỏng',
+};
+const examPartLabel = (code: string) => EXAM_PART_LABELS[code] ?? code;
+const PART_RESULT_LABELS: Record<string, string> = {
+  PASS: 'Đạt',
+  FAIL: 'Trượt',
+  ABSENT: 'Vắng',
+  NOT_TAKEN: 'Chưa thi',
+};
+
+function EnrollmentExamHistory({ enrollmentId }: { enrollmentId: string }) {
+  const q = useExamHistory(enrollmentId, { query: { retry: false } });
+  const sessions = useListExamSessions({ per_page: 100 });
+  const sessionById = new Map(
+    (sessions.data?.data ?? []).map((s) => [s.id, s]),
+  );
+  if (q.isPending) return <Loading label="Đang tải kết quả..." />;
+  if (q.isError)
+    return (
+      <p role="alert" className="p-2 text-sm text-destructive">
+        {getErrorMessage(q.error)}
+      </p>
+    );
+  const rows = q.data?.data ?? [];
+  if (!rows.length)
+    return (
+      <p className="p-2 text-sm text-muted-foreground">
+        Chưa có kỳ tốt nghiệp/sát hạch nào.
+      </p>
+    );
+  const grad = rows.filter((r) => r.session_type === 'GRADUATION');
+  const official = rows.filter((r) => r.session_type === 'OFFICIAL_EXAM');
+  const renderRow = (c: (typeof rows)[number]) => {
+    const sess = c.session_id ? sessionById.get(c.session_id) : undefined;
+    const scores = c.scores ?? {};
+    const entries = Object.entries(scores);
+    const remaining = entries
+      .filter(([, v]) => v.result && v.result !== 'PASS')
+      .map(([k]) => examPartLabel(k));
+    return (
+      <div key={c.id} className="border-b py-2 text-sm last:border-none">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge
+            label={c.result_status ?? '—'}
+            tone={
+              c.result_status === 'PASS'
+                ? 'good'
+                : c.result_status === 'FAIL'
+                  ? 'bad'
+                  : 'muted'
+            }
+          />
+          {sess?.exam_date && <span>{fmtDate(sess.exam_date)}</span>}
+          {sess?.name && (
+            <span className="text-muted-foreground">{sess.name}</span>
+          )}
+          {c.sbd && <span>SBD {c.sbd}</span>}
+        </div>
+        {entries.length > 0 && (
+          <p className="mt-1 text-muted-foreground">
+            {entries
+              .map(([k, v]) =>
+                `${examPartLabel(k)}: ${v.score ?? '—'} (${PART_RESULT_LABELS[v.result ?? ''] ?? v.result ?? '—'})`,
+              )
+              .join(' · ')}
+          </p>
+        )}
+        {remaining.length > 0 && (
+          <p className="mt-1 text-amber-700">
+            Phần còn phải thi: {remaining.join(', ')}
+          </p>
+        )}
+        {(c.fee_amount ?? 0) > 0 && (
+          <p className="mt-1 text-muted-foreground">
+            Lệ phí thi lại: phải nộp {(c.fee_amount ?? 0).toLocaleString('vi-VN')}đ · đã nộp{' '}
+            {(c.fee_paid ?? 0).toLocaleString('vi-VN')}đ
+          </p>
+        )}
+      </div>
+    );
+  };
+  // ORM-062 — tổng hợp phí thi lại của riêng HV trong hồ sơ.
+  const feeDue = official.reduce((s, c) => s + (c.fee_amount ?? 0), 0);
+  const feePaid = official.reduce((s, c) => s + (c.fee_paid ?? 0), 0);
+  return (
+    <div className="space-y-3">
+      <div>
+        <h4 className="text-sm font-semibold">Tốt nghiệp</h4>
+        {grad.length ? (
+          grad.map(renderRow)
+        ) : (
+          <p className="text-sm text-muted-foreground">Chưa có.</p>
+        )}
+      </div>
+      <div>
+        <h4 className="text-sm font-semibold">Sát hạch</h4>
+        {official.length ? (
+          official.map(renderRow)
+        ) : (
+          <p className="text-sm text-muted-foreground">Chưa có.</p>
+        )}
+        {official.length > 0 && (
+          <p className="mt-1 text-sm">
+            Tiền thi lại: phải nộp <b>{feeDue.toLocaleString('vi-VN')}đ</b> · đã nộp{' '}
+            <b>{feePaid.toLocaleString('vi-VN')}đ</b>
+            {feeDue > feePaid && (
+              <span className="text-amber-700">
+                {' '}
+                — còn thiếu {(feeDue - feePaid).toLocaleString('vi-VN')}đ
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function EnrollmentRows({ studentId }: { studentId: string }) {
   const q = useListStudentEnrollments(studentId, { per_page: 50 });
   const courses = useListCourses({ per_page: 100 });
+  const [expanded, setExpanded] = useState<string | null>(null);
   const courseName = (id?: string) =>
     (courses.data?.data ?? []).find((c) => c.id === id)?.code ?? id ?? '—';
   if (q.isPending) return <Loading label="Đang tải ghi danh..." />;
@@ -773,22 +1193,44 @@ function EnrollmentRows({ studentId }: { studentId: string }) {
             <th>NĐT</th>
             <th>Khám SK</th>
             <th>Giấy tờ</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           {rows.map((e) => {
             const docs = (e.documents ?? {}) as Record<string, DocEntry | undefined>;
             const present = Object.values(docs).filter((d) => d?.file_key || d?.has_paper).length;
+            const open = expanded === e.id;
             return (
-              <tr key={e.id}>
-                <td className="font-medium">{courseName(e.course_id)}</td>
-                <td>{stepLabel(e.workflow_step)}</td>
-                <td className="font-mono text-xs">
-                  {e.investor_id ? String(e.investor_id).slice(0, 8) + '…' : '—'}
-                </td>
-                <td>{fmtDate(e.health_check_date)}</td>
-                <td>{present} mục</td>
-              </tr>
+              <Fragment key={e.id}>
+                <tr>
+                  <td className="font-medium">{courseName(e.course_id)}</td>
+                  <td>{stepLabel(e.workflow_step)}</td>
+                  <td className="font-mono text-xs">
+                    {e.investor_id ? String(e.investor_id).slice(0, 8) + '…' : '—'}
+                  </td>
+                  <td>{fmtDate(e.health_check_date)}</td>
+                  <td>{present} mục</td>
+                  <td>
+                    {e.id && (
+                      <Button
+                        variant="ghost"
+                        className="ops-row-action"
+                        onClick={() => setExpanded(open ? null : e.id!)}
+                      >
+                        {open ? 'Thu gọn' : 'Kết quả'}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+                {open && e.id && (
+                  <tr>
+                    <td colSpan={6} className="bg-muted/40 px-4">
+                      <EnrollmentExamHistory enrollmentId={e.id} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
@@ -848,12 +1290,16 @@ function StudentDetail({ studentId }: { studentId: string }) {
               <StatusBadge label="Chưa xác thực" tone="warn" />
             )}
           </DetailRow>
+          <EkycPanel studentId={studentId} ekyc={ekyc} />
           <DetailRow label="Vi phạm C08">
             {(s.violations ?? []).length ? `${s.violations!.length} bản ghi` : 'Không'}
           </DetailRow>
           <DetailRow label="Đổi địa chỉ trên CCCD">
             {s.cccd_address_changed ? 'Có' : 'Không'}
           </DetailRow>
+          {/* ORM-054 ([D] §11.3 thẻ Thông tin) — cảnh báo của riêng
+              HV trong hồ sơ, cùng nguồn với trang Cảnh báo chung. */}
+          <StudentAlertsCard studentId={studentId} />
         </div>
       )}
       {tab === 'enrollments' && (
@@ -868,15 +1314,174 @@ function StudentDetail({ studentId }: { studentId: string }) {
   );
 }
 
+// [Alignment-02 §9/HDSD §11.3+§18.2] Ghi nhận xác thực định danh —
+// status/method/verified_at/note. Không tích hợp VNeID/chip reader/
+// nhận diện mặt; đọc QR ≠ xác thực.
+const EKYC_METHODS: Array<[string, string]> = [
+  ['CHIP_READER', 'Đầu đọc chip'],
+  ['VNEID', 'VNeID'],
+  ['FACE_RECOGNITION', 'Nhận diện khuôn mặt'],
+];
+
+function EkycPanel({
+  studentId,
+  ekyc,
+}: {
+  studentId: string;
+  ekyc: Record<string, unknown>;
+}) {
+  const canManage = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'student:manage',
+  );
+  const update = useUpdateStudent();
+  const [editing, setEditing] = useState(false);
+  const [status, setStatus] = useState<string>(
+    (ekyc.status as string) ?? 'UNVERIFIED',
+  );
+  const [method, setMethod] = useState<string>(
+    (ekyc.method as string) ?? '',
+  );
+  const [verifiedAt, setVerifiedAt] = useState<string>(
+    (ekyc.verified_at as string) ?? '',
+  );
+  const [note, setNote] = useState<string>((ekyc.note as string) ?? '');
+
+  const methodLabel = (m: unknown) =>
+    EKYC_METHODS.find(([k]) => k === m)?.[1] ?? (m ? String(m) : '—');
+  const verified = ekyc.status === 'VERIFIED';
+
+  const save = () => {
+    const payload: Record<string, unknown> = { status };
+    if (status === 'VERIFIED') {
+      payload.method = method || null;
+      payload.verified_at = verifiedAt || null;
+      payload.note = note || null;
+    } else {
+      payload.method = null;
+      payload.verified_at = null;
+      payload.note = note || null;
+    }
+    update.mutate(
+      { id: studentId, data: { ekyc_info: payload } },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({
+            queryKey: ['/api/v1/students'],
+          });
+          setEditing(false);
+          toast.success('Đã ghi nhận trạng thái định danh');
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+      },
+    );
+  };
+
+  return (
+    <div className="mt-1 rounded-md border p-3">
+      {!editing ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <StatusBadge
+            label={verified ? 'Đã xác thực' : 'Chưa xác thực'}
+            tone={verified ? 'good' : 'warn'}
+          />
+          <span>Cách: {methodLabel(ekyc.method)}</span>
+          <span>
+            Ngày:{' '}
+            {ekyc.verified_at ? fmtDate(String(ekyc.verified_at)) : '—'}
+          </span>
+          {!!ekyc.note && <span className="text-muted-foreground">Ghi chú: {String(ekyc.note)}</span>}
+          {canManage && (
+            <Button
+              variant="outline"
+              className="ml-auto"
+              onClick={() => setEditing(true)}
+            >
+              Cập nhật
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Trạng thái xác thực" required>
+            <Select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="UNVERIFIED">Chưa xác thực</option>
+              <option value="VERIFIED">Đã xác thực</option>
+            </Select>
+          </Field>
+          <Field label="Phương thức">
+            <Select
+              value={method}
+              onChange={(e) => setMethod(e.target.value)}
+              disabled={status !== 'VERIFIED'}
+            >
+              <option value="">—</option>
+              {EKYC_METHODS.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Ngày xác thực">
+            <Input
+              type="date"
+              value={verifiedAt}
+              onChange={(e) => setVerifiedAt(e.target.value)}
+              disabled={status !== 'VERIFIED'}
+            />
+          </Field>
+          <Field label="Ghi chú">
+            <Input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Field>
+          <div className="flex gap-2 sm:col-span-2">
+            <Button
+              variant="outline"
+              onClick={() => setEditing(false)}
+            >
+              Huỷ
+            </Button>
+            <Button onClick={save} disabled={update.isPending}>
+              {update.isPending ? 'Đang lưu...' : 'Lưu định danh'}
+            </Button>
+          </div>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">
+        DTLX 360 chỉ ghi nhận trạng thái xác thực — không tích hợp
+        VNeID/đầu đọc chip/nhận diện khuôn mặt; đọc QR CCCD không phải
+        xác thực định danh.
+      </p>
+    </div>
+  );
+}
+
 // ---------- Enrollment tab (list + filters + delete + docs) ----------
 
 function EnrollmentsTab() {
+  // ORM-073 — deep-link từ Quy trình khóa học: ?course_id&workflow_step
+  // pre-fill bộ lọc (bấm số HV từng bước → danh sách tương ứng).
+  const [searchParams] = useSearchParams();
   const list = useServerList<{
     course_id?: string;
     investor_id?: string;
     instructor_id?: string;
     workflow_step?: string;
-  }>({ perPage: 10, sort: 'created_at', order: 'desc' });
+  }>({
+    perPage: 10,
+    sort: 'created_at',
+    order: 'desc',
+    filters: {
+      course_id: searchParams.get('course_id') ?? undefined,
+      workflow_step: searchParams.get('workflow_step') ?? undefined,
+    },
+  });
   const params = {
     ...list.params,
     ...(list.filters.workflow_step ? { workflow_step: Number(list.filters.workflow_step) } : {}),
@@ -890,17 +1495,16 @@ function EnrollmentsTab() {
   const [docsFor, setDocsFor] = useState<Enrollment | null>(null);
   const [progressFor, setProgressFor] = useState<Enrollment | null>(null);
   const del = useDeleteEnrollment();
-  const canWrite = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'enrollment:write',
-  );
+  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
 
   const studentName = useMemo(
-    () => (id?: string) => (students.data?.data ?? []).find((s) => s.id === id)?.full_name ?? '—',
+    () => (id?: string) =>
+      (students.data?.data ?? []).find((s) => s.id === id)?.full_name ?? '—',
     [students.data],
   );
   const courseLabel = useMemo(
-    () => (id?: string) => (courses.data?.data ?? []).find((c) => c.id === id)?.code ?? '—',
+    () => (id?: string) =>
+      (courses.data?.data ?? []).find((c) => c.id === id)?.code ?? '—',
     [courses.data],
   );
   const investorLabel = useMemo(
@@ -925,6 +1529,24 @@ function EnrollmentsTab() {
         cell: (e) => stepLabel(e.workflow_step),
       },
       { id: 'health', header: 'Khám SK', cell: (e) => fmtDate(e.health_check_date) },
+      {
+        // ORM-052 — cột tiến độ LT/DAT ngay trên danh sách (HDSD
+        // §11.2); đọc từ enrollment.progress JSONB.
+        id: 'progress',
+        header: 'Tiến độ',
+        cell: (e) => {
+          const p = e.progress as Progress | undefined;
+          const th = p?.theory?.hours ?? 0;
+          const km = p?.dat?.km ?? 0;
+          if (!th && !km)
+            return <span className="text-xs text-muted-foreground">—</span>;
+          return (
+            <span className="text-xs">
+              LT {th}h · DAT {km}km
+            </span>
+          );
+        },
+      },
       {
         id: 'docs',
         header: 'Giấy tờ',
@@ -1054,8 +1676,8 @@ function EnrollmentsTab() {
         }
       />
       <p className="text-xs text-muted-foreground">
-        Bước quy trình do hệ thống quản lý — giao diện không ghi trực tiếp; chuyển bước qua nghiệp
-        vụ (Báo cáo 1 / transition).
+        Bước quy trình do hệ thống quản lý — giao diện không ghi trực tiếp; chuyển bước qua
+        nghiệp vụ (Báo cáo 1 / transition).
       </p>
 
       <FormDialog
@@ -1066,7 +1688,10 @@ function EnrollmentsTab() {
       >
         {docsFor && (
           <DocumentsPanel
-            enrollment={(query.data?.data ?? []).find((e) => e.id === docsFor.id) ?? docsFor}
+            enrollment={
+              (query.data?.data ?? []).find((e) => e.id === docsFor.id) ??
+              docsFor
+            }
           />
         )}
       </FormDialog>
@@ -1111,20 +1736,33 @@ export default function StudentsPage() {
     sort: 'code',
   });
   const query = useListStudents(list.params);
-  const [tab, setTab] = useState<'students' | 'enrollments'>('students');
+  // ORM-073 — ?tab=enrollments từ deep-link bấm số HV từng bước.
+  const [tab, setTab] = useState<'students' | 'enrollments'>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'enrollments'
+      ? 'enrollments'
+      : 'students',
+  );
   const [form, setForm] = useState<Student | 'new' | null>(null);
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Student | null>(null);
+  // ORM-070: deep-link ?student=<id> — trang Cảnh báo mở đúng hồ sơ
+  // học viên cần xử lý thay vì trang danh sách chung.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const sid = searchParams.get('student');
+    if (sid) {
+      setViewingId(sid);
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('student');
+        return next;
+      }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const del = useDeleteStudent();
-  const canManage = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'student:manage',
-  );
-  const canEnroll = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'enrollment:write',
-  );
+  const canManage = hasPermission(useAuthStore((s) => s.permissions), 'student:manage');
+  const canEnroll = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
 
   const columns: ServerColumn<Student>[] = useMemo(
     () => [
@@ -1272,7 +1910,10 @@ export default function StudentsPage() {
                 maxLength={4}
                 value={list.filters.cccd_last4 ?? ''}
                 onChange={(e) =>
-                  list.setFilter('cccd_last4', e.target.value.replace(/\D/g, '') || undefined)
+                  list.setFilter(
+                    'cccd_last4',
+                    e.target.value.replace(/\D/g, '') || undefined,
+                  )
                 }
                 aria-label="4 số cuối CCCD"
               />

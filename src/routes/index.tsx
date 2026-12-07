@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import AuthGuard from '@/auth/AuthGuard';
 import GuestGuard from '@/auth/GuestGuard';
-import PermissionGuard from '@/auth/PermissionGuard';
+import MustChangePasswordGuard from '@/auth/MustChangePasswordGuard';
 import { Loading } from '@/components/shared/Feedback';
 import ErrorPage from '@/pages/errors/ErrorPage';
 import { RouteSeo } from '@/components/shared/RouteSeo';
@@ -34,7 +34,7 @@ export function AppRoutes() {
           <Route
             path="/admin/demo/:page?"
             element={
-              canPreviewAdmin(appConfig.adminDemo) ? (
+              canPreviewAdmin(!!appConfig.apiBaseUrl, appConfig.adminDemo) ? (
                 <TrainingAdmin demoMode />
               ) : (
                 <Navigate to={appRoutes.admin} replace />
@@ -43,9 +43,9 @@ export function AppRoutes() {
           />
           <Route element={<AuthGuard />}>
             <Route path={appRoutes.changePassword} element={<ChangePasswordPage />} />
-            <Route path="/admin" element={<PermissionGuard />}>
-              <Route index element={<TrainingAdmin />} />
-              <Route path=":page" element={<TrainingAdmin />} />
+            <Route element={<MustChangePasswordGuard />}>
+              <Route path="/admin" element={<TrainingAdmin />} />
+              <Route path="/admin/:page" element={<TrainingAdmin />} />
             </Route>
           </Route>
           <Route path="/" element={<PracticePage />} />

@@ -13,7 +13,10 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery
+} from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -26,7 +29,7 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
@@ -44,12 +47,15 @@ import type {
   StudentResponse,
   UnauthorizedResponse,
   UpdateStudentRequest,
-  ValidationErrorResponse,
+  ValidationErrorResponse
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
 
 /**
  * Tìm kiếm (code/full_name/phone/CCCD), lọc `cccd_number`,
@@ -63,121 +69,94 @@ thuộc phạm vi mình. _Trạng thái: đã triển khai._
  * @summary Danh sách học viên
  */
 export const listStudents = (
-  params?: ListStudentsParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: ListStudentsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<StudentListResponse>(
-    { url: `/api/v1/students`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<StudentListResponse>(
+      {url: `/api/v1/students`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getListStudentsQueryKey = (params?: ListStudentsParams) => {
-  return [`/api/v1/students`, ...(params ? [params] : [])] as const;
-};
 
-export const getListStudentsQueryOptions = <
-  TData = Awaited<ReturnType<typeof listStudents>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListStudentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getListStudentsQueryKey = (params?: ListStudentsParams,) => {
+    return [
+    `/api/v1/students`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListStudentsQueryOptions = <TData = Awaited<ReturnType<typeof listStudents>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListStudentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListStudentsQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listStudents>>> = ({ signal }) =>
-    listStudents(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getListStudentsQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listStudents>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type ListStudentsQueryResult = NonNullable<Awaited<ReturnType<typeof listStudents>>>;
-export type ListStudentsQueryError = UnauthorizedResponse | ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStudents>>> = ({ signal }) => listStudents(params, requestOptions, signal);
 
-export function useListStudents<
-  TData = Awaited<ReturnType<typeof listStudents>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params: undefined | ListStudentsParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStudentsQueryResult = NonNullable<Awaited<ReturnType<typeof listStudents>>>
+export type ListStudentsQueryError = UnauthorizedResponse | ForbiddenResponse
+
+
+export function useListStudents<TData = Awaited<ReturnType<typeof listStudents>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params: undefined |  ListStudentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStudents>>,
           TError,
           Awaited<ReturnType<typeof listStudents>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListStudents<
-  TData = Awaited<ReturnType<typeof listStudents>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListStudentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStudents<TData = Awaited<ReturnType<typeof listStudents>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListStudentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStudents>>,
           TError,
           Awaited<ReturnType<typeof listStudents>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListStudents<
-  TData = Awaited<ReturnType<typeof listStudents>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListStudentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStudents<TData = Awaited<ReturnType<typeof listStudents>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListStudentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Danh sách học viên
  */
 
-export function useListStudents<
-  TData = Awaited<ReturnType<typeof listStudents>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: ListStudentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getListStudentsQueryOptions(params, options);
+export function useListStudents<TData = Awaited<ReturnType<typeof listStudents>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: ListStudentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getListStudentsQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * `code` duy nhất, `cccd_number` duy nhất → `409 CONFLICT`
@@ -189,210 +168,158 @@ Perm: `student:manage`. _Trạng thái: đã triển khai._
  * @summary Thêm hồ sơ gốc học viên
  */
 export const createStudent = (
-  createStudentRequest: CreateStudentRequest,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    createStudentRequest: CreateStudentRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<StudentResponse>(
-    {
-      url: `/api/v1/students`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: createStudentRequest,
-      signal,
+      
+      
+      return customInstance<StudentResponse>(
+      {url: `/api/v1/students`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createStudentRequest, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getCreateStudentMutationOptions = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createStudent>>,
-    TError,
-    { data: CreateStudentRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof createStudent>>,
-  TError,
-  { data: CreateStudentRequest },
-  TContext
-> => {
-  const mutationKey = ['createStudent'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createStudent>>,
-    { data: CreateStudentRequest }
-  > = (props) => {
-    const { data } = props ?? {};
+export const getCreateStudentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStudent>>, TError,{data: CreateStudentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createStudent>>, TError,{data: CreateStudentRequest}, TContext> => {
 
-    return createStudent(data, requestOptions);
-  };
+const mutationKey = ['createStudent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type CreateStudentMutationResult = NonNullable<Awaited<ReturnType<typeof createStudent>>>;
-export type CreateStudentMutationBody = CreateStudentRequest;
-export type CreateStudentMutationError =
-  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStudent>>, {data: CreateStudentRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStudent(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStudentMutationResult = NonNullable<Awaited<ReturnType<typeof createStudent>>>
+    export type CreateStudentMutationBody = CreateStudentRequest
+    export type CreateStudentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse
+
+    /**
  * @summary Thêm hồ sơ gốc học viên
  */
-export const useCreateStudent = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof createStudent>>,
-      TError,
-      { data: CreateStudentRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof createStudent>>,
-  TError,
-  { data: CreateStudentRequest },
-  TContext
-> => {
-  const mutationOptions = getCreateStudentMutationOptions(options);
+export const useCreateStudent = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStudent>>, TError,{data: CreateStudentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createStudent>>,
+        TError,
+        {data: CreateStudentRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getCreateStudentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * _Trạng thái: đã triển khai._
  * @summary Chi tiết học viên
  */
 export const getStudent = (
-  id: string,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<StudentResponse>(
-    { url: `/api/v1/students/${id}`, method: 'GET', signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<StudentResponse>(
+      {url: `/api/v1/students/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+  
 
-export const getGetStudentQueryKey = (id?: string) => {
-  return [`/api/v1/students/${id}`] as const;
-};
 
-export const getGetStudentQueryOptions = <
-  TData = Awaited<ReturnType<typeof getStudent>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getGetStudentQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/students/${id}`
+    ] as const;
+    }
+
+    
+export const getGetStudentQueryOptions = <TData = Awaited<ReturnType<typeof getStudent>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetStudentQueryKey(id);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudent>>> = ({ signal }) =>
-    getStudent(id, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getGetStudentQueryKey(id);
 
-  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getStudent>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type GetStudentQueryResult = NonNullable<Awaited<ReturnType<typeof getStudent>>>;
-export type GetStudentQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudent>>> = ({ signal }) => getStudent(id, requestOptions, signal);
 
-export function useGetStudent<
-  TData = Awaited<ReturnType<typeof getStudent>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStudentQueryResult = NonNullable<Awaited<ReturnType<typeof getStudent>>>
+export type GetStudentQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+export function useGetStudent<TData = Awaited<ReturnType<typeof getStudent>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStudent>>,
           TError,
           Awaited<ReturnType<typeof getStudent>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetStudent<
-  TData = Awaited<ReturnType<typeof getStudent>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStudent<TData = Awaited<ReturnType<typeof getStudent>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStudent>>,
           TError,
           Awaited<ReturnType<typeof getStudent>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useGetStudent<
-  TData = Awaited<ReturnType<typeof getStudent>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStudent<TData = Awaited<ReturnType<typeof getStudent>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Chi tiết học viên
  */
 
-export function useGetStudent<
-  TData = Awaited<ReturnType<typeof getStudent>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetStudentQueryOptions(id, options);
+export function useGetStudent<TData = Awaited<ReturnType<typeof getStudent>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudent>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getGetStudentQueryOptions(id,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * PATCH các trường mutable; đổi `cccd_number` trùng → `409`.
@@ -401,181 +328,131 @@ _Trạng thái: đã triển khai._
  * @summary Cập nhật hồ sơ học viên
  */
 export const updateStudent = (
-  id: string,
-  updateStudentRequest: UpdateStudentRequest,
-  options?: SecondParameter<typeof customInstance>,
-) => {
-  return customInstance<StudentResponse>(
-    {
-      url: `/api/v1/students/${id}`,
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      data: updateStudentRequest,
+    id: string,
+    updateStudentRequest: UpdateStudentRequest,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<StudentResponse>(
+      {url: `/api/v1/students/${id}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateStudentRequest
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getUpdateStudentMutationOptions = <
-  TError =
-    | ValidationErrorResponse
-    | UnauthorizedResponse
-    | ForbiddenResponse
-    | NotFoundResponse
-    | ConflictResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateStudent>>,
-    TError,
-    { id: string; data: UpdateStudentRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof updateStudent>>,
-  TError,
-  { id: string; data: UpdateStudentRequest },
-  TContext
-> => {
-  const mutationKey = ['updateStudent'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof updateStudent>>,
-    { id: string; data: UpdateStudentRequest }
-  > = (props) => {
-    const { id, data } = props ?? {};
+export const getUpdateStudentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStudent>>, TError,{id: string;data: UpdateStudentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStudent>>, TError,{id: string;data: UpdateStudentRequest}, TContext> => {
 
-    return updateStudent(id, data, requestOptions);
-  };
+const mutationKey = ['updateStudent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type UpdateStudentMutationResult = NonNullable<Awaited<ReturnType<typeof updateStudent>>>;
-export type UpdateStudentMutationBody = UpdateStudentRequest;
-export type UpdateStudentMutationError =
-  | ValidationErrorResponse
-  | UnauthorizedResponse
-  | ForbiddenResponse
-  | NotFoundResponse
-  | ConflictResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStudent>>, {id: string;data: UpdateStudentRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateStudent(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStudentMutationResult = NonNullable<Awaited<ReturnType<typeof updateStudent>>>
+    export type UpdateStudentMutationBody = UpdateStudentRequest
+    export type UpdateStudentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
+
+    /**
  * @summary Cập nhật hồ sơ học viên
  */
-export const useUpdateStudent = <
-  TError =
-    | ValidationErrorResponse
-    | UnauthorizedResponse
-    | ForbiddenResponse
-    | NotFoundResponse
-    | ConflictResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof updateStudent>>,
-      TError,
-      { id: string; data: UpdateStudentRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof updateStudent>>,
-  TError,
-  { id: string; data: UpdateStudentRequest },
-  TContext
-> => {
-  const mutationOptions = getUpdateStudentMutationOptions(options);
+export const useUpdateStudent = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStudent>>, TError,{id: string;data: UpdateStudentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateStudent>>,
+        TError,
+        {id: string;data: UpdateStudentRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getUpdateStudentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Bị chặn `409` khi học viên còn enrollment hiệu lực.
 _Trạng thái: đã triển khai._
 
  * @summary Xóa mềm học viên
  */
-export const deleteStudent = (id: string, options?: SecondParameter<typeof customInstance>) => {
-  return customInstance<void>({ url: `/api/v1/students/${id}`, method: 'DELETE' }, options);
-};
+export const deleteStudent = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<void>(
+      {url: `/api/v1/students/${id}`, method: 'DELETE'
+    },
+      options);
+    }
+  
 
-export const getDeleteStudentMutationOptions = <
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteStudent>>,
-    TError,
-    { id: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteStudent>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  const mutationKey = ['deleteStudent'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStudent>>, { id: string }> = (
-    props,
-  ) => {
-    const { id } = props ?? {};
+export const getDeleteStudentMutationOptions = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStudent>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStudent>>, TError,{id: string}, TContext> => {
 
-    return deleteStudent(id, requestOptions);
-  };
+const mutationKey = ['deleteStudent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type DeleteStudentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStudent>>>;
 
-export type DeleteStudentMutationError =
-  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse;
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStudent>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
 
-/**
+          return  deleteStudent(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteStudentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStudent>>>
+    
+    export type DeleteStudentMutationError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
+
+    /**
  * @summary Xóa mềm học viên
  */
-export const useDeleteStudent = <
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof deleteStudent>>,
-      TError,
-      { id: string },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof deleteStudent>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  const mutationOptions = getDeleteStudentMutationOptions(options);
+export const useDeleteStudent = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStudent>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteStudent>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getDeleteStudentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Giải mã payload QR trên thẻ CCCD (`cccd|cmnd_cũ|họ tên|
 ddMMyyyy|giới tính|địa chỉ|ddMMyyyy`) → trường form tiếp nhận
 + cờ `cccd_exists` khi số đã tồn tại. Parse hoàn toàn phía
@@ -587,91 +464,67 @@ _Trạng thái: đã triển khai (BC-02)._
  * @summary Parse mã QR CCCD (tiếp nhận hồ sơ)
  */
 export const parseStudentQR = (
-  parseQRRequest: ParseQRRequest,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    parseQRRequest: ParseQRRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<ParseQRResponse>(
-    {
-      url: `/api/v1/students/ekyc/parse-qr`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: parseQRRequest,
-      signal,
+      
+      
+      return customInstance<ParseQRResponse>(
+      {url: `/api/v1/students/ekyc/parse-qr`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: parseQRRequest, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getParseStudentQRMutationOptions = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof parseStudentQR>>,
-    TError,
-    { data: ParseQRRequest },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof parseStudentQR>>,
-  TError,
-  { data: ParseQRRequest },
-  TContext
-> => {
-  const mutationKey = ['parseStudentQR'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof parseStudentQR>>,
-    { data: ParseQRRequest }
-  > = (props) => {
-    const { data } = props ?? {};
+export const getParseStudentQRMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQR>>, TError,{data: ParseQRRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseStudentQR>>, TError,{data: ParseQRRequest}, TContext> => {
 
-    return parseStudentQR(data, requestOptions);
-  };
+const mutationKey = ['parseStudentQR'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type ParseStudentQRMutationResult = NonNullable<Awaited<ReturnType<typeof parseStudentQR>>>;
-export type ParseStudentQRMutationBody = ParseQRRequest;
-export type ParseStudentQRMutationError =
-  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseStudentQR>>, {data: ParseQRRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  parseStudentQR(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseStudentQRMutationResult = NonNullable<Awaited<ReturnType<typeof parseStudentQR>>>
+    export type ParseStudentQRMutationBody = ParseQRRequest
+    export type ParseStudentQRMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse
+
+    /**
  * @summary Parse mã QR CCCD (tiếp nhận hồ sơ)
  */
-export const useParseStudentQR = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof parseStudentQR>>,
-      TError,
-      { data: ParseQRRequest },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof parseStudentQR>>,
-  TError,
-  { data: ParseQRRequest },
-  TContext
-> => {
-  const mutationOptions = getParseStudentQRMutationOptions(options);
+export const useParseStudentQR = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQR>>, TError,{data: ParseQRRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof parseStudentQR>>,
+        TError,
+        {data: ParseQRRequest},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getParseStudentQRMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Multipart `file` (JPEG/PNG ≤ 10 MB) → giải mã QR hoàn toàn
 trong bộ nhớ (ZXing local — ảnh không được lưu, không gửi ra
 bên thứ ba), rồi chạy pipeline parse + dedup giống
@@ -682,236 +535,168 @@ _Trạng thái: đã triển khai (BC-03 §5)._
  * @summary Đọc mã QR CCCD từ ảnh chụp thẻ
  */
 export const parseStudentQRImage = (
-  parseStudentQRImageBody: ParseStudentQRImageBody,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    parseStudentQRImageBody: ParseStudentQRImageBody,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  const formData = new FormData();
-  formData.append(`file`, parseStudentQRImageBody.file);
+      
+      const formData = new FormData();
+formData.append(`file`, parseStudentQRImageBody.file)
 
-  return customInstance<ParseQRResponse>(
-    {
-      url: `/api/v1/students/ekyc/parse-qr-image`,
-      method: 'POST',
-      headers: { 'Content-Type': 'multipart/form-data' },
-      data: formData,
-      signal,
+      return customInstance<ParseQRResponse>(
+      {url: `/api/v1/students/ekyc/parse-qr-image`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
     },
-    options,
-  );
-};
+      options);
+    }
+  
 
-export const getParseStudentQRImageMutationOptions = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof parseStudentQRImage>>,
-    TError,
-    { data: ParseStudentQRImageBody },
-    TContext
-  >;
-  request?: SecondParameter<typeof customInstance>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof parseStudentQRImage>>,
-  TError,
-  { data: ParseStudentQRImageBody },
-  TContext
-> => {
-  const mutationKey = ['parseStudentQRImage'];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof parseStudentQRImage>>,
-    { data: ParseStudentQRImageBody }
-  > = (props) => {
-    const { data } = props ?? {};
+export const getParseStudentQRImageMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQRImage>>, TError,{data: ParseStudentQRImageBody}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseStudentQRImage>>, TError,{data: ParseStudentQRImageBody}, TContext> => {
 
-    return parseStudentQRImage(data, requestOptions);
-  };
+const mutationKey = ['parseStudentQRImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
 
-  return { mutationFn, ...mutationOptions };
-};
+      
 
-export type ParseStudentQRImageMutationResult = NonNullable<
-  Awaited<ReturnType<typeof parseStudentQRImage>>
->;
-export type ParseStudentQRImageMutationBody = ParseStudentQRImageBody;
-export type ParseStudentQRImageMutationError =
-  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse;
 
-/**
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseStudentQRImage>>, {data: ParseStudentQRImageBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  parseStudentQRImage(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseStudentQRImageMutationResult = NonNullable<Awaited<ReturnType<typeof parseStudentQRImage>>>
+    export type ParseStudentQRImageMutationBody = ParseStudentQRImageBody
+    export type ParseStudentQRImageMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse
+
+    /**
  * @summary Đọc mã QR CCCD từ ảnh chụp thẻ
  */
-export const useParseStudentQRImage = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof parseStudentQRImage>>,
-      TError,
-      { data: ParseStudentQRImageBody },
-      TContext
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof parseStudentQRImage>>,
-  TError,
-  { data: ParseStudentQRImageBody },
-  TContext
-> => {
-  const mutationOptions = getParseStudentQRImageMutationOptions(options);
+export const useParseStudentQRImage = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseStudentQRImage>>, TError,{data: ParseStudentQRImageBody}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof parseStudentQRImage>>,
+        TError,
+        {data: ParseStudentQRImageBody},
+        TContext
+      > => {
 
-  return useMutation(mutationOptions, queryClient);
-};
-/**
+      const mutationOptions = getParseStudentQRImageMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Một học viên có thể ghi danh nhiều khóa — endpoint trả toàn
 bộ enrollment của hồ sơ. _Trạng thái: đã triển khai._
 
  * @summary Các lượt ghi danh của học viên
  */
 export const listStudentEnrollments = (
-  id: string,
-  params?: ListStudentEnrollmentsParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    id: string,
+    params?: ListStudentEnrollmentsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<EnrollmentListResponse>(
-    { url: `/api/v1/students/${id}/enrollments`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<EnrollmentListResponse>(
+      {url: `/api/v1/students/${id}/enrollments`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getListStudentEnrollmentsQueryKey = (
-  id?: string,
-  params?: ListStudentEnrollmentsParams,
+
+
+export const getListStudentEnrollmentsQueryKey = (id?: string,
+    params?: ListStudentEnrollmentsParams,) => {
+    return [
+    `/api/v1/students/${id}/enrollments`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListStudentEnrollmentsQueryOptions = <TData = Awaited<ReturnType<typeof listStudentEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string,
+    params?: ListStudentEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  return [`/api/v1/students/${id}/enrollments`, ...(params ? [params] : [])] as const;
-};
 
-export const getListStudentEnrollmentsQueryOptions = <
-  TData = Awaited<ReturnType<typeof listStudentEnrollments>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  params?: ListStudentEnrollmentsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListStudentEnrollmentsQueryKey(id, params);
+  const queryKey =  queryOptions?.queryKey ?? getListStudentEnrollmentsQueryKey(id,params);
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listStudentEnrollments>>> = ({ signal }) =>
-    listStudentEnrollments(id, params, requestOptions, signal);
+  
 
-  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listStudentEnrollments>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStudentEnrollments>>> = ({ signal }) => listStudentEnrollments(id,params, requestOptions, signal);
 
-export type ListStudentEnrollmentsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listStudentEnrollments>>
->;
-export type ListStudentEnrollmentsQueryError =
-  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
+      
 
-export function useListStudentEnrollments<
-  TData = Awaited<ReturnType<typeof listStudentEnrollments>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  params: undefined | ListStudentEnrollmentsParams,
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>
-    > &
-      Pick<
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStudentEnrollmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listStudentEnrollments>>>
+export type ListStudentEnrollmentsQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+export function useListStudentEnrollments<TData = Awaited<ReturnType<typeof listStudentEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string,
+    params: undefined |  ListStudentEnrollmentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStudentEnrollments>>,
           TError,
           Awaited<ReturnType<typeof listStudentEnrollments>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListStudentEnrollments<
-  TData = Awaited<ReturnType<typeof listStudentEnrollments>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  params?: ListStudentEnrollmentsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>
-    > &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStudentEnrollments<TData = Awaited<ReturnType<typeof listStudentEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string,
+    params?: ListStudentEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listStudentEnrollments>>,
           TError,
           Awaited<ReturnType<typeof listStudentEnrollments>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useListStudentEnrollments<
-  TData = Awaited<ReturnType<typeof listStudentEnrollments>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  params?: ListStudentEnrollmentsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStudentEnrollments<TData = Awaited<ReturnType<typeof listStudentEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string,
+    params?: ListStudentEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Các lượt ghi danh của học viên
  */
 
-export function useListStudentEnrollments<
-  TData = Awaited<ReturnType<typeof listStudentEnrollments>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
->(
-  id: string,
-  params?: ListStudentEnrollmentsParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>
-    >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getListStudentEnrollmentsQueryOptions(id, params, options);
+export function useListStudentEnrollments<TData = Awaited<ReturnType<typeof listStudentEnrollments>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string,
+    params?: ListStudentEnrollmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStudentEnrollments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getListStudentEnrollmentsQueryOptions(id,params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
+

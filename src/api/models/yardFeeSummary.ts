@@ -19,7 +19,11 @@ export interface YardFeeSummary {
   participants?: number;
   expected?: number;
   collected?: number;
+  /** thực thu — chỉ lần nộp TT đã xác nhận (A03 §13) */
   remitted?: number;
+  /** tổng GV khai báo nộp (gồm cả chờ xác nhận);
+remitted_declared - remitted = đang chờ kế toán */
+  remitted_declared?: number;
   student_debt?: number;
   instructor_debt?: number;
 }

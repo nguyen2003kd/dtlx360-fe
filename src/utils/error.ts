@@ -39,7 +39,3 @@ export function getErrorMessage(error: unknown): string {
       return err.message || 'Đã xảy ra lỗi không mong muốn.';
   }
 }
-
-export function getApiErrorCode(error: unknown): string | undefined {
-  return toApiError(error).code;
-}

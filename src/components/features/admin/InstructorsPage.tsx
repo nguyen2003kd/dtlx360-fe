@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, History, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -22,6 +22,7 @@ import {
   downloadInstructorDocument,
   getListInstructorsQueryKey,
   getGetInstructorQueryKey,
+  useAddInstructorHistory,
   useCreateInstructor,
   useDeleteInstructor,
   useGetInstructor,
@@ -31,7 +32,7 @@ import {
 } from '@/api/endpoints/instructors/instructors';
 import { useListVehicles } from '@/api/endpoints/vehicles/vehicles';
 import type { Instructor, InstructorCreateRequest, InstructorUpdateRequest } from '@/api/models';
-import { cn } from '@/utils/utils';
+import { cn } from '@/lib/utils';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate, fmtDateTime } from './format';
 import { DocumentsPanel } from './DocumentsPanel';
@@ -513,6 +514,13 @@ function InstructorDetailDialog({
       {t && tab === 'info' && (
         <div>
           <DetailRow label="Mã giáo viên">{t.code}</DetailRow>
+          <DetailRow label="Mã nội bộ">
+            {String(t.compliance?.internal_code ?? '') || (
+              <span className="font-normal text-muted-foreground">
+                Chưa cấp — cấu hình "Mã đơn vị" trong Cài đặt để tự sinh
+              </span>
+            )}
+          </DetailRow>
           <DetailRow label="Họ tên">{t.full_name}</DetailRow>
           <DetailRow label="Loại giáo viên">
             {t.instructor_type ? INSTRUCTOR_TYPE_LABELS[t.instructor_type] : '—'}
@@ -538,6 +546,94 @@ function InstructorDetailDialog({
   );
 }
 
+// InstructorHistoryDialog — [D] §8 Giáo viên: chọn ngày + Vào/Ra +
+// ghi chú → ghi nhận sự kiện vào/ra trung tâm (dữ liệu lập báo cáo 1).
+// Khác với đổi trạng thái trong form hồ sơ (stamp thời điểm hiện tại),
+// dialog này cho phép ghi lùi ngày sự kiện.
+function InstructorHistoryDialog({
+  instructor,
+  onClose,
+}: {
+  instructor: Instructor;
+  onClose: () => void;
+}) {
+  const add = useAddInstructorHistory();
+  const [direction, setDirection] = useState<'IN' | 'OUT'>(
+    instructor.status === 'ACTIVE' ? 'OUT' : 'IN',
+  );
+  const [at, setAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = () => {
+    if (add.isPending || !instructor.id || !at) return;
+    add.mutate(
+      { id: instructor.id, data: { direction, at, note: note || undefined } },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: getListInstructorsQueryKey() });
+          void queryClient.invalidateQueries({
+            queryKey: getGetInstructorQueryKey(instructor.id!),
+          });
+          toast.success(
+            direction === 'IN' ? 'Đã ghi nhận giáo viên vào trung tâm.' : 'Đã ghi nhận giáo viên ra khỏi trung tâm.',
+          );
+          onClose();
+        },
+        onError: (err) => setError(getErrorMessage(err)),
+      },
+    );
+  };
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(v) => {
+        if (!v) onClose();
+      }}
+      title="Ghi nhận vào/ra trung tâm"
+      description={`${instructor.code} — ${instructor.full_name ?? ''}`}
+      className="max-w-md"
+    >
+      <div className="space-y-3">
+        <Field label="Sự kiện" required>
+          <Select
+            value={direction}
+            onChange={(e) => setDirection(e.target.value as 'IN' | 'OUT')}
+          >
+            <option value="IN">Vào trung tâm (chuyển sang Đang làm)</option>
+            <option value="OUT">Ra khỏi trung tâm (chuyển sang Nghỉ)</option>
+          </Select>
+        </Field>
+        <Field label="Ngày sự kiện" required hint="Có thể chọn ngày đã qua để ghi lùi.">
+          <Input
+            type="date"
+            value={at}
+            onChange={(e) => setAt(e.target.value)}
+          />
+        </Field>
+        <Field label="Ghi chú">
+          <Input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+            placeholder="VD: nghỉ phép, hết hợp đồng..."
+          />
+        </Field>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button onClick={submit} disabled={add.isPending || !at}>
+            Ghi nhận
+          </Button>
+        </div>
+      </div>
+    </FormDialog>
+  );
+}
+
 export default function InstructorsPage() {
   const list = useServerList<{
     status?: string;
@@ -547,6 +643,7 @@ export default function InstructorsPage() {
   const query = useListInstructors(list.params);
   const [form, setForm] = useState<Instructor | 'new' | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [historyFor, setHistoryFor] = useState<Instructor | null>(null);
   const [deleting, setDeleting] = useState<Instructor | null>(null);
   const del = useDeleteInstructor();
   const permissions = useAuthStore((s) => s.permissions);
@@ -583,6 +680,12 @@ export default function InstructorsPage() {
         cell: (t) =>
           t.vehicle_id ? (vehiclePlate.get(t.vehicle_id) ?? `${t.vehicle_id.slice(0, 8)}…`) : '—',
       },
+      // ORM-031 ([D] §8) — cột NĐT giải qua xe phân công từ BE.
+      {
+        id: 'investor',
+        header: 'Nhà đầu tư',
+        cell: (t) => t.investor_code || '—',
+      },
       { id: 'phone', header: 'Điện thoại', cell: (t) => t.phone || '—' },
       {
         id: 'cert',
@@ -611,6 +714,15 @@ export default function InstructorsPage() {
               <Eye className="h-4 w-4" />
             </Button>
             <Can permission="instructor:manage">
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Ghi nhận vào/ra"
+                aria-label="Ghi nhận vào/ra"
+                onClick={() => setHistoryFor(t)}
+              >
+                <History className="h-4 w-4" />
+              </Button>
               <Button
                 variant="ghost"
                 className="ops-row-action"
@@ -720,6 +832,9 @@ export default function InstructorsPage() {
       {form !== null && <InstructorFormDialog instructor={form} onClose={() => setForm(null)} />}
       {viewingId && (
         <InstructorDetailDialog instructorId={viewingId} onClose={() => setViewingId(null)} />
+      )}
+      {historyFor && (
+        <InstructorHistoryDialog instructor={historyFor} onClose={() => setHistoryFor(null)} />
       )}
 
       <ConfirmDialog

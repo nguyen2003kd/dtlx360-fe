@@ -26,4 +26,6 @@ export const FinancialAlertType = {
   invoice_missing_no: 'invoice_missing_no',
   invoice_missing_file: 'invoice_missing_file',
   approved_unpaid: 'approved_unpaid',
+  yard_unremitted: 'yard_unremitted',
+  yard_remit_pending: 'yard_remit_pending',
 } as const;

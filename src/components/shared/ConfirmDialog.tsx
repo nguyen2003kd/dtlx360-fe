@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { cn } from '@/utils/utils';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 interface Props {
   open: boolean;

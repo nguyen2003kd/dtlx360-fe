@@ -1,35 +1,271 @@
 import { UserRole } from '@/api/models';
-import { backendRolePermissions } from './backend-permissions';
-import type { AuthUser } from '@/types/auth';
 
-export const KNOWN_PERMISSIONS = new Set<string>(Object.values(backendRolePermissions).flat());
+/**
+ * UI-only mirror of the backend baseline matrix
+ * (`internal/shared/permission.go`). Backend enforces every check —
+ * this map only drives menu/route visibility.
+ * extra_permissions extend the baseline but never exceed it
+ * (known codes only, same rule as the backend resolver).
+ */
+export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
+  [UserRole.SYSTEM_ADMIN]: [
+    'user:read',
+    'user:manage',
+    'setting:read',
+    'setting:manage',
+    'audit:read',
+    'finance:read',
+    'alert:read',
+    'quality:read',
+    'dashboard:read',
+  ],
+  [UserRole.OWNER]: [
+    'dashboard:read',
+    'report:read',
+    'quality:read',
+    'setting:read',
+    'quota:read',
+    'finance:read',
+    // A04 §5 (HDSD §19.1) — "cảnh báo được phép xem"; BE lọc
+    // aggregate-only, cảnh báo theo giao dịch vẫn cần quyền mở rộng.
+    'alert:read',
+  ],
+  [UserRole.DIRECTOR]: [
+    'user:read',
+    'setting:read',
+    'investor:read',
+    'investor:manage',
+    'vehicle:read',
+    'vehicle:manage',
+    'vehicle:inspect',
+    'instructor:read',
+    'instructor:manage',
+    'course:read',
+    'course:manage',
+    'quota:read',
+    'quota:lock',
+    'student:read',
+    'student:manage',
+    'enrollment:read',
+    'enrollment:write',
+    'schedule:read',
+    'schedule:manage',
+    'exam:read',
+    'exam:manage',
+    'finance:read',
+    'finance:write',
+    'finance:approve',
+    'document:read',
+    'document:write',
+    'report:read',
+    'report:approve',
+    'alert:read',
+    'quality:read',
+    'dashboard:read',
+    'data:import',
+    'data:export',
+  ],
+  [UserRole.TRAINING_DIRECTOR]: [
+    'user:read',
+    'setting:read',
+    'vehicle:read',
+    'vehicle:manage',
+    'instructor:read',
+    'instructor:manage',
+    'course:read',
+    'course:manage',
+    'quota:read',
+    'quota:lock',
+    'student:read',
+    'student:manage',
+    'enrollment:read',
+    'enrollment:write',
+    'schedule:read',
+    'schedule:manage',
+    'exam:read',
+    'exam:manage',
+    'document:read',
+    'document:write',
+    'report:read',
+    'report:approve',
+    'alert:read',
+    'quality:read',
+    'dashboard:read',
+    'data:export',
+  ],
+  [UserRole.DOCUMENT_STAFF]: [
+    'course:read',
+    'setting:read',
+    'student:read',
+    'student:manage',
+    'enrollment:read',
+    'enrollment:write',
+    'exam:read',
+    'exam:manage',
+    'document:read',
+    'document:write',
+    'report:read',
+    'alert:read',
+    'data:import',
+    'data:export',
+  ],
+  [UserRole.ACCOUNTANT]: [
+    'investor:read',
+    'setting:read',
+    'student:read',
+    'enrollment:read',
+    'exam:read',
+    'finance:read',
+    'finance:write',
+    'document:read',
+    'document:write',
+    'report:read',
+    'alert:read',
+    'data:export',
+  ],
+  [UserRole.ADMIN_STAFF]: [
+    'setting:read',
+    'student:read',
+    'enrollment:read',
+    'exam:read',
+    'document:read',
+    'alert:read',
+  ],
+  [UserRole.TECHNICIAN]: [
+    'setting:read',
+    'vehicle:read',
+    'vehicle:manage',
+    'vehicle:inspect',
+    'instructor:read',
+    'instructor:manage',
+    'schedule:read',
+    'finance:read',
+    'document:read',
+    'document:write',
+    'alert:read',
+  ],
+  [UserRole.TEACHER_LEADER]: [
+    'setting:read',
+    'course:read',
+    'instructor:read',
+    'instructor:manage',
+    'schedule:read',
+    'schedule:manage',
+    'student:read',
+    'enrollment:read',
+    'exam:read',
+    'exam:manage',
+    'document:read',
+    'report:read',
+    'quality:read',
+    'alert:read',
+  ],
+  [UserRole.INVESTOR]: [
+    'setting:read',
+    'investor:read',
+    'vehicle:read',
+    'instructor:read',
+    'quota:read',
+    // Alignment-01 (HDSD §11.4): lập phiếu nộp hồ sơ cần list khoá —
+    // BE scope về khoá có quota của chính NĐT.
+    'course:read',
+    'student:read',
+    'student:manage',
+    'enrollment:read',
+    'enrollment:write',
+    'finance:read',
+    'finance:write',
+    // A04 §6 (HDSD §19.2) — "HV của nhóm ở kỳ SH gần nhất";
+    // sessions/candidates scope-filter theo investor_id.
+    'exam:read',
+  ],
+  [UserRole.TEACHER]: [
+    'setting:read',
+    'student:read',
+    'enrollment:read',
+    'schedule:read',
+    'document:read',
+    'document:write',
+    // A04 §7 — "Kỳ sát hạch sắp tới" + in thẻ HV (cert/preview);
+    // endpoints đã scope-filter theo instructor_id.
+    'exam:read',
+    // BC-07 §7 — đăng ký giờ tập sân (ghi) cho chính mình; tách
+    // khỏi schedule:read (quyền đọc không thay quyền ghi).
+    'yard:book',
+    // A03 §12–13 — GV thu hộ / khai báo nộp trong scope chính mình;
+    // xác nhận thực nhận vẫn là finance:write của kế toán.
+    'yard:collect',
+    'yard:remit',
+  ],
+  [UserRole.STUDENT]: [
+    'enrollment:read',
+    'exam:read',
+    'schedule:read',
+    'document:read',
+    'alert:read',
+  ],
+};
 
-export function resolvePermissions(user?: AuthUser): ReadonlySet<string> {
-  if (!user?.role || !Object.hasOwn(backendRolePermissions, user.role)) return new Set();
-  const baseline = backendRolePermissions[user.role as keyof typeof backendRolePermissions];
-  return new Set([
-    ...baseline,
-    ...(user.extraPermissions ?? []).filter((p) => KNOWN_PERMISSIONS.has(p)),
-  ]);
+/**
+ * A03 §9 (HDSD hình 5 tr.11) — năm quyền mở rộng của OWNER, quản
+ * lý độc lập qua extra_permissions; không thuộc baseline vai trò
+ * nào nên không xuất hiện trong ROLE_PERMISSIONS. BE enforce theo
+ * endpoint; mirror này chỉ để render checkbox + ẩn menu.
+ */
+export const OWNER_EXTRA_PERMISSIONS: readonly string[] = [
+  'owner:finance_detail', // xem sổ thu chi row-level
+  'owner:salary_view', // xem lương nhân viên — module lương SCP
+  'owner:debt_view', // công nợ từng nhà đầu tư
+  'owner:approve_large', // duyệt khoản chi lớn
+  'owner:report_download', // tải báo cáo / export
+];
+
+export const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set([
+  ...Object.values(ROLE_PERMISSIONS).flat(),
+  ...OWNER_EXTRA_PERMISSIONS,
+]);
+
+/** role baseline ∪ extra_permissions (known codes only) — mirrors the
+ * backend resolver; used ONLY to hide UI, never for authorization. */
+export function resolvePermissions(
+  role: UserRole | undefined,
+  extra: readonly string[] | undefined,
+): ReadonlySet<string> {
+  const perms = new Set<string>(role ? ROLE_PERMISSIONS[role] : []);
+  for (const p of extra ?? []) if (KNOWN_PERMISSIONS.has(p)) perms.add(p);
+  return perms;
 }
 
-export function hasPermission(
-  user: AuthUser | ReadonlySet<string> | undefined,
-  ...anyOf: string[]
-): boolean {
-  const permissions = user instanceof Set ? user : resolvePermissions(user as AuthUser | undefined);
-  return anyOf.some((permission) => permissions.has(permission));
-}
+export const ROLE_LABELS: Record<UserRole, string> = {
+  [UserRole.SYSTEM_ADMIN]: 'Quản trị hệ thống',
+  [UserRole.OWNER]: 'Chủ sở hữu trung tâm',
+  [UserRole.DIRECTOR]: 'Giám đốc trung tâm',
+  [UserRole.TRAINING_DIRECTOR]: 'Phó Giám đốc đào tạo',
+  [UserRole.DOCUMENT_STAFF]: 'Bộ phận hồ sơ',
+  [UserRole.ACCOUNTANT]: 'Kế toán – CSKH',
+  [UserRole.ADMIN_STAFF]: 'Hỗ trợ hành chính',
+  [UserRole.TECHNICIAN]: 'Kỹ thuật – quản lý xe',
+  [UserRole.TEACHER_LEADER]: 'Tổ trưởng giáo viên',
+  [UserRole.INVESTOR]: 'Nhà đầu tư',
+  [UserRole.TEACHER]: 'Giáo viên',
+  [UserRole.STUDENT]: 'Học viên',
+};
 
-const pagePermissions: Record<string, readonly string[]> = {
-  overview: ['dashboard:read'],
-  workflow: ['course:read', 'enrollment:read'],
+/**
+ * Admin sidebar page → required permission (any-of). Pages left out
+ * are visible to every authenticated user. The screens are still
+ * mock-backed; the mapping follows the module each page will query.
+ */
+export const PAGE_PERMISSIONS: Record<string, readonly string[]> = {
+  // Trang render danh sách khóa + stats — truy vấn cần course:read
+  // (enrollment:read một mình để Select rỗng + query lỗi ngầm).
+  workflow: ['course:read'],
   alerts: ['alert:read'],
   investors: ['investor:read'],
   vehicles: ['vehicle:read'],
   inspections: ['vehicle:read'],
   teachers: ['instructor:read'],
-  allocation: ['quota:read', 'course:read'],
+  allocation: ['quota:read'],
   courses: ['course:read'],
   // Trang render CoursesPage — truy vấn cần course:read (report:read
   // chỉ mở tab báo cáo bên trong, không đủ để tải trang).
@@ -47,111 +283,74 @@ const pagePermissions: Record<string, readonly string[]> = {
   exams: ['exam:read'],
   candidates: ['exam:read'],
   'yard-bookings': ['finance:read', 'yard:book'],
-  finance: ['finance:read', 'dashboard:read'],
+  finance: ['finance:read'],
   expenses: ['finance:read'],
   transactions: ['finance:read'],
   reconcile: ['finance:read'],
-  'finance-alerts': ['alert:read'],
+  // FinanceAlertsPage gọi /finance/alerts — alert:read một mình
+  // (STUDENT/ADMIN_STAFF/DOCUMENT_STAFF) không đủ → 403.
+  'finance-alerts': ['finance:read'],
   documents: ['document:read'],
-  regulations: ['document:read'],
+  // [BUG-08] HDSD §1.2 tr.4–5: "Quy định & lộ trình" thuộc menu mọi
+  // vai trò trừ học viên — gate bằng setting:read (khớp BE, không
+  // cấp document:read cho OWNER/SYSADMIN/INVESTOR chỉ để hiện trang).
+  regulations: ['setting:read'],
   evaluations: ['enrollment:write'],
   quality: ['quality:read'],
+  'my-center': ['dashboard:read'],
   'my-group': ['investor:read'],
   'my-teaching': ['schedule:read'],
   'my-learning': ['enrollment:read'],
-  accounts: ['user:read', 'user:manage'],
+  accounts: ['user:read'],
   settings: ['setting:read'],
   audit: ['audit:read'],
 };
 
-const portalHome: Readonly<Record<string, string>> = {
-  INVESTOR: 'my-group',
-  TEACHER: 'my-teaching',
-  STUDENT: 'my-learning',
+/**
+ * [BUG-07 + A03 §9] Trang tài chính row-level — mặc định trả 403
+ * với scope AggregateOnly (OWNER) nên ẩn khỏi menu. A03: OWNER
+ * được cấp quyền mở rộng tương ứng thì mở lại (BE vẫn enforce
+ * từng endpoint — map này chỉ để hiện đúng chức năng đã cấp).
+ */
+export const PAGE_AGGREGATE_OVERRIDE: Record<string, readonly string[]> = {
+  // Xem sổ thu chi row-level.
+  submissions: ['owner:finance_detail', 'owner:debt_view'],
+  transactions: ['owner:finance_detail'],
+  reconcile: ['owner:finance_detail', 'owner:debt_view'],
+  'yard-bookings': ['owner:finance_detail'],
+  // Duyệt khoản chi lớn cần xem danh sách hóa đơn chờ duyệt.
+  expenses: ['owner:finance_detail', 'owner:approve_large'],
 };
-const portalRoles: Readonly<Record<string, string>> = {
-  'my-group': 'INVESTOR',
-  'my-teaching': 'TEACHER',
-  'my-learning': 'STUDENT',
-};
-// Scoped users use only confirmed self-service views. Generic admin CRUD is
-// not a substitute for scoped portal authorization; backend remains authoritative.
-const scopedPages: Readonly<Record<string, readonly string[]>> = {
-  INVESTOR: ['my-group'],
-  TEACHER: ['my-teaching', 'documents', 'regulations'],
-  STUDENT: ['my-learning', 'documents'],
-};
-const aggregatePages = new Set(['overview', 'finance', 'quality']);
-const allOfPages = new Set(['workflow', 'allocation', 'finance']);
-export function canAccessPage(user: AuthUser | undefined, page: string): boolean {
-  if (!user?.role || !Object.hasOwn(backendRolePermissions, user.role)) return false;
-  if (page === 'profile') return true;
-  if (Object.hasOwn(portalRoles, page) && portalRoles[page] !== user.role) return false;
-  if (user.role === 'OWNER' && !aggregatePages.has(page)) return false;
-  if (Object.hasOwn(scopedPages, user.role)) {
-    if (!user.linkedEntityId || !scopedPages[user.role].includes(page)) return false;
-  }
-  const required = Object.hasOwn(pagePermissions, page) ? pagePermissions[page] : undefined;
-  if (!required) return false;
-  return allOfPages.has(page)
-    ? required.every((p) => hasPermission(user, p))
-    : hasPermission(user, ...required);
+
+export const AGGREGATE_BLOCKED_PAGES: ReadonlySet<string> = new Set(
+  Object.keys(PAGE_AGGREGATE_OVERRIDE),
+);
+
+/** OWNER (AggregateOnly) bị chặn trang row-level trừ khi giữ một
+ * trong các quyền mở rộng khai báo cho trang đó. */
+export function aggregateBlockedFor(perms: ReadonlySet<string>, page: string): boolean {
+  const overrides = PAGE_AGGREGATE_OVERRIDE[page];
+  return !!overrides && !overrides.some((p) => perms.has(p));
 }
-export function defaultAdminPage(user?: AuthUser): string {
-  const portal =
-    user?.role && Object.hasOwn(portalHome, user.role) ? portalHome[user.role] : undefined;
-  if (portal) return canAccessPage(user, portal) ? portal : 'profile';
-  return (
-    ['overview', ...Object.keys(pagePermissions), 'profile'].find((p) => canAccessPage(user, p)) ??
-    'profile'
-  );
+
+export function hasPermission(perms: ReadonlySet<string>, perm: string): boolean {
+  return perms.has(perm);
 }
-export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly string[]>> =
-  backendRolePermissions;
+
 export function hasAnyPermission(perms: ReadonlySet<string>, required: readonly string[]): boolean {
-  return required.some((p) => perms.has(p));
-}
-// Generic mock record writes are deliberately narrower than BE operation-level permissions.
-// Do not use this table for authorizing real API requests.
-const entityWrites: Record<string, { page: string; allOf: string[] }> = {
-  investors: { page: 'investors', allOf: ['investor:manage'] },
-  vehicles: { page: 'vehicles', allOf: ['vehicle:manage'] },
-  inspections: { page: 'inspections', allOf: ['vehicle:inspect', 'vehicle:manage'] },
-  teachers: { page: 'teachers', allOf: ['instructor:manage'] },
-  courses: { page: 'courses', allOf: ['course:manage'] },
-  students: { page: 'students', allOf: ['student:manage', 'enrollment:write'] },
-  cabins: { page: 'cabins', allOf: ['schedule:manage'] },
-  dat: { page: 'dat', allOf: ['schedule:manage'] },
-  exams: { page: 'exams', allOf: ['exam:manage'] },
-  graduationSessions: { page: 'graduation-sessions', allOf: ['exam:manage'] },
-  graduationResults: { page: 'graduation-results', allOf: ['exam:manage'] },
-  yardBookings: { page: 'yard-bookings', allOf: ['schedule:manage'] },
-  candidates: { page: 'candidates', allOf: ['exam:manage', 'finance:write'] },
-  certificates: { page: 'certificates', allOf: ['exam:manage'] },
-  accounts: { page: 'accounts', allOf: ['user:manage'] },
-  documents: { page: 'documents', allOf: ['document:write'] },
-};
-
-export function canWriteEntity(user: AuthUser | undefined, entity: string): boolean {
-  const policy = Object.hasOwn(entityWrites, entity) ? entityWrites[entity] : undefined;
-  return (
-    !!policy &&
-    canAccessPage(user, policy.page) &&
-    policy.allOf.every((permission) => hasPermission(user, permission))
-  );
+  return required.length === 0 || required.some((p) => perms.has(p));
 }
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  [UserRole.SYSTEM_ADMIN]: 'Quản trị hệ thống',
-  [UserRole.OWNER]: 'Chủ sở hữu trung tâm',
-  [UserRole.DIRECTOR]: 'Giám đốc trung tâm',
-  [UserRole.TRAINING_DIRECTOR]: 'Phó Giám đốc đào tạo',
-  [UserRole.DOCUMENT_STAFF]: 'Bộ phận hồ sơ',
-  [UserRole.ACCOUNTANT]: 'Kế toán – CSKH',
-  [UserRole.ADMIN_STAFF]: 'Hỗ trợ hành chính',
-  [UserRole.TECHNICIAN]: 'Kỹ thuật – quản lý xe',
-  [UserRole.TEACHER_LEADER]: 'Tổ trưởng giáo viên',
-  [UserRole.INVESTOR]: 'Nhà đầu tư',
-  [UserRole.TEACHER]: 'Giáo viên',
-  [UserRole.STUDENT]: 'Học viên',
+/** Trang staff-only: một số vai trò giữ quyền ghi nhưng surface là
+ * công cụ nội bộ — BE vẫn chặn theo scope, menu không nên mở đường
+ * tới các action chắc chắn 403. */
+export const PAGE_ROLE_EXCLUDE: Record<string, readonly string[]> = {
+  // INVESTOR có enrollment:write (ghi hồ sơ nhóm mình) nhưng trang
+  // đánh giá là bảng staff; SetSatisfaction chặn scope INVESTOR.
+  evaluations: ['INVESTOR'],
 };
+
+export function canAccessPage(perms: ReadonlySet<string>, page: string): boolean {
+  const required = PAGE_PERMISSIONS[page];
+  return !required || hasAnyPermission(perms, required);
+}

@@ -29,7 +29,15 @@ students.id tùy role (INVESTOR / TEACHER / STUDENT).
    * @nullable
    */
   linked_entity_id?: string | null;
-  /** Quyền mở rộng cấp thêm ngoài vai trò. */
+  /** Quyền mở rộng cấp thêm ngoài vai trò (BE validate mã
+hợp lệ). Quyền mở rộng riêng của OWNER (A03 §9 — mỗi
+quyền quản lý độc lập, kiểm tra theo endpoint):
+owner:finance_detail (xem sổ thu chi row-level),
+owner:salary_view (xem lương nhân viên — module lương
+chưa phê duyệt, quyền đã đăng ký),
+owner:debt_view (công nợ từng NĐT),
+owner:approve_large (duyệt khoản chi lớn),
+owner:report_download (tải báo cáo/export). */
   extra_permissions?: string[];
   is_active?: boolean;
   /** true = bắt buộc đổi mật khẩu lần đăng nhập đầu. */

@@ -33,6 +33,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddInstructorHistoryRequest,
   ConflictResponse,
   DownloadUrlResponse,
   ForbiddenResponse,
@@ -440,6 +441,78 @@ export const useDeleteInstructor = <TError = UnauthorizedResponse | ForbiddenRes
       > => {
 
       const mutationOptions = getDeleteInstructorMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * [D] §8 Giáo viên: chọn ngày + Vào/Ra + ghi chú → ghi một
+`history[]` entry với ngày sự kiện do người dùng chọn (cho
+phép ghi lùi, khác với đổi `status` qua PATCH luôn stamp
+thời điểm hiện tại). `direction=IN` đặt `status=ACTIVE`,
+`OUT` đặt `status=INACTIVE`. Dữ liệu dùng khi lập báo cáo 1.
+_Trạng thái: đã triển khai._
+
+ * @summary Ghi nhận sự kiện vào/ra trung tâm
+ */
+export const addInstructorHistory = (
+    id: string,
+    addInstructorHistoryRequest: AddInstructorHistoryRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<InstructorResponse>(
+      {url: `/api/v1/instructors/${id}/history`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: addInstructorHistoryRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getAddInstructorHistoryMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addInstructorHistory>>, TError,{id: string;data: AddInstructorHistoryRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof addInstructorHistory>>, TError,{id: string;data: AddInstructorHistoryRequest}, TContext> => {
+
+const mutationKey = ['addInstructorHistory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addInstructorHistory>>, {id: string;data: AddInstructorHistoryRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addInstructorHistory(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddInstructorHistoryMutationResult = NonNullable<Awaited<ReturnType<typeof addInstructorHistory>>>
+    export type AddInstructorHistoryMutationBody = AddInstructorHistoryRequest
+    export type AddInstructorHistoryMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+    /**
+ * @summary Ghi nhận sự kiện vào/ra trung tâm
+ */
+export const useAddInstructorHistory = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addInstructorHistory>>, TError,{id: string;data: AddInstructorHistoryRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addInstructorHistory>>,
+        TError,
+        {id: string;data: AddInstructorHistoryRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getAddInstructorHistoryMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

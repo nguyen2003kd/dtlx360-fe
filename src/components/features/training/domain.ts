@@ -1,16 +1,8 @@
+import { WORKFLOW_STEP_LABELS } from '@/lib/workflow-steps';
+
 export const HANG = ['B', 'B tự động', 'C1'] as const;
 export type LicenseClass = (typeof HANG)[number];
-export const STAGES = [
-  'Tiếp nhận hồ sơ',
-  'Báo cáo 1 – chờ khai giảng',
-  'Học lý thuyết trực tuyến',
-  'Học cabin và DAT',
-  'Xét tốt nghiệp',
-  'Đăng ký sát hạch',
-  'Chờ sát hạch',
-  'Thi lại',
-  'Đạt – chờ cấp GPLX',
-] as const;
+export const STAGES = WORKFLOW_STEP_LABELS;
 export const REQUIRED_DOCS = [
   'Ảnh chân dung',
   'Căn cước công dân',

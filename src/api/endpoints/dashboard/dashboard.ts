@@ -13,7 +13,9 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import { useQuery } from '@tanstack/react-query';
+import {
+  useQuery
+} from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -23,7 +25,7 @@ import type {
   QueryKey,
   UndefinedInitialDataOptions,
   UseQueryOptions,
-  UseQueryResult,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
@@ -31,6 +33,7 @@ import type {
   DashboardExamResponse,
   DashboardFinanceParams,
   DashboardMe200,
+  DashboardMeParams,
   DashboardOverviewParams,
   DashboardOverviewResponse,
   DashboardQualityParams,
@@ -39,714 +42,572 @@ import type {
   FinanceReportResponse,
   ForbiddenResponse,
   QualityReportResponse,
-  UnauthorizedResponse,
+  UnauthorizedResponse
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
 
 /**
  * @summary Tổng quan trung tâm — nguồn lực + khóa học/học viên (aggregate only)
  */
 export const dashboardOverview = (
-  params?: DashboardOverviewParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: DashboardOverviewParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<DashboardOverviewResponse>(
-    { url: `/api/v1/dashboard/overview`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<DashboardOverviewResponse>(
+      {url: `/api/v1/dashboard/overview`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getDashboardOverviewQueryKey = (params?: DashboardOverviewParams) => {
-  return [`/api/v1/dashboard/overview`, ...(params ? [params] : [])] as const;
-};
 
-export const getDashboardOverviewQueryOptions = <
-  TData = Awaited<ReturnType<typeof dashboardOverview>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardOverviewParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getDashboardOverviewQueryKey = (params?: DashboardOverviewParams,) => {
+    return [
+    `/api/v1/dashboard/overview`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getDashboardOverviewQueryOptions = <TData = Awaited<ReturnType<typeof dashboardOverview>>, TError = ForbiddenResponse>(params?: DashboardOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getDashboardOverviewQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardOverview>>> = ({ signal }) =>
-    dashboardOverview(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getDashboardOverviewQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof dashboardOverview>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type DashboardOverviewQueryResult = NonNullable<
-  Awaited<ReturnType<typeof dashboardOverview>>
->;
-export type DashboardOverviewQueryError = ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardOverview>>> = ({ signal }) => dashboardOverview(params, requestOptions, signal);
 
-export function useDashboardOverview<
-  TData = Awaited<ReturnType<typeof dashboardOverview>>,
-  TError = ForbiddenResponse,
->(
-  params: undefined | DashboardOverviewParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DashboardOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardOverview>>>
+export type DashboardOverviewQueryError = ForbiddenResponse
+
+
+export function useDashboardOverview<TData = Awaited<ReturnType<typeof dashboardOverview>>, TError = ForbiddenResponse>(
+ params: undefined |  DashboardOverviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardOverview>>,
           TError,
           Awaited<ReturnType<typeof dashboardOverview>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardOverview<
-  TData = Awaited<ReturnType<typeof dashboardOverview>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardOverviewParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardOverview<TData = Awaited<ReturnType<typeof dashboardOverview>>, TError = ForbiddenResponse>(
+ params?: DashboardOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardOverview>>,
           TError,
           Awaited<ReturnType<typeof dashboardOverview>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardOverview<
-  TData = Awaited<ReturnType<typeof dashboardOverview>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardOverviewParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardOverview<TData = Awaited<ReturnType<typeof dashboardOverview>>, TError = ForbiddenResponse>(
+ params?: DashboardOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Tổng quan trung tâm — nguồn lực + khóa học/học viên (aggregate only)
  */
 
-export function useDashboardOverview<
-  TData = Awaited<ReturnType<typeof dashboardOverview>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardOverviewParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getDashboardOverviewQueryOptions(params, options);
+export function useDashboardOverview<TData = Awaited<ReturnType<typeof dashboardOverview>>, TError = ForbiddenResponse>(
+ params?: DashboardOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getDashboardOverviewQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * @summary Khóa học & học viên (enrollments theo hạng, workflow, quota, hồ sơ thiếu)
  */
 export const dashboardTraining = (
-  params?: DashboardTrainingParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: DashboardTrainingParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<DashboardTrainingResponse>(
-    { url: `/api/v1/dashboard/training`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<DashboardTrainingResponse>(
+      {url: `/api/v1/dashboard/training`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getDashboardTrainingQueryKey = (params?: DashboardTrainingParams) => {
-  return [`/api/v1/dashboard/training`, ...(params ? [params] : [])] as const;
-};
 
-export const getDashboardTrainingQueryOptions = <
-  TData = Awaited<ReturnType<typeof dashboardTraining>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardTrainingParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getDashboardTrainingQueryKey = (params?: DashboardTrainingParams,) => {
+    return [
+    `/api/v1/dashboard/training`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getDashboardTrainingQueryOptions = <TData = Awaited<ReturnType<typeof dashboardTraining>>, TError = ForbiddenResponse>(params?: DashboardTrainingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getDashboardTrainingQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardTraining>>> = ({ signal }) =>
-    dashboardTraining(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getDashboardTrainingQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof dashboardTraining>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type DashboardTrainingQueryResult = NonNullable<
-  Awaited<ReturnType<typeof dashboardTraining>>
->;
-export type DashboardTrainingQueryError = ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardTraining>>> = ({ signal }) => dashboardTraining(params, requestOptions, signal);
 
-export function useDashboardTraining<
-  TData = Awaited<ReturnType<typeof dashboardTraining>>,
-  TError = ForbiddenResponse,
->(
-  params: undefined | DashboardTrainingParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DashboardTrainingQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardTraining>>>
+export type DashboardTrainingQueryError = ForbiddenResponse
+
+
+export function useDashboardTraining<TData = Awaited<ReturnType<typeof dashboardTraining>>, TError = ForbiddenResponse>(
+ params: undefined |  DashboardTrainingParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardTraining>>,
           TError,
           Awaited<ReturnType<typeof dashboardTraining>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardTraining<
-  TData = Awaited<ReturnType<typeof dashboardTraining>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardTrainingParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardTraining<TData = Awaited<ReturnType<typeof dashboardTraining>>, TError = ForbiddenResponse>(
+ params?: DashboardTrainingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardTraining>>,
           TError,
           Awaited<ReturnType<typeof dashboardTraining>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardTraining<
-  TData = Awaited<ReturnType<typeof dashboardTraining>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardTrainingParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardTraining<TData = Awaited<ReturnType<typeof dashboardTraining>>, TError = ForbiddenResponse>(
+ params?: DashboardTrainingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Khóa học & học viên (enrollments theo hạng, workflow, quota, hồ sơ thiếu)
  */
 
-export function useDashboardTraining<
-  TData = Awaited<ReturnType<typeof dashboardTraining>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardTrainingParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getDashboardTrainingQueryOptions(params, options);
+export function useDashboardTraining<TData = Awaited<ReturnType<typeof dashboardTraining>>, TError = ForbiddenResponse>(
+ params?: DashboardTrainingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardTraining>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getDashboardTrainingQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * @summary Sát hạch — lượt thi, đạt/trượt, thi lại, tỷ lệ đạt theo lượt thi (chỉ số riêng, không phải đạt lần đầu)
  */
 export const dashboardExam = (
-  params?: DashboardExamParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: DashboardExamParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<DashboardExamResponse>(
-    { url: `/api/v1/dashboard/exam`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<DashboardExamResponse>(
+      {url: `/api/v1/dashboard/exam`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getDashboardExamQueryKey = (params?: DashboardExamParams) => {
-  return [`/api/v1/dashboard/exam`, ...(params ? [params] : [])] as const;
-};
 
-export const getDashboardExamQueryOptions = <
-  TData = Awaited<ReturnType<typeof dashboardExam>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardExamParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getDashboardExamQueryKey = (params?: DashboardExamParams,) => {
+    return [
+    `/api/v1/dashboard/exam`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getDashboardExamQueryOptions = <TData = Awaited<ReturnType<typeof dashboardExam>>, TError = ForbiddenResponse>(params?: DashboardExamParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getDashboardExamQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardExam>>> = ({ signal }) =>
-    dashboardExam(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getDashboardExamQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof dashboardExam>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type DashboardExamQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardExam>>>;
-export type DashboardExamQueryError = ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardExam>>> = ({ signal }) => dashboardExam(params, requestOptions, signal);
 
-export function useDashboardExam<
-  TData = Awaited<ReturnType<typeof dashboardExam>>,
-  TError = ForbiddenResponse,
->(
-  params: undefined | DashboardExamParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DashboardExamQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardExam>>>
+export type DashboardExamQueryError = ForbiddenResponse
+
+
+export function useDashboardExam<TData = Awaited<ReturnType<typeof dashboardExam>>, TError = ForbiddenResponse>(
+ params: undefined |  DashboardExamParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardExam>>,
           TError,
           Awaited<ReturnType<typeof dashboardExam>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardExam<
-  TData = Awaited<ReturnType<typeof dashboardExam>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardExamParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardExam<TData = Awaited<ReturnType<typeof dashboardExam>>, TError = ForbiddenResponse>(
+ params?: DashboardExamParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardExam>>,
           TError,
           Awaited<ReturnType<typeof dashboardExam>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardExam<
-  TData = Awaited<ReturnType<typeof dashboardExam>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardExamParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardExam<TData = Awaited<ReturnType<typeof dashboardExam>>, TError = ForbiddenResponse>(
+ params?: DashboardExamParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Sát hạch — lượt thi, đạt/trượt, thi lại, tỷ lệ đạt theo lượt thi (chỉ số riêng, không phải đạt lần đầu)
  */
 
-export function useDashboardExam<
-  TData = Awaited<ReturnType<typeof dashboardExam>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardExamParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getDashboardExamQueryOptions(params, options);
+export function useDashboardExam<TData = Awaited<ReturnType<typeof dashboardExam>>, TError = ForbiddenResponse>(
+ params?: DashboardExamParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardExam>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getDashboardExamQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * @summary Tài chính tổng hợp (dashboard:read + finance:read) — thực thu/thực chi theo payments đã ghi
  */
 export const dashboardFinance = (
-  params?: DashboardFinanceParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: DashboardFinanceParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<FinanceReportResponse>(
-    { url: `/api/v1/dashboard/finance`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<FinanceReportResponse>(
+      {url: `/api/v1/dashboard/finance`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getDashboardFinanceQueryKey = (params?: DashboardFinanceParams) => {
-  return [`/api/v1/dashboard/finance`, ...(params ? [params] : [])] as const;
-};
 
-export const getDashboardFinanceQueryOptions = <
-  TData = Awaited<ReturnType<typeof dashboardFinance>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardFinanceParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getDashboardFinanceQueryKey = (params?: DashboardFinanceParams,) => {
+    return [
+    `/api/v1/dashboard/finance`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getDashboardFinanceQueryOptions = <TData = Awaited<ReturnType<typeof dashboardFinance>>, TError = ForbiddenResponse>(params?: DashboardFinanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getDashboardFinanceQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardFinance>>> = ({ signal }) =>
-    dashboardFinance(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getDashboardFinanceQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof dashboardFinance>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type DashboardFinanceQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardFinance>>>;
-export type DashboardFinanceQueryError = ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardFinance>>> = ({ signal }) => dashboardFinance(params, requestOptions, signal);
 
-export function useDashboardFinance<
-  TData = Awaited<ReturnType<typeof dashboardFinance>>,
-  TError = ForbiddenResponse,
->(
-  params: undefined | DashboardFinanceParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DashboardFinanceQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardFinance>>>
+export type DashboardFinanceQueryError = ForbiddenResponse
+
+
+export function useDashboardFinance<TData = Awaited<ReturnType<typeof dashboardFinance>>, TError = ForbiddenResponse>(
+ params: undefined |  DashboardFinanceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardFinance>>,
           TError,
           Awaited<ReturnType<typeof dashboardFinance>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardFinance<
-  TData = Awaited<ReturnType<typeof dashboardFinance>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardFinanceParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardFinance<TData = Awaited<ReturnType<typeof dashboardFinance>>, TError = ForbiddenResponse>(
+ params?: DashboardFinanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardFinance>>,
           TError,
           Awaited<ReturnType<typeof dashboardFinance>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardFinance<
-  TData = Awaited<ReturnType<typeof dashboardFinance>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardFinanceParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardFinance<TData = Awaited<ReturnType<typeof dashboardFinance>>, TError = ForbiddenResponse>(
+ params?: DashboardFinanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Tài chính tổng hợp (dashboard:read + finance:read) — thực thu/thực chi theo payments đã ghi
  */
 
-export function useDashboardFinance<
-  TData = Awaited<ReturnType<typeof dashboardFinance>>,
-  TError = ForbiddenResponse,
->(
-  params?: DashboardFinanceParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getDashboardFinanceQueryOptions(params, options);
+export function useDashboardFinance<TData = Awaited<ReturnType<typeof dashboardFinance>>, TError = ForbiddenResponse>(
+ params?: DashboardFinanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardFinance>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getDashboardFinanceQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
 
+
+
+
 /**
- * @summary Dashboard theo vai trò — INVESTOR/TEACHER/STUDENT xem dữ liệu mình; vai trò nội bộ nhận overview
+ * @summary Dashboard theo vai trò — INVESTOR/TEACHER/STUDENT xem dữ liệu mình; vai trò nội bộ nhận overview; OWNER nhận số tổng hợp theo HDSD §19.1
  */
 export const dashboardMe = (
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: DashboardMeParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<DashboardMe200>(
-    { url: `/api/v1/dashboard/me`, method: 'GET', signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<DashboardMe200>(
+      {url: `/api/v1/dashboard/me`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getDashboardMeQueryKey = () => {
-  return [`/api/v1/dashboard/me`] as const;
-};
 
-export const getDashboardMeQueryOptions = <
-  TData = Awaited<ReturnType<typeof dashboardMe>>,
-  TError = unknown,
->(options?: {
-  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>>;
-  request?: SecondParameter<typeof customInstance>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getDashboardMeQueryKey();
+export const getDashboardMeQueryKey = (params?: DashboardMeParams,) => {
+    return [
+    `/api/v1/dashboard/me`, ...(params ? [params]: [])
+    ] as const;
+    }
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardMe>>> = ({ signal }) =>
-    dashboardMe(requestOptions, signal);
+    
+export const getDashboardMeQueryOptions = <TData = Awaited<ReturnType<typeof dashboardMe>>, TError = unknown>(params?: DashboardMeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof dashboardMe>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-export type DashboardMeQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardMe>>>;
-export type DashboardMeQueryError = unknown;
+  const queryKey =  queryOptions?.queryKey ?? getDashboardMeQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardMe>>> = ({ signal }) => dashboardMe(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DashboardMeQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardMe>>>
+export type DashboardMeQueryError = unknown
+
 
 export function useDashboardMe<TData = Awaited<ReturnType<typeof dashboardMe>>, TError = unknown>(
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>> &
-      Pick<
+ params: undefined |  DashboardMeParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardMe>>,
           TError,
           Awaited<ReturnType<typeof dashboardMe>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDashboardMe<TData = Awaited<ReturnType<typeof dashboardMe>>, TError = unknown>(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>> &
-      Pick<
+ params?: DashboardMeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardMe>>,
           TError,
           Awaited<ReturnType<typeof dashboardMe>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDashboardMe<TData = Awaited<ReturnType<typeof dashboardMe>>, TError = unknown>(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+ params?: DashboardMeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Dashboard theo vai trò — INVESTOR/TEACHER/STUDENT xem dữ liệu mình; vai trò nội bộ nhận overview
+ * @summary Dashboard theo vai trò — INVESTOR/TEACHER/STUDENT xem dữ liệu mình; vai trò nội bộ nhận overview; OWNER nhận số tổng hợp theo HDSD §19.1
  */
 
 export function useDashboardMe<TData = Awaited<ReturnType<typeof dashboardMe>>, TError = unknown>(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getDashboardMeQueryOptions(options);
+ params?: DashboardMeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardMe>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getDashboardMeQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
 
 /**
  * Backend aggregate. Phân biệt: đạt trên tổng lượt thi, đạt lần đầu, đạt cuối cùng sau thi lại. Chỉ OFFICIAL_EXAM; ABSENT không vào mẫu số; mẫu số=0 → rate=null (không hiển thị 0% giả); data_limitations liệt kê hạn chế (thiếu lịch sử, ngưỡng hài lòng chưa xác nhận…). Mục tiêu từ setting `quality.targets`. Perm: `quality:read`.
  * @summary Quality Dashboard — tỷ lệ đạt sát hạch lần đầu + mức độ hài lòng (BC-06 §7)
  */
 export const dashboardQuality = (
-  params?: DashboardQualityParams,
-  options?: SecondParameter<typeof customInstance>,
-  signal?: AbortSignal,
+    params?: DashboardQualityParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
-  return customInstance<QualityReportResponse>(
-    { url: `/api/v1/dashboard/quality`, method: 'GET', params, signal },
-    options,
-  );
-};
+      
+      
+      return customInstance<QualityReportResponse>(
+      {url: `/api/v1/dashboard/quality`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
 
-export const getDashboardQualityQueryKey = (params?: DashboardQualityParams) => {
-  return [`/api/v1/dashboard/quality`, ...(params ? [params] : [])] as const;
-};
 
-export const getDashboardQualityQueryOptions = <
-  TData = Awaited<ReturnType<typeof dashboardQuality>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: DashboardQualityParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
+
+export const getDashboardQualityQueryKey = (params?: DashboardQualityParams,) => {
+    return [
+    `/api/v1/dashboard/quality`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getDashboardQualityQueryOptions = <TData = Awaited<ReturnType<typeof dashboardQuality>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: DashboardQualityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getDashboardQualityQueryKey(params);
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardQuality>>> = ({ signal }) =>
-    dashboardQuality(params, requestOptions, signal);
+  const queryKey =  queryOptions?.queryKey ?? getDashboardQualityQueryKey(params);
 
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof dashboardQuality>>,
-    TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-};
+  
 
-export type DashboardQualityQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardQuality>>>;
-export type DashboardQualityQueryError = UnauthorizedResponse | ForbiddenResponse;
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardQuality>>> = ({ signal }) => dashboardQuality(params, requestOptions, signal);
 
-export function useDashboardQuality<
-  TData = Awaited<ReturnType<typeof dashboardQuality>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params: undefined | DashboardQualityParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>> &
-      Pick<
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DashboardQualityQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardQuality>>>
+export type DashboardQualityQueryError = UnauthorizedResponse | ForbiddenResponse
+
+
+export function useDashboardQuality<TData = Awaited<ReturnType<typeof dashboardQuality>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params: undefined |  DashboardQualityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardQuality>>,
           TError,
           Awaited<ReturnType<typeof dashboardQuality>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardQuality<
-  TData = Awaited<ReturnType<typeof dashboardQuality>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: DashboardQualityParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>> &
-      Pick<
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardQuality<TData = Awaited<ReturnType<typeof dashboardQuality>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: DashboardQualityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof dashboardQuality>>,
           TError,
           Awaited<ReturnType<typeof dashboardQuality>>
-        >,
-        'initialData'
-      >;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useDashboardQuality<
-  TData = Awaited<ReturnType<typeof dashboardQuality>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: DashboardQualityParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDashboardQuality<TData = Awaited<ReturnType<typeof dashboardQuality>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: DashboardQualityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Quality Dashboard — tỷ lệ đạt sát hạch lần đầu + mức độ hài lòng (BC-06 §7)
  */
 
-export function useDashboardQuality<
-  TData = Awaited<ReturnType<typeof dashboardQuality>>,
-  TError = UnauthorizedResponse | ForbiddenResponse,
->(
-  params?: DashboardQualityParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>>;
-    request?: SecondParameter<typeof customInstance>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getDashboardQualityQueryOptions(params, options);
+export function useDashboardQuality<TData = Awaited<ReturnType<typeof dashboardQuality>>, TError = UnauthorizedResponse | ForbiddenResponse>(
+ params?: DashboardQualityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardQuality>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
+  const queryOptions = getDashboardQualityQueryOptions(params,options)
 
-  query.queryKey = queryOptions.queryKey;
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
 
   return query;
 }
+
+
+
+

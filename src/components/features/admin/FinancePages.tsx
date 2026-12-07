@@ -5,27 +5,25 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { FormDialog } from '@/components/shared/FormDialog';
 import { Loading } from '@/components/shared/Feedback';
 import { useServerList } from '@/hooks/use-server-list';
-import { canAccessPage, hasPermission } from '@/auth/permissions';
+import { hasPermission } from '@/auth/permissions';
 import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import {
   exportDebt,
   exportPayments,
   exportReconcile,
   exportTransactions,
+  useConfirmYardRemittance,
   useListFinancialAlerts,
   useListTransactions,
   useReconcileFinance,
+  useRejectYardRemittance,
 } from '@/api/endpoints/finance/finance';
-import {
-  useDashboardExam,
-  useDashboardFinance,
-  useDashboardMe,
-  useDashboardOverview,
-  useDashboardTraining,
-} from '@/api/endpoints/dashboard/dashboard';
+import { useDashboardExam, useDashboardFinance, useDashboardMe, useDashboardOverview, useDashboardTraining } from '@/api/endpoints/dashboard/dashboard';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import { useListInstructors } from '@/api/endpoints/instructors/instructors';
 import type {
@@ -43,6 +41,8 @@ const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 const TX_TYPES: Record<string, string> = {
   SUBMISSION: 'Phiếu nộp hồ sơ',
   EXAM_FEE: 'Lệ phí sát hạch',
+  GRADUATION_FEE: 'Lệ phí xét TN',
+  EXAM_FEE_REMIT: 'Nộp lệ phí cơ quan',
   VEHICLE_INVOICE: 'Hóa đơn xe',
   PRACTICE_FEE: 'Phí tập sân',
   EXPENSE: 'Chi khác',
@@ -53,7 +53,10 @@ const ALERT_TYPES: Record<string, { label: string; action: string }> = {
     label: 'Hóa đơn tiền mặt vượt ngưỡng',
     action: 'Kiểm tra chứng từ và hạn mức tiền mặt cấu hình.',
   },
-  pending_approval: { label: 'Hóa đơn chờ duyệt', action: 'Duyệt hoặc từ chối tại Hóa đơn.' },
+  pending_approval: {
+    label: 'Hóa đơn chờ duyệt',
+    action: 'Duyệt theo tầng (GĐ/CSH) tại Hóa đơn.',
+  },
   exam_fee_debt: { label: 'Công nợ lệ phí sát hạch', action: 'Thu lệ phí tại Thí sinh, lệ phí.' },
   submission_outstanding: {
     label: 'Phiếu nộp chưa thu đủ',
@@ -65,26 +68,26 @@ const ALERT_TYPES: Record<string, { label: string; action: string }> = {
     label: 'Đã duyệt chưa thực chi',
     action: 'Ghi thực chi tại Hóa đơn (duyệt ≠ đã trả).',
   },
+  yard_unremitted: {
+    label: 'GV giữ tiền tập sân chưa nộp',
+    action: 'Theo dõi khoản thu hộ tại Giờ tập sân.',
+  },
+  yard_remit_pending: {
+    label: 'Khoản nộp chờ xác nhận',
+    action: 'Kế toán xác nhận/từ chối tại Sổ cái (PRACTICE_FEE chờ duyệt).',
+  },
 };
 const LEG_LABELS: Record<string, string> = {
   submission: 'Phiếu nộp hồ sơ',
   exam_fee: 'Lệ phí sát hạch',
+  graduation_fee: 'Lệ phí xét tốt nghiệp',
   practice_yard: 'Phí tập sân',
   vehicle_invoice: 'Hóa đơn phương tiện',
+  exam_fee_remit: 'Nộp lệ phí cơ quan',
   other_out: 'Chi khác',
 };
 
-function StatCard({
-  label,
-  value,
-  hint,
-  warn,
-}: {
-  label: string;
-  value: React.ReactNode;
-  hint?: string;
-  warn?: boolean;
-}) {
+function StatCard({ label, value, hint, warn }: { label: string; value: React.ReactNode; hint?: string; warn?: boolean }) {
   return (
     <div className={`rounded-md border p-3 ${warn ? 'border-amber-300 bg-amber-50' : ''}`}>
       <p className="text-xs text-muted-foreground">{label}</p>
@@ -101,14 +104,8 @@ function DashFilterBar({
   filter: { from?: string; to?: string; course_id?: string; instructor_id?: string };
   setFilter: (k: string, v?: string) => void;
 }) {
-  const permissions = useAuthStore((s) => s.permissions);
-  const canCourseRead = permissions.has('course:read');
-  const canInstructorRead = permissions.has('instructor:read');
-  const courses = useListCourses({ per_page: 100 }, { query: { enabled: canCourseRead } });
-  const instructors = useListInstructors(
-    { per_page: 100 },
-    { query: { enabled: canInstructorRead } },
-  );
+  const courses = useListCourses({ per_page: 100 });
+  const instructors = useListInstructors({ per_page: 100 });
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3">
       <Field label="Từ ngày">
@@ -127,36 +124,32 @@ function DashFilterBar({
           onChange={(e) => setFilter('to', e.target.value || undefined)}
         />
       </Field>
-      {canCourseRead && (
-        <Field label="Khóa học">
-          <Select
-            value={filter.course_id ?? ''}
-            onChange={(e) => setFilter('course_id', e.target.value || undefined)}
-          >
-            <option value="">Mọi khóa</option>
-            {(courses.data?.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      )}
-      {canInstructorRead && (
-        <Field label="Giáo viên">
-          <Select
-            value={filter.instructor_id ?? ''}
-            onChange={(e) => setFilter('instructor_id', e.target.value || undefined)}
-          >
-            <option value="">Mọi giáo viên</option>
-            {(instructors.data?.data ?? []).map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.code} — {i.full_name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      )}
+      <Field label="Khóa học">
+        <Select
+          value={filter.course_id ?? ''}
+          onChange={(e) => setFilter('course_id', e.target.value || undefined)}
+        >
+          <option value="">Mọi khóa</option>
+          {(courses.data?.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.code}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Giáo viên">
+        <Select
+          value={filter.instructor_id ?? ''}
+          onChange={(e) => setFilter('instructor_id', e.target.value || undefined)}
+        >
+          <option value="">Mọi giáo viên</option>
+          {(instructors.data?.data ?? []).map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.code} — {i.full_name}
+            </option>
+          ))}
+        </Select>
+      </Field>
     </div>
   );
 }
@@ -164,7 +157,6 @@ function DashFilterBar({
 // ============================ Tổng quan tài chính ============================
 
 export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
-  const user = useAuthStore((s) => s.session?.user);
   const [filter, setFilterState] = useState<{
     from?: string;
     to?: string;
@@ -180,18 +172,13 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
   const t = training.data?.data;
   const e = exam.data?.data?.stats;
   const r = overview.data?.data?.resources;
-  const canExport = hasPermission(
-    useAuthStore((s2) => s2.permissions),
-    'data:export',
-  );
+  const canExport = hasPermission(useAuthStore((s2) => s2.permissions), 'data:export');
 
   if (query.isPending) return <Loading />;
   if (query.isError)
     return (
       <div role="alert" className={panel}>
-        <p className="text-sm">
-          Không tải được số liệu tài chính — không hiển thị số liệu thay thế.
-        </p>
+        <p className="text-sm">Không tải được số liệu tài chính — không hiển thị số liệu thay thế.</p>
         <Button className="mt-3" onClick={() => query.refetch()}>
           Thử lại
         </Button>
@@ -217,8 +204,21 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
             warn={(s?.approved_unpaid ?? 0) > 0}
             hint="APPROVED ≠ đã trả — ghi thực chi tại Hóa đơn"
           />
-          <StatCard label="Chờ duyệt" value={fmtMoney(s?.invoice_pending)} />
-          <StatCard label="Lệ phí đã thu" value={fmtMoney(s?.exam_fee_collected)} />
+          <StatCard
+            label="Chờ duyệt"
+            value={fmtMoney(s?.invoice_pending)}
+            hint={`GĐ ${fmtMoney(s?.invoice_pending_director)} · CSH ${fmtMoney(s?.invoice_pending_owner)}`}
+          />
+          <StatCard
+            label="Lệ phí đã thu"
+            value={fmtMoney(s?.exam_fee_collected)}
+            hint={`trong đó lệ phí XTN ${fmtMoney(s?.graduation_fee_collected)}`}
+          />
+          <StatCard
+            label="Đã nộp cơ quan"
+            value={fmtMoney(s?.exam_fee_remitted)}
+            hint="thu hộ ≠ doanh thu"
+          />
           <StatCard
             label="Công nợ lệ phí"
             value={fmtMoney(s?.exam_fee_debt)}
@@ -232,12 +232,14 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatCard label="Tập sân — phải thu" value={fmtMoney(s?.yard_expected)} />
+          <StatCard label="GV đã thu hộ" value={fmtMoney(s?.yard_collected)} hint="chưa phải thực thu" />
+          <StatCard label="GV đã nộp TT" value={fmtMoney(s?.yard_remitted)} hint="thực thu (đã xác nhận)" />
           <StatCard
-            label="GV đã thu hộ"
-            value={fmtMoney(s?.yard_collected)}
-            hint="chưa phải thực thu"
+            label="Chờ xác nhận nộp"
+            value={fmtMoney(s?.yard_remit_pending)}
+            hint="GV khai báo — chưa thực thu"
+            warn={(s?.yard_remit_pending ?? 0) > 0}
           />
-          <StatCard label="GV đã nộp TT" value={fmtMoney(s?.yard_remitted)} hint="thực thu" />
           <StatCard
             label="Tập sân — công nợ"
             value={fmtMoney((s?.yard_expected ?? 0) - (s?.yard_remitted ?? 0))}
@@ -267,13 +269,10 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               variant="outline"
-
+             
               onClick={async () => {
                 try {
-                  downloadCsv(
-                    await exportPayments({ from: filter.from, to: filter.to }),
-                    'thanh-toan.csv',
-                  );
+                  downloadCsv(await exportPayments({ from: filter.from, to: filter.to }), 'thanh-toan.csv');
                 } catch (err) {
                   toast.error(getErrorMessage(err));
                 }
@@ -283,7 +282,7 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
             </Button>
             <Button
               variant="outline"
-
+             
               onClick={async () => {
                 try {
                   downloadCsv(await exportDebt(), 'cong-no.csv');
@@ -301,36 +300,13 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
       <div className={panel}>
         <h2 className="mb-3 text-lg font-semibold">Điều hành</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard
-            label="Khóa học đang mở"
-            value={t?.courses_active ?? '—'}
-            hint={`tổng ${t?.courses_total ?? 0}`}
-          />
-          <StatCard
-            label="Học viên"
-            value={t?.students_total ?? '—'}
-            hint={`${t?.enrollments_total ?? 0} lượt ghi danh`}
-          />
-          <StatCard
-            label="Nhà đầu tư"
-            value={r?.investors_total ?? '—'}
-            hint={`${r?.investors_active ?? 0} đang hợp tác`}
-          />
-          <StatCard
-            label="Xe / Giáo viên"
-            value={`${r?.vehicles_total ?? '—'} / ${r?.instructors_total ?? '—'}`}
-          />
+          <StatCard label="Khóa học đang mở" value={t?.courses_active ?? '—'} hint={`tổng ${t?.courses_total ?? 0}`} />
+          <StatCard label="Học viên" value={t?.students_total ?? '—'} hint={`${t?.enrollments_total ?? 0} lượt ghi danh`} />
+          <StatCard label="Nhà đầu tư" value={r?.investors_total ?? '—'} hint={`${r?.investors_active ?? 0} đang hợp tác`} />
+          <StatCard label="Xe / Giáo viên" value={`${r?.vehicles_total ?? '—'} / ${r?.instructors_total ?? '—'}`} />
           <StatCard label="Kỳ sát hạch" value={e?.official_sessions ?? '—'} />
-          <StatCard
-            label="Lượt thi"
-            value={e?.attempts ?? '—'}
-            hint={`${e?.unique_students ?? 0} thí sinh`}
-          />
-          <StatCard
-            label="Đạt / Trượt"
-            value={`${e?.pass ?? 0} / ${e?.fail ?? 0}`}
-            hint="theo lượt thi"
-          />
+          <StatCard label="Lượt thi" value={e?.attempts ?? '—'} hint={`${e?.unique_students ?? 0} thí sinh`} />
+          <StatCard label="Đạt / Trượt" value={`${e?.pass ?? 0} / ${e?.fail ?? 0}`} hint="theo lượt thi" />
           <StatCard label="Thi lại" value={e?.retake ?? '—'} />
         </div>
         {t?.by_workflow_step && (
@@ -345,36 +321,24 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
       </div>
 
       <div className="flex flex-wrap gap-3 text-sm">
-        {canAccessPage(user, 'submissions') && (
-          <Link className="text-primary underline" to={path('submissions')}>
-            Phiếu nộp hồ sơ
-          </Link>
-        )}
-        {canAccessPage(user, 'expenses') && (
-          <Link className="text-primary underline" to={path('expenses')}>
-            Hóa đơn phương tiện
-          </Link>
-        )}
-        {canAccessPage(user, 'transactions') && (
-          <Link className="text-primary underline" to={path('transactions')}>
-            Sổ cái giao dịch
-          </Link>
-        )}
-        {canAccessPage(user, 'reconcile') && (
-          <Link className="text-primary underline" to={path('reconcile')}>
-            Đối soát tài chính
-          </Link>
-        )}
-        {canAccessPage(user, 'finance-alerts') && (
-          <Link className="text-primary underline" to={path('finance-alerts')}>
-            Cảnh báo tài chính
-          </Link>
-        )}
-        {canAccessPage(user, 'yard-bookings') && (
-          <Link className="text-primary underline" to={path('yard-bookings')}>
-            Giờ tập sân
-          </Link>
-        )}
+        <Link className="text-primary underline" to={path('submissions')}>
+          Phiếu nộp hồ sơ
+        </Link>
+        <Link className="text-primary underline" to={path('expenses')}>
+          Hóa đơn phương tiện
+        </Link>
+        <Link className="text-primary underline" to={path('transactions')}>
+          Sổ cái giao dịch
+        </Link>
+        <Link className="text-primary underline" to={path('reconcile')}>
+          Đối soát tài chính
+        </Link>
+        <Link className="text-primary underline" to={path('finance-alerts')}>
+          Cảnh báo tài chính
+        </Link>
+        <Link className="text-primary underline" to={path('yard-bookings')}>
+          Giờ tập sân
+        </Link>
       </div>
     </div>
   );
@@ -392,10 +356,49 @@ export function TransactionsPage() {
     to?: string;
   }>({ perPage: 15, sort: 'created_at', order: 'desc' });
   const query = useListTransactions(list.params);
-  const canExport = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'data:export',
-  );
+  const canExport = hasPermission(useAuthStore((s) => s.permissions), 'data:export');
+  // A03 §13 — kế toán xác nhận khoản GV khai báo nộp tập sân
+  // (PRACTICE_FEE approval_status=PENDING → thực thu). GV khai
+  // báo KHÔNG phải bằng chứng thực nhận.
+  const perms = useAuthStore((s) => s.permissions);
+  const isTeacher = useAuthStore((s) => s.user?.role === 'TEACHER');
+  const canConfirm = hasPermission(perms, 'finance:write') && !isTeacher;
+  const confirmRemit = useConfirmYardRemittance();
+  const rejectRemit = useRejectYardRemittance();
+  const [rejecting, setRejecting] = useState<FinancialTransaction | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const invalidate = () => {
+    void query.refetch();
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/practice-yard/summary'] });
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/alerts'] });
+  };
+  const onConfirm = async (r: FinancialTransaction) => {
+    if (!r.id) return;
+    try {
+      await confirmRemit.mutateAsync({ id: r.id });
+      toast.success('Đã xác nhận trung tâm thực nhận khoản nộp');
+      invalidate();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const onReject = async () => {
+    if (!rejecting?.id) return;
+    try {
+      await rejectRemit.mutateAsync({
+        id: rejecting.id,
+        data: { reason: rejectReason || undefined },
+      });
+      toast.success('Đã từ chối khoản khai báo nộp');
+      setRejecting(null);
+      setRejectReason('');
+      invalidate();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const isPendingRemit = (r: FinancialTransaction) =>
+    r.tx_type === 'PRACTICE_FEE' && r.approval_status === 'PENDING';
 
   const columns: ServerColumn<FinancialTransaction>[] = [
     {
@@ -430,26 +433,44 @@ export function TransactionsPage() {
       id: 'approval',
       header: 'Duyệt',
       cell: (r) =>
-        r.approval_status ? (
-          <StatusBadge
-            label={r.approval_status}
-            tone={
-              r.approval_status === 'APPROVED'
-                ? 'good'
-                : r.approval_status === 'PENDING'
-                  ? 'warn'
-                  : 'muted'
-            }
-          />
-        ) : (
-          '—'
-        ),
+        r.approval_status ? <StatusBadge label={r.approval_status} tone={r.approval_status === 'APPROVED' ? 'good' : r.approval_status === 'PENDING' ? 'warn' : 'muted'} /> : '—',
     },
     {
       id: 'ref',
       header: 'Tham chiếu',
       cell: (r) => `${r.ref_type ?? ''}`.toLowerCase(),
     },
+    ...(canConfirm
+      ? [
+          {
+            id: 'act',
+            header: '',
+            cell: (r: FinancialTransaction) =>
+              isPendingRemit(r) ? (
+                <div className="flex gap-1">
+                  <Button
+                    variant="outline"
+                   
+                    disabled={confirmRemit.isPending}
+                    onClick={() => void onConfirm(r)}
+                  >
+                    Xác nhận thực nhận
+                  </Button>
+                  <Button
+                    variant="outline"
+                   
+                    onClick={() => {
+                      setRejecting(r);
+                      setRejectReason('');
+                    }}
+                  >
+                    Từ chối
+                  </Button>
+                </div>
+              ) : null,
+          } satisfies ServerColumn<FinancialTransaction>,
+        ]
+      : []),
   ];
 
   return (
@@ -464,7 +485,7 @@ export function TransactionsPage() {
         {canExport && (
           <Button
             variant="outline"
-
+           
             onClick={async () => {
               try {
                 const csv = await exportTransactions({
@@ -526,6 +547,15 @@ export function TransactionsPage() {
                 </option>
               ))}
             </Select>
+            <Select
+              value={list.filters.status ?? ''}
+              onChange={(e) => list.setFilter('status', e.target.value || undefined)}
+            >
+              <option value="">Mọi trạng thái duyệt</option>
+              <option value="PENDING">Chờ xác nhận/duyệt</option>
+              <option value="APPROVED">Đã duyệt</option>
+              <option value="REJECTED">Đã từ chối</option>
+            </Select>
             <Input
               type="date"
               className="w-36"
@@ -548,6 +578,28 @@ export function TransactionsPage() {
         perPage={list.perPage}
         onPerPage={list.setPageSize}
       />
+      <FormDialog
+        open={!!rejecting}
+        onOpenChange={(o) => !o && setRejecting(null)}
+        title="Từ chối khoản khai báo nộp"
+        description="Khoản GV khai báo đã nộp sẽ bị từ chối — không tính khai báo lẫn thực thu; GV phải khai báo lại."
+      >
+        <Field label="Lý do từ chối">
+          <Input
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="VD: chưa nhận đủ tiền"
+          />
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setRejecting(null)}>
+            Đóng
+          </Button>
+          <Button onClick={() => void onReject()} disabled={rejectRemit.isPending}>
+            {rejectRemit.isPending ? 'Đang ghi...' : 'Từ chối khoản nộp'}
+          </Button>
+        </div>
+      </FormDialog>
     </div>
   );
 }
@@ -557,10 +609,7 @@ export function TransactionsPage() {
 export function ReconcilePage() {
   const query = useReconcileFinance();
   const r = query.data?.data;
-  const canExport = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'data:export',
-  );
+  const canExport = hasPermission(useAuthStore((s) => s.permissions), 'data:export');
   if (query.isPending) return <Loading />;
   if (query.isError)
     return (
@@ -585,7 +634,7 @@ export function ReconcilePage() {
           {canExport && (
             <Button
               variant="outline"
-
+             
               onClick={async () => {
                 try {
                   downloadCsv(await exportReconcile(), 'doi-soat-le-phi.csv');
@@ -601,11 +650,7 @@ export function ReconcilePage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatCard label="Tổng phải thu" value={fmtMoney(r?.total_expected)} />
           <StatCard label="Tổng thực thu" value={fmtMoney(r?.total_collected)} />
-          <StatCard
-            label="Công nợ"
-            value={fmtMoney(r?.total_debt)}
-            warn={(r?.total_debt ?? 0) > 0}
-          />
+          <StatCard label="Công nợ" value={fmtMoney(r?.total_debt)} warn={(r?.total_debt ?? 0) > 0} />
           <StatCard label="Tổng phải chi" value={fmtMoney(r?.total_payable)} />
           <StatCard label="Đã duyệt" value={fmtMoney(r?.total_approved)} />
           <StatCard label="Thực chi" value={fmtMoney(r?.total_disbursed)} />
@@ -695,9 +740,11 @@ export function ReconcilePage() {
 // ============================ Cảnh báo tài chính ============================
 
 export function FinanceAlertsPage({ path }: { path: (p: string) => string }) {
-  const user = useAuthStore((s) => s.session?.user);
   const query = useListFinancialAlerts();
-  const alerts = useMemo(() => (query.data?.data ?? []) as FinancialAlert[], [query.data]);
+  const alerts = useMemo(
+    () => (query.data?.data ?? []) as FinancialAlert[],
+    [query.data],
+  );
   const grouped = useMemo(() => {
     const m = new Map<string, FinancialAlert[]>();
     for (const a of alerts) {
@@ -772,21 +819,15 @@ export function FinanceAlertsPage({ path }: { path: (p: string) => string }) {
         })}
       </div>
       <div className="mt-4 flex gap-3 text-sm">
-        {canAccessPage(user, 'expenses') && (
-          <Link className="text-primary underline" to={path('expenses')}>
-            Hóa đơn phương tiện
-          </Link>
-        )}
-        {canAccessPage(user, 'submissions') && (
-          <Link className="text-primary underline" to={path('submissions')}>
-            Phiếu nộp hồ sơ
-          </Link>
-        )}
-        {canAccessPage(user, 'reconcile') && (
-          <Link className="text-primary underline" to={path('reconcile')}>
-            Đối soát
-          </Link>
-        )}
+        <Link className="text-primary underline" to={path('expenses')}>
+          Hóa đơn phương tiện
+        </Link>
+        <Link className="text-primary underline" to={path('submissions')}>
+          Phiếu nộp hồ sơ
+        </Link>
+        <Link className="text-primary underline" to={path('reconcile')}>
+          Đối soát
+        </Link>
       </div>
     </div>
   );
@@ -838,7 +879,6 @@ interface AnyDashboard {
 /** Trang Tổng quan — aggregate qua dashboard endpoints, không tải
  * dữ liệu thô về tính; lỗi API → panel lỗi, không số liệu giả. */
 export function OverviewPage({ path }: { path: (p: string) => string }) {
-  const user = useAuthStore((s) => s.session?.user);
   const query = useDashboardMe();
   const d = (query.data?.data ?? {}) as AnyDashboard;
   if (query.isPending) return <Loading />;
@@ -955,21 +995,15 @@ export function OverviewPage({ path }: { path: (p: string) => string }) {
         )}
       </div>
       <div className="flex flex-wrap gap-3 text-sm">
-        {canAccessPage(user, 'alerts') && (
-          <Link className="text-primary underline" to={path('alerts')}>
-            Cảnh báo hồ sơ
-          </Link>
-        )}
-        {canAccessPage(user, 'finance') && (
-          <Link className="text-primary underline" to={path('finance')}>
-            Tổng quan tài chính
-          </Link>
-        )}
-        {canAccessPage(user, 'workflow') && (
-          <Link className="text-primary underline" to={path('workflow')}>
-            Quy trình khoá học
-          </Link>
-        )}
+        <Link className="text-primary underline" to={path('alerts')}>
+          Cảnh báo hồ sơ
+        </Link>
+        <Link className="text-primary underline" to={path('finance')}>
+          Tổng quan tài chính
+        </Link>
+        <Link className="text-primary underline" to={path('workflow')}>
+          Quy trình khoá học
+        </Link>
       </div>
     </div>
   );
