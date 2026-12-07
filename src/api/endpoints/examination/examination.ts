@@ -13,10 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -29,7 +26,7 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
@@ -54,15 +51,12 @@ import type {
   UnauthorizedResponse,
   UpdateExamCandidateRequest,
   UpdateExamSessionRequest,
-  ValidationErrorResponse
+  ValidationErrorResponse,
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
 
 /**
  * Lọc `session_type` (GRADUATION|OFFICIAL_EXAM), `status`,
@@ -72,94 +66,121 @@ trang + sort. Perm: `exam:read`. _Đã triển khai._
  * @summary Danh sách kỳ xét tốt nghiệp / kỳ sát hạch
  */
 export const listExamSessions = (
-    params?: ListExamSessionsParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ListExamSessionsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamSessionListResponse>(
-      {url: `/api/v1/exam-sessions`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamSessionListResponse>(
+    { url: `/api/v1/exam-sessions`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getListExamSessionsQueryKey = (params?: ListExamSessionsParams) => {
+  return [`/api/v1/exam-sessions`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getListExamSessionsQueryKey = (params?: ListExamSessionsParams,) => {
-    return [
-    `/api/v1/exam-sessions`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListExamSessionsQueryOptions = <TData = Awaited<ReturnType<typeof listExamSessions>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListExamSessionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListExamSessionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listExamSessions>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListExamSessionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListExamSessionsQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getListExamSessionsQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listExamSessions>>> = ({ signal }) =>
+    listExamSessions(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listExamSessions>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listExamSessions>>> = ({ signal }) => listExamSessions(params, requestOptions, signal);
+export type ListExamSessionsQueryResult = NonNullable<Awaited<ReturnType<typeof listExamSessions>>>;
+export type ListExamSessionsQueryError = UnauthorizedResponse | ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListExamSessionsQueryResult = NonNullable<Awaited<ReturnType<typeof listExamSessions>>>
-export type ListExamSessionsQueryError = UnauthorizedResponse | ForbiddenResponse
-
-
-export function useListExamSessions<TData = Awaited<ReturnType<typeof listExamSessions>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params: undefined |  ListExamSessionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>> & Pick<
+export function useListExamSessions<
+  TData = Awaited<ReturnType<typeof listExamSessions>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params: undefined | ListExamSessionsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listExamSessions>>,
           TError,
           Awaited<ReturnType<typeof listExamSessions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListExamSessions<TData = Awaited<ReturnType<typeof listExamSessions>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListExamSessionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListExamSessions<
+  TData = Awaited<ReturnType<typeof listExamSessions>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListExamSessionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listExamSessions>>,
           TError,
           Awaited<ReturnType<typeof listExamSessions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListExamSessions<TData = Awaited<ReturnType<typeof listExamSessions>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListExamSessionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListExamSessions<
+  TData = Awaited<ReturnType<typeof listExamSessions>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListExamSessionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách kỳ xét tốt nghiệp / kỳ sát hạch
  */
 
-export function useListExamSessions<TData = Awaited<ReturnType<typeof listExamSessions>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListExamSessionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListExamSessions<
+  TData = Awaited<ReturnType<typeof listExamSessions>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListExamSessionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamSessions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListExamSessionsQueryOptions(params, options);
 
-  const queryOptions = getListExamSessionsQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * GRADUATION bắt buộc `course_id` (nguồn danh sách xét); `code`
@@ -169,157 +190,211 @@ duy nhất → `409`. Status khởi tạo PLANNED. Perm:
  * @summary Tạo kỳ xét tốt nghiệp / kỳ sát hạch
  */
 export const createExamSession = (
-    createExamSessionRequest: CreateExamSessionRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  createExamSessionRequest: CreateExamSessionRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamSessionResponse>(
-      {url: `/api/v1/exam-sessions`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: createExamSessionRequest, signal
+  return customInstance<ExamSessionResponse>(
+    {
+      url: `/api/v1/exam-sessions`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: createExamSessionRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getCreateExamSessionMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createExamSession>>,
+    TError,
+    { data: CreateExamSessionRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createExamSession>>,
+  TError,
+  { data: CreateExamSessionRequest },
+  TContext
+> => {
+  const mutationKey = ['createExamSession'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getCreateExamSessionMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExamSession>>, TError,{data: CreateExamSessionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createExamSession>>, TError,{data: CreateExamSessionRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createExamSession>>,
+    { data: CreateExamSessionRequest }
+  > = (props) => {
+    const { data } = props ?? {};
 
-const mutationKey = ['createExamSession'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return createExamSession(data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type CreateExamSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createExamSession>>
+>;
+export type CreateExamSessionMutationBody = CreateExamSessionRequest;
+export type CreateExamSessionMutationError =
+  ValidationErrorResponse | ForbiddenResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createExamSession>>, {data: CreateExamSessionRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  createExamSession(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreateExamSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createExamSession>>>
-    export type CreateExamSessionMutationBody = CreateExamSessionRequest
-    export type CreateExamSessionMutationError = ValidationErrorResponse | ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Tạo kỳ xét tốt nghiệp / kỳ sát hạch
  */
-export const useCreateExamSession = <TError = ValidationErrorResponse | ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExamSession>>, TError,{data: CreateExamSessionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createExamSession>>,
-        TError,
-        {data: CreateExamSessionRequest},
-        TContext
-      > => {
+export const useCreateExamSession = <
+  TError = ValidationErrorResponse | ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createExamSession>>,
+      TError,
+      { data: CreateExamSessionRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createExamSession>>,
+  TError,
+  { data: CreateExamSessionRequest },
+  TContext
+> => {
+  const mutationOptions = getCreateExamSessionMutationOptions(options);
 
-      const mutationOptions = getCreateExamSessionMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Chi tiết kỳ thi/xét
  */
 export const getExamSession = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamSessionResponse>(
-      {url: `/api/v1/exam-sessions/${id}`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamSessionResponse>(
+    { url: `/api/v1/exam-sessions/${id}`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetExamSessionQueryKey = (id?: string) => {
+  return [`/api/v1/exam-sessions/${id}`] as const;
+};
 
-
-export const getGetExamSessionQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/exam-sessions/${id}`
-    ] as const;
-    }
-
-    
-export const getGetExamSessionQueryOptions = <TData = Awaited<ReturnType<typeof getExamSession>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetExamSessionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getExamSession>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetExamSessionQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetExamSessionQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getExamSession>>> = ({ signal }) =>
+    getExamSession(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getExamSession>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getExamSession>>> = ({ signal }) => getExamSession(id, requestOptions, signal);
+export type GetExamSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getExamSession>>>;
+export type GetExamSessionQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetExamSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getExamSession>>>
-export type GetExamSessionQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useGetExamSession<TData = Awaited<ReturnType<typeof getExamSession>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>> & Pick<
+export function useGetExamSession<
+  TData = Awaited<ReturnType<typeof getExamSession>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getExamSession>>,
           TError,
           Awaited<ReturnType<typeof getExamSession>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetExamSession<TData = Awaited<ReturnType<typeof getExamSession>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetExamSession<
+  TData = Awaited<ReturnType<typeof getExamSession>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getExamSession>>,
           TError,
           Awaited<ReturnType<typeof getExamSession>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetExamSession<TData = Awaited<ReturnType<typeof getExamSession>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetExamSession<
+  TData = Awaited<ReturnType<typeof getExamSession>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Chi tiết kỳ thi/xét
  */
 
-export function useGetExamSession<TData = Awaited<ReturnType<typeof getExamSession>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetExamSession<
+  TData = Awaited<ReturnType<typeof getExamSession>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamSession>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetExamSessionQueryOptions(id, options);
 
-  const queryOptions = getGetExamSessionQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Sửa được khi chưa CONFIRMED và chưa có kết quả ghi nhận.
@@ -330,218 +405,287 @@ Perm: `exam:manage`. _Đã triển khai._
  * @summary Cập nhật kỳ thi/xét
  */
 export const updateExamSession = (
-    id: string,
-    updateExamSessionRequest: UpdateExamSessionRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<ExamSessionResponse>(
-      {url: `/api/v1/exam-sessions/${id}`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: updateExamSessionRequest
+  id: string,
+  updateExamSessionRequest: UpdateExamSessionRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<ExamSessionResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: updateExamSessionRequest,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getUpdateExamSessionMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExamSession>>,
+    TError,
+    { id: string; data: UpdateExamSessionRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateExamSession>>,
+  TError,
+  { id: string; data: UpdateExamSessionRequest },
+  TContext
+> => {
+  const mutationKey = ['updateExamSession'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getUpdateExamSessionMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExamSession>>, TError,{id: string;data: UpdateExamSessionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateExamSession>>, TError,{id: string;data: UpdateExamSessionRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateExamSession>>,
+    { id: string; data: UpdateExamSessionRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['updateExamSession'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return updateExamSession(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type UpdateExamSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateExamSession>>
+>;
+export type UpdateExamSessionMutationBody = UpdateExamSessionRequest;
+export type UpdateExamSessionMutationError =
+  ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateExamSession>>, {id: string;data: UpdateExamSessionRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  updateExamSession(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateExamSessionMutationResult = NonNullable<Awaited<ReturnType<typeof updateExamSession>>>
-    export type UpdateExamSessionMutationBody = UpdateExamSessionRequest
-    export type UpdateExamSessionMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Cập nhật kỳ thi/xét
  */
-export const useUpdateExamSession = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExamSession>>, TError,{id: string;data: UpdateExamSessionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateExamSession>>,
-        TError,
-        {id: string;data: UpdateExamSessionRequest},
-        TContext
-      > => {
+export const useUpdateExamSession = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateExamSession>>,
+      TError,
+      { id: string; data: UpdateExamSessionRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateExamSession>>,
+  TError,
+  { id: string; data: UpdateExamSessionRequest },
+  TContext
+> => {
+  const mutationOptions = getUpdateExamSessionMutationOptions(options);
 
-      const mutationOptions = getUpdateExamSessionMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Xóa kỳ (soft delete — chỉ PLANNED & chưa có thí sinh)
  */
-export const deleteExamSession = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<void>(
-      {url: `/api/v1/exam-sessions/${id}`, method: 'DELETE'
-    },
-      options);
-    }
-  
+export const deleteExamSession = (id: string, options?: SecondParameter<typeof customInstance>) => {
+  return customInstance<void>({ url: `/api/v1/exam-sessions/${id}`, method: 'DELETE' }, options);
+};
 
+export const getDeleteExamSessionMutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteExamSession>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteExamSession>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['deleteExamSession'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getDeleteExamSessionMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExamSession>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteExamSession>>, TError,{id: string}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteExamSession>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
 
-const mutationKey = ['deleteExamSession'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return deleteExamSession(id, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type DeleteExamSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteExamSession>>
+>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteExamSession>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+export type DeleteExamSessionMutationError =
+  ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-          return  deleteExamSession(id,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteExamSessionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteExamSession>>>
-    
-    export type DeleteExamSessionMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Xóa kỳ (soft delete — chỉ PLANNED & chưa có thí sinh)
  */
-export const useDeleteExamSession = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteExamSession>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteExamSession>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
+export const useDeleteExamSession = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteExamSession>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteExamSession>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getDeleteExamSessionMutationOptions(options);
 
-      const mutationOptions = getDeleteExamSessionMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Thống kê thí sinh của kỳ
  */
 export const examSessionStats = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamSessionStatsResponse>(
-      {url: `/api/v1/exam-sessions/${id}/stats`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamSessionStatsResponse>(
+    { url: `/api/v1/exam-sessions/${id}/stats`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getExamSessionStatsQueryKey = (id?: string) => {
+  return [`/api/v1/exam-sessions/${id}/stats`] as const;
+};
 
-
-export const getExamSessionStatsQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/exam-sessions/${id}/stats`
-    ] as const;
-    }
-
-    
-export const getExamSessionStatsQueryOptions = <TData = Awaited<ReturnType<typeof examSessionStats>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getExamSessionStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof examSessionStats>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getExamSessionStatsQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getExamSessionStatsQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof examSessionStats>>> = ({ signal }) =>
+    examSessionStats(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof examSessionStats>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof examSessionStats>>> = ({ signal }) => examSessionStats(id, requestOptions, signal);
+export type ExamSessionStatsQueryResult = NonNullable<Awaited<ReturnType<typeof examSessionStats>>>;
+export type ExamSessionStatsQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ExamSessionStatsQueryResult = NonNullable<Awaited<ReturnType<typeof examSessionStats>>>
-export type ExamSessionStatsQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useExamSessionStats<TData = Awaited<ReturnType<typeof examSessionStats>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>> & Pick<
+export function useExamSessionStats<
+  TData = Awaited<ReturnType<typeof examSessionStats>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof examSessionStats>>,
           TError,
           Awaited<ReturnType<typeof examSessionStats>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExamSessionStats<TData = Awaited<ReturnType<typeof examSessionStats>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExamSessionStats<
+  TData = Awaited<ReturnType<typeof examSessionStats>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof examSessionStats>>,
           TError,
           Awaited<ReturnType<typeof examSessionStats>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExamSessionStats<TData = Awaited<ReturnType<typeof examSessionStats>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExamSessionStats<
+  TData = Awaited<ReturnType<typeof examSessionStats>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Thống kê thí sinh của kỳ
  */
 
-export function useExamSessionStats<TData = Awaited<ReturnType<typeof examSessionStats>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useExamSessionStats<
+  TData = Awaited<ReturnType<typeof examSessionStats>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examSessionStats>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExamSessionStatsQueryOptions(id, options);
 
-  const queryOptions = getExamSessionStatsQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Graduation candidates kèm `eligibility` tính realtime.
@@ -550,93 +694,125 @@ Perm: `exam:read`. _Đã triển khai._
  * @summary Danh sách thí sinh/học viên của kỳ
  */
 export const listExamCandidates = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamCandidateListResponse>(
-      {url: `/api/v1/exam-sessions/${id}/candidates`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamCandidateListResponse>(
+    { url: `/api/v1/exam-sessions/${id}/candidates`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getListExamCandidatesQueryKey = (id?: string) => {
+  return [`/api/v1/exam-sessions/${id}/candidates`] as const;
+};
 
-
-export const getListExamCandidatesQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/exam-sessions/${id}/candidates`
-    ] as const;
-    }
-
-    
-export const getListExamCandidatesQueryOptions = <TData = Awaited<ReturnType<typeof listExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListExamCandidatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListExamCandidatesQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getListExamCandidatesQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listExamCandidates>>> = ({ signal }) =>
+    listExamCandidates(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listExamCandidates>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listExamCandidates>>> = ({ signal }) => listExamCandidates(id, requestOptions, signal);
+export type ListExamCandidatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listExamCandidates>>
+>;
+export type ListExamCandidatesQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListExamCandidatesQueryResult = NonNullable<Awaited<ReturnType<typeof listExamCandidates>>>
-export type ListExamCandidatesQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useListExamCandidates<TData = Awaited<ReturnType<typeof listExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>> & Pick<
+export function useListExamCandidates<
+  TData = Awaited<ReturnType<typeof listExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listExamCandidates>>,
           TError,
           Awaited<ReturnType<typeof listExamCandidates>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListExamCandidates<TData = Awaited<ReturnType<typeof listExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListExamCandidates<
+  TData = Awaited<ReturnType<typeof listExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listExamCandidates>>,
           TError,
           Awaited<ReturnType<typeof listExamCandidates>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListExamCandidates<TData = Awaited<ReturnType<typeof listExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListExamCandidates<
+  TData = Awaited<ReturnType<typeof listExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách thí sinh/học viên của kỳ
  */
 
-export function useListExamCandidates<TData = Awaited<ReturnType<typeof listExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListExamCandidates<
+  TData = Awaited<ReturnType<typeof listExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamCandidates>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListExamCandidatesQueryOptions(id, options);
 
-  const queryOptions = getListExamCandidatesQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Theo `session_type`:
@@ -658,68 +834,94 @@ export function useListExamCandidates<TData = Awaited<ReturnType<typeof listExam
  * @summary Thêm học viên vào kỳ (graduation) hoặc đăng ký thi (official)
  */
 export const addExamCandidate = (
-    id: string,
-    addExamCandidateRequest: AddExamCandidateRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  addExamCandidateRequest: AddExamCandidateRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamCandidateResponse>(
-      {url: `/api/v1/exam-sessions/${id}/candidates`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: addExamCandidateRequest, signal
+  return customInstance<ExamCandidateResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}/candidates`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: addExamCandidateRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getAddExamCandidateMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addExamCandidate>>,
+    TError,
+    { id: string; data: AddExamCandidateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addExamCandidate>>,
+  TError,
+  { id: string; data: AddExamCandidateRequest },
+  TContext
+> => {
+  const mutationKey = ['addExamCandidate'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getAddExamCandidateMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addExamCandidate>>, TError,{id: string;data: AddExamCandidateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof addExamCandidate>>, TError,{id: string;data: AddExamCandidateRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addExamCandidate>>,
+    { id: string; data: AddExamCandidateRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['addExamCandidate'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return addExamCandidate(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type AddExamCandidateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addExamCandidate>>
+>;
+export type AddExamCandidateMutationBody = AddExamCandidateRequest;
+export type AddExamCandidateMutationError =
+  ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addExamCandidate>>, {id: string;data: AddExamCandidateRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  addExamCandidate(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type AddExamCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof addExamCandidate>>>
-    export type AddExamCandidateMutationBody = AddExamCandidateRequest
-    export type AddExamCandidateMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Thêm học viên vào kỳ (graduation) hoặc đăng ký thi (official)
  */
-export const useAddExamCandidate = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addExamCandidate>>, TError,{id: string;data: AddExamCandidateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof addExamCandidate>>,
-        TError,
-        {id: string;data: AddExamCandidateRequest},
-        TContext
-      > => {
+export const useAddExamCandidate = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addExamCandidate>>,
+      TError,
+      { id: string; data: AddExamCandidateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof addExamCandidate>>,
+  TError,
+  { id: string; data: AddExamCandidateRequest },
+  TContext
+> => {
+  const mutationOptions = getAddExamCandidateMutationOptions(options);
 
-      const mutationOptions = getAddExamCandidateMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * Chỉ GRADUATION. `all_eligible=true` → thêm toàn bộ enrollment
 ELIGIBLE của khóa qua shared evaluator; `enrollment_ids` →
 danh sách chỉ định (cùng gates với thêm lẻ). Một dòng lỗi →
@@ -729,228 +931,319 @@ danh sách chỉ định (cùng gates với thêm lẻ). Một dòng lỗi →
  * @summary Thêm hàng loạt học viên vào kỳ xét tốt nghiệp
  */
 export const bulkAddExamCandidates = (
-    id: string,
-    bulkAddCandidatesRequest: BulkAddCandidatesRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  bulkAddCandidatesRequest: BulkAddCandidatesRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<BulkAddExamCandidates200>(
-      {url: `/api/v1/exam-sessions/${id}/candidates/bulk`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: bulkAddCandidatesRequest, signal
+  return customInstance<BulkAddExamCandidates200>(
+    {
+      url: `/api/v1/exam-sessions/${id}/candidates/bulk`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: bulkAddCandidatesRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getBulkAddExamCandidatesMutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof bulkAddExamCandidates>>,
+    TError,
+    { id: string; data: BulkAddCandidatesRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof bulkAddExamCandidates>>,
+  TError,
+  { id: string; data: BulkAddCandidatesRequest },
+  TContext
+> => {
+  const mutationKey = ['bulkAddExamCandidates'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getBulkAddExamCandidatesMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAddExamCandidates>>, TError,{id: string;data: BulkAddCandidatesRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof bulkAddExamCandidates>>, TError,{id: string;data: BulkAddCandidatesRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof bulkAddExamCandidates>>,
+    { id: string; data: BulkAddCandidatesRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['bulkAddExamCandidates'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return bulkAddExamCandidates(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type BulkAddExamCandidatesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof bulkAddExamCandidates>>
+>;
+export type BulkAddExamCandidatesMutationBody = BulkAddCandidatesRequest;
+export type BulkAddExamCandidatesMutationError =
+  ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkAddExamCandidates>>, {id: string;data: BulkAddCandidatesRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  bulkAddExamCandidates(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type BulkAddExamCandidatesMutationResult = NonNullable<Awaited<ReturnType<typeof bulkAddExamCandidates>>>
-    export type BulkAddExamCandidatesMutationBody = BulkAddCandidatesRequest
-    export type BulkAddExamCandidatesMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Thêm hàng loạt học viên vào kỳ xét tốt nghiệp
  */
-export const useBulkAddExamCandidates = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAddExamCandidates>>, TError,{id: string;data: BulkAddCandidatesRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof bulkAddExamCandidates>>,
-        TError,
-        {id: string;data: BulkAddCandidatesRequest},
-        TContext
-      > => {
+export const useBulkAddExamCandidates = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof bulkAddExamCandidates>>,
+      TError,
+      { id: string; data: BulkAddCandidatesRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof bulkAddExamCandidates>>,
+  TError,
+  { id: string; data: BulkAddCandidatesRequest },
+  TContext
+> => {
+  const mutationOptions = getBulkAddExamCandidatesMutationOptions(options);
 
-      const mutationOptions = getBulkAddExamCandidatesMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * CSV trao đổi nội bộ (không phải biểu mẫu chính thức). Perm:
 `exam:read`. _Đã triển khai (BC-05.1)._
 
  * @summary Xuất CSV nội bộ danh sách học viên/thí sinh của kỳ
  */
 export const exportExamCandidates = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<string>(
-      {url: `/api/v1/exam-sessions/${id}/candidates/export`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<string>(
+    { url: `/api/v1/exam-sessions/${id}/candidates/export`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getExportExamCandidatesQueryKey = (id?: string) => {
+  return [`/api/v1/exam-sessions/${id}/candidates/export`] as const;
+};
 
-
-export const getExportExamCandidatesQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/exam-sessions/${id}/candidates/export`
-    ] as const;
-    }
-
-    
-export const getExportExamCandidatesQueryOptions = <TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getExportExamCandidatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getExportExamCandidatesQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getExportExamCandidatesQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportExamCandidates>>> = ({ signal }) =>
+    exportExamCandidates(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportExamCandidates>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportExamCandidates>>> = ({ signal }) => exportExamCandidates(id, requestOptions, signal);
+export type ExportExamCandidatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportExamCandidates>>
+>;
+export type ExportExamCandidatesQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ExportExamCandidatesQueryResult = NonNullable<Awaited<ReturnType<typeof exportExamCandidates>>>
-export type ExportExamCandidatesQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>> & Pick<
+export function useExportExamCandidates<
+  TData = Awaited<ReturnType<typeof exportExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof exportExamCandidates>>,
           TError,
           Awaited<ReturnType<typeof exportExamCandidates>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportExamCandidates<
+  TData = Awaited<ReturnType<typeof exportExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof exportExamCandidates>>,
           TError,
           Awaited<ReturnType<typeof exportExamCandidates>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportExamCandidates<
+  TData = Awaited<ReturnType<typeof exportExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Xuất CSV nội bộ danh sách học viên/thí sinh của kỳ
  */
 
-export function useExportExamCandidates<TData = Awaited<ReturnType<typeof exportExamCandidates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useExportExamCandidates<
+  TData = Awaited<ReturnType<typeof exportExamCandidates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof exportExamCandidates>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportExamCandidatesQueryOptions(id, options);
 
-  const queryOptions = getExportExamCandidatesQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Sửa phần thi của thí sinh (trước khi chốt/có kết quả)
  */
 export const updateExamCandidate = (
-    id: string,
-    cid: string,
-    updateExamCandidateRequest: UpdateExamCandidateRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<ExamCandidateResponse>(
-      {url: `/api/v1/exam-sessions/${id}/candidates/${cid}`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: updateExamCandidateRequest
+  id: string,
+  cid: string,
+  updateExamCandidateRequest: UpdateExamCandidateRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<ExamCandidateResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}/candidates/${cid}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: updateExamCandidateRequest,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getUpdateExamCandidateMutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExamCandidate>>,
+    TError,
+    { id: string; cid: string; data: UpdateExamCandidateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateExamCandidate>>,
+  TError,
+  { id: string; cid: string; data: UpdateExamCandidateRequest },
+  TContext
+> => {
+  const mutationKey = ['updateExamCandidate'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getUpdateExamCandidateMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExamCandidate>>, TError,{id: string;cid: string;data: UpdateExamCandidateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateExamCandidate>>, TError,{id: string;cid: string;data: UpdateExamCandidateRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateExamCandidate>>,
+    { id: string; cid: string; data: UpdateExamCandidateRequest }
+  > = (props) => {
+    const { id, cid, data } = props ?? {};
 
-const mutationKey = ['updateExamCandidate'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return updateExamCandidate(id, cid, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type UpdateExamCandidateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateExamCandidate>>
+>;
+export type UpdateExamCandidateMutationBody = UpdateExamCandidateRequest;
+export type UpdateExamCandidateMutationError =
+  ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateExamCandidate>>, {id: string;cid: string;data: UpdateExamCandidateRequest}> = (props) => {
-          const {id,cid,data} = props ?? {};
-
-          return  updateExamCandidate(id,cid,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateExamCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof updateExamCandidate>>>
-    export type UpdateExamCandidateMutationBody = UpdateExamCandidateRequest
-    export type UpdateExamCandidateMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Sửa phần thi của thí sinh (trước khi chốt/có kết quả)
  */
-export const useUpdateExamCandidate = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExamCandidate>>, TError,{id: string;cid: string;data: UpdateExamCandidateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateExamCandidate>>,
-        TError,
-        {id: string;cid: string;data: UpdateExamCandidateRequest},
-        TContext
-      > => {
+export const useUpdateExamCandidate = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateExamCandidate>>,
+      TError,
+      { id: string; cid: string; data: UpdateExamCandidateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateExamCandidate>>,
+  TError,
+  { id: string; cid: string; data: UpdateExamCandidateRequest },
+  TContext
+> => {
+  const mutationOptions = getUpdateExamCandidateMutationOptions(options);
 
-      const mutationOptions = getUpdateExamCandidateMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * GRADUATION: revert step 5→4 nếu không còn kỳ xét khác.
 OFFICIAL_EXAM: revert step 7→(6|8) theo lịch sử thi.
 Perm: `exam:manage`. _Đã triển khai._
@@ -958,65 +1251,87 @@ Perm: `exam:manage`. _Đã triển khai._
  * @summary Loại học viên/thí sinh khỏi kỳ (chưa có kết quả)
  */
 export const removeExamCandidate = (
-    id: string,
-    cid: string,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<void>(
-      {url: `/api/v1/exam-sessions/${id}/candidates/${cid}`, method: 'DELETE'
-    },
-      options);
-    }
-  
+  id: string,
+  cid: string,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<void>(
+    { url: `/api/v1/exam-sessions/${id}/candidates/${cid}`, method: 'DELETE' },
+    options,
+  );
+};
 
+export const getRemoveExamCandidateMutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeExamCandidate>>,
+    TError,
+    { id: string; cid: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeExamCandidate>>,
+  TError,
+  { id: string; cid: string },
+  TContext
+> => {
+  const mutationKey = ['removeExamCandidate'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getRemoveExamCandidateMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeExamCandidate>>, TError,{id: string;cid: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof removeExamCandidate>>, TError,{id: string;cid: string}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeExamCandidate>>,
+    { id: string; cid: string }
+  > = (props) => {
+    const { id, cid } = props ?? {};
 
-const mutationKey = ['removeExamCandidate'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return removeExamCandidate(id, cid, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type RemoveExamCandidateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeExamCandidate>>
+>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeExamCandidate>>, {id: string;cid: string}> = (props) => {
-          const {id,cid} = props ?? {};
+export type RemoveExamCandidateMutationError =
+  ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-          return  removeExamCandidate(id,cid,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RemoveExamCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof removeExamCandidate>>>
-    
-    export type RemoveExamCandidateMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Loại học viên/thí sinh khỏi kỳ (chưa có kết quả)
  */
-export const useRemoveExamCandidate = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeExamCandidate>>, TError,{id: string;cid: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof removeExamCandidate>>,
-        TError,
-        {id: string;cid: string},
-        TContext
-      > => {
+export const useRemoveExamCandidate = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof removeExamCandidate>>,
+      TError,
+      { id: string; cid: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof removeExamCandidate>>,
+  TError,
+  { id: string; cid: string },
+  TContext
+> => {
+  const mutationOptions = getRemoveExamCandidateMutationOptions(options);
 
-      const mutationOptions = getRemoveExamCandidateMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * Chỉ khi session OPEN. `result_status` ∈ PASS|FAIL|ABSENT —
 không suy diễn công thức đạt; `scores` (per-part) ghi verbatim,
 hỗ trợ PASS/FAIL/ABSENT/NOT_TAKEN per phần. OFFICIAL_EXAM: một
@@ -1028,68 +1343,91 @@ Perm: `exam:manage`. _Đã triển khai._
  * @summary Ghi nhận kết quả xét/kết quả thi của candidate
  */
 export const setExamResult = (
-    id: string,
-    cid: string,
-    setExamResultRequest: SetExamResultRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<ExamCandidateResponse>(
-      {url: `/api/v1/exam-sessions/${id}/candidates/${cid}/result`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: setExamResultRequest
+  id: string,
+  cid: string,
+  setExamResultRequest: SetExamResultRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<ExamCandidateResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}/candidates/${cid}/result`,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      data: setExamResultRequest,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getSetExamResultMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setExamResult>>,
+    TError,
+    { id: string; cid: string; data: SetExamResultRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setExamResult>>,
+  TError,
+  { id: string; cid: string; data: SetExamResultRequest },
+  TContext
+> => {
+  const mutationKey = ['setExamResult'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getSetExamResultMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setExamResult>>, TError,{id: string;cid: string;data: SetExamResultRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof setExamResult>>, TError,{id: string;cid: string;data: SetExamResultRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setExamResult>>,
+    { id: string; cid: string; data: SetExamResultRequest }
+  > = (props) => {
+    const { id, cid, data } = props ?? {};
 
-const mutationKey = ['setExamResult'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return setExamResult(id, cid, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type SetExamResultMutationResult = NonNullable<Awaited<ReturnType<typeof setExamResult>>>;
+export type SetExamResultMutationBody = SetExamResultRequest;
+export type SetExamResultMutationError =
+  ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setExamResult>>, {id: string;cid: string;data: SetExamResultRequest}> = (props) => {
-          const {id,cid,data} = props ?? {};
-
-          return  setExamResult(id,cid,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SetExamResultMutationResult = NonNullable<Awaited<ReturnType<typeof setExamResult>>>
-    export type SetExamResultMutationBody = SetExamResultRequest
-    export type SetExamResultMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Ghi nhận kết quả xét/kết quả thi của candidate
  */
-export const useSetExamResult = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setExamResult>>, TError,{id: string;cid: string;data: SetExamResultRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof setExamResult>>,
-        TError,
-        {id: string;cid: string;data: SetExamResultRequest},
-        TContext
-      > => {
+export const useSetExamResult = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setExamResult>>,
+      TError,
+      { id: string; cid: string; data: SetExamResultRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setExamResult>>,
+  TError,
+  { id: string; cid: string; data: SetExamResultRequest },
+  TContext
+> => {
+  const mutationOptions = getSetExamResultMutationOptions(options);
 
-      const mutationOptions = getSetExamResultMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * Trong 1 transaction, theo `session_type`:
 - GRADUATION: mọi candidate phải có kết quả; PASS được kiểm
   lại eligibility lúc chốt → step 5→6 (FAIL → 5→4 về đào tạo).
@@ -1102,65 +1440,87 @@ Chống chốt trùng → `409`. Kỳ đã chốt immutable. Perm:
  * @summary Chốt kết quả kỳ (graduation hoặc sát hạch)
  */
 export const confirmExamSession = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamSessionResponse>(
-      {url: `/api/v1/exam-sessions/${id}/confirm`, method: 'POST', signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamSessionResponse>(
+    { url: `/api/v1/exam-sessions/${id}/confirm`, method: 'POST', signal },
+    options,
+  );
+};
 
+export const getConfirmExamSessionMutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmExamSession>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmExamSession>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['confirmExamSession'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getConfirmExamSessionMutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmExamSession>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof confirmExamSession>>, TError,{id: string}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmExamSession>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
 
-const mutationKey = ['confirmExamSession'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return confirmExamSession(id, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type ConfirmExamSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmExamSession>>
+>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmExamSession>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+export type ConfirmExamSessionMutationError =
+  ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-          return  confirmExamSession(id,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ConfirmExamSessionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmExamSession>>>
-    
-    export type ConfirmExamSessionMutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Chốt kết quả kỳ (graduation hoặc sát hạch)
  */
-export const useConfirmExamSession = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmExamSession>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof confirmExamSession>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
+export const useConfirmExamSession = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof confirmExamSession>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof confirmExamSession>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getConfirmExamSessionMutationOptions(options);
 
-      const mutationOptions = getConfirmExamSessionMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * `retained_valid`/`retained_expired` theo `deferment_months`
 trong `alerts.config` (mặc định 12 tháng theo tài liệu giới
 thiệu — G3 chưa xác nhận). `absent=true` = vắng kỳ này; bảo
@@ -1169,545 +1529,732 @@ lưu cũ không bị xoá.
  * @summary Danh sách thi lại của kỳ (FAIL/ABSENT + phần phải thi lại)
  */
 export const listExamRetakes = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamRetakeListResponse>(
-      {url: `/api/v1/exam-sessions/${id}/retakes`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamRetakeListResponse>(
+    { url: `/api/v1/exam-sessions/${id}/retakes`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getListExamRetakesQueryKey = (id?: string) => {
+  return [`/api/v1/exam-sessions/${id}/retakes`] as const;
+};
 
-
-export const getListExamRetakesQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/exam-sessions/${id}/retakes`
-    ] as const;
-    }
-
-    
-export const getListExamRetakesQueryOptions = <TData = Awaited<ReturnType<typeof listExamRetakes>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListExamRetakesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listExamRetakes>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListExamRetakesQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getListExamRetakesQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listExamRetakes>>> = ({ signal }) =>
+    listExamRetakes(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listExamRetakes>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listExamRetakes>>> = ({ signal }) => listExamRetakes(id, requestOptions, signal);
+export type ListExamRetakesQueryResult = NonNullable<Awaited<ReturnType<typeof listExamRetakes>>>;
+export type ListExamRetakesQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListExamRetakesQueryResult = NonNullable<Awaited<ReturnType<typeof listExamRetakes>>>
-export type ListExamRetakesQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useListExamRetakes<TData = Awaited<ReturnType<typeof listExamRetakes>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>> & Pick<
+export function useListExamRetakes<
+  TData = Awaited<ReturnType<typeof listExamRetakes>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listExamRetakes>>,
           TError,
           Awaited<ReturnType<typeof listExamRetakes>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListExamRetakes<TData = Awaited<ReturnType<typeof listExamRetakes>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListExamRetakes<
+  TData = Awaited<ReturnType<typeof listExamRetakes>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listExamRetakes>>,
           TError,
           Awaited<ReturnType<typeof listExamRetakes>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListExamRetakes<TData = Awaited<ReturnType<typeof listExamRetakes>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListExamRetakes<
+  TData = Awaited<ReturnType<typeof listExamRetakes>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách thi lại của kỳ (FAIL/ABSENT + phần phải thi lại)
  */
 
-export function useListExamRetakes<TData = Awaited<ReturnType<typeof listExamRetakes>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListExamRetakes<
+  TData = Awaited<ReturnType<typeof listExamRetakes>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listExamRetakes>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListExamRetakesQueryOptions(id, options);
 
-  const queryOptions = getListExamRetakesQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức của Sở._ Cột: student_code (mã HV **hoặc** CCCD — không đối chiếu chỉ bằng họ tên), sbd; cột tùy chọn `cccd`/`cccd_number` để đối chiếu khi thiếu/khác student_code. Chặn khi session đã CONFIRMED. Perm: `data:import`.
  * @summary Preview import số báo danh (không ghi DB)
  */
 export const previewSbdImport = (
-    id: string,
-    importUploadRequest: ImportUploadRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  importUploadRequest: ImportUploadRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      const formData = new FormData();
-formData.append(`file`, importUploadRequest.file)
+  const formData = new FormData();
+  formData.append(`file`, importUploadRequest.file);
 
-      return customInstance<ImportReportResponse>(
-      {url: `/api/v1/exam-sessions/${id}/import-sbd/preview`, method: 'POST',
-      headers: {'Content-Type': 'multipart/form-data', },
-       data: formData, signal
+  return customInstance<ImportReportResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}/import-sbd/preview`,
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      data: formData,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getPreviewSbdImportMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewSbdImport>>,
+    TError,
+    { id: string; data: ImportUploadRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewSbdImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationKey = ['previewSbdImport'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getPreviewSbdImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSbdImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof previewSbdImport>>, TError,{id: string;data: ImportUploadRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewSbdImport>>,
+    { id: string; data: ImportUploadRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['previewSbdImport'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return previewSbdImport(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type PreviewSbdImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewSbdImport>>
+>;
+export type PreviewSbdImportMutationBody = ImportUploadRequest;
+export type PreviewSbdImportMutationError = ValidationErrorResponse | ForbiddenResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewSbdImport>>, {id: string;data: ImportUploadRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  previewSbdImport(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PreviewSbdImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewSbdImport>>>
-    export type PreviewSbdImportMutationBody = ImportUploadRequest
-    export type PreviewSbdImportMutationError = ValidationErrorResponse | ForbiddenResponse
-
-    /**
+/**
  * @summary Preview import số báo danh (không ghi DB)
  */
-export const usePreviewSbdImport = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSbdImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof previewSbdImport>>,
-        TError,
-        {id: string;data: ImportUploadRequest},
-        TContext
-      > => {
+export const usePreviewSbdImport = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewSbdImport>>,
+      TError,
+      { id: string; data: ImportUploadRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewSbdImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationOptions = getPreviewSbdImportMutationOptions(options);
 
-      const mutationOptions = getPreviewSbdImportMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Confirm import số báo danh
  */
 export const confirmSbdImport = (
-    id: string,
-    importUploadRequest: ImportUploadRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  importUploadRequest: ImportUploadRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      const formData = new FormData();
-formData.append(`file`, importUploadRequest.file)
+  const formData = new FormData();
+  formData.append(`file`, importUploadRequest.file);
 
-      return customInstance<ImportReportResponse>(
-      {url: `/api/v1/exam-sessions/${id}/import-sbd/confirm`, method: 'POST',
-      headers: {'Content-Type': 'multipart/form-data', },
-       data: formData, signal
+  return customInstance<ImportReportResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}/import-sbd/confirm`,
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      data: formData,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getConfirmSbdImportMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmSbdImport>>,
+    TError,
+    { id: string; data: ImportUploadRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmSbdImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationKey = ['confirmSbdImport'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getConfirmSbdImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmSbdImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof confirmSbdImport>>, TError,{id: string;data: ImportUploadRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmSbdImport>>,
+    { id: string; data: ImportUploadRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['confirmSbdImport'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return confirmSbdImport(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type ConfirmSbdImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmSbdImport>>
+>;
+export type ConfirmSbdImportMutationBody = ImportUploadRequest;
+export type ConfirmSbdImportMutationError = ValidationErrorResponse | ForbiddenResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmSbdImport>>, {id: string;data: ImportUploadRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  confirmSbdImport(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ConfirmSbdImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmSbdImport>>>
-    export type ConfirmSbdImportMutationBody = ImportUploadRequest
-    export type ConfirmSbdImportMutationError = ValidationErrorResponse | ForbiddenResponse
-
-    /**
+/**
  * @summary Confirm import số báo danh
  */
-export const useConfirmSbdImport = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmSbdImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof confirmSbdImport>>,
-        TError,
-        {id: string;data: ImportUploadRequest},
-        TContext
-      > => {
+export const useConfirmSbdImport = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof confirmSbdImport>>,
+      TError,
+      { id: string; data: ImportUploadRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof confirmSbdImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationOptions = getConfirmSbdImportMutationOptions(options);
 
-      const mutationOptions = getConfirmSbdImportMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * _TEMPLATE NỘI BỘ — chưa có file mẫu chính thức._ Đối chiếu candidate theo `sbd` (ưu tiên), `student_code` hoặc `cccd`; cột điểm/kết quả phần thi nội bộ: score_lt/sh/dt/mp, result_lt/sh/dt/mp (PASS|FAIL|ABSENT|NOT_TAKEN); `result_status` bắt buộc PASS|FAIL|ABSENT — không suy diễn điểm đạt. Áp dụng CHUNG validation thứ tự L→H→Đ với nhập tay (BC-05.2). Perm: `data:import`.
  * @summary Preview import kết quả sát hạch (không ghi DB)
  */
 export const previewExamResultsImport = (
-    id: string,
-    importUploadRequest: ImportUploadRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  importUploadRequest: ImportUploadRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      const formData = new FormData();
-formData.append(`file`, importUploadRequest.file)
+  const formData = new FormData();
+  formData.append(`file`, importUploadRequest.file);
 
-      return customInstance<ImportReportResponse>(
-      {url: `/api/v1/exam-sessions/${id}/import-results/preview`, method: 'POST',
-      headers: {'Content-Type': 'multipart/form-data', },
-       data: formData, signal
+  return customInstance<ImportReportResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}/import-results/preview`,
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      data: formData,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getPreviewExamResultsImportMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewExamResultsImport>>,
+    TError,
+    { id: string; data: ImportUploadRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewExamResultsImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationKey = ['previewExamResultsImport'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getPreviewExamResultsImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewExamResultsImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof previewExamResultsImport>>, TError,{id: string;data: ImportUploadRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewExamResultsImport>>,
+    { id: string; data: ImportUploadRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['previewExamResultsImport'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return previewExamResultsImport(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type PreviewExamResultsImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewExamResultsImport>>
+>;
+export type PreviewExamResultsImportMutationBody = ImportUploadRequest;
+export type PreviewExamResultsImportMutationError = ValidationErrorResponse | ForbiddenResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewExamResultsImport>>, {id: string;data: ImportUploadRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  previewExamResultsImport(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PreviewExamResultsImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewExamResultsImport>>>
-    export type PreviewExamResultsImportMutationBody = ImportUploadRequest
-    export type PreviewExamResultsImportMutationError = ValidationErrorResponse | ForbiddenResponse
-
-    /**
+/**
  * @summary Preview import kết quả sát hạch (không ghi DB)
  */
-export const usePreviewExamResultsImport = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewExamResultsImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof previewExamResultsImport>>,
-        TError,
-        {id: string;data: ImportUploadRequest},
-        TContext
-      > => {
+export const usePreviewExamResultsImport = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewExamResultsImport>>,
+      TError,
+      { id: string; data: ImportUploadRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewExamResultsImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationOptions = getPreviewExamResultsImportMutationOptions(options);
 
-      const mutationOptions = getPreviewExamResultsImportMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Confirm import kết quả sát hạch
  */
 export const confirmExamResultsImport = (
-    id: string,
-    importUploadRequest: ImportUploadRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  importUploadRequest: ImportUploadRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      const formData = new FormData();
-formData.append(`file`, importUploadRequest.file)
+  const formData = new FormData();
+  formData.append(`file`, importUploadRequest.file);
 
-      return customInstance<ImportReportResponse>(
-      {url: `/api/v1/exam-sessions/${id}/import-results/confirm`, method: 'POST',
-      headers: {'Content-Type': 'multipart/form-data', },
-       data: formData, signal
+  return customInstance<ImportReportResponse>(
+    {
+      url: `/api/v1/exam-sessions/${id}/import-results/confirm`,
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      data: formData,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getConfirmExamResultsImportMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmExamResultsImport>>,
+    TError,
+    { id: string; data: ImportUploadRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmExamResultsImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationKey = ['confirmExamResultsImport'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getConfirmExamResultsImportMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmExamResultsImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof confirmExamResultsImport>>, TError,{id: string;data: ImportUploadRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmExamResultsImport>>,
+    { id: string; data: ImportUploadRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['confirmExamResultsImport'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return confirmExamResultsImport(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type ConfirmExamResultsImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmExamResultsImport>>
+>;
+export type ConfirmExamResultsImportMutationBody = ImportUploadRequest;
+export type ConfirmExamResultsImportMutationError = ValidationErrorResponse | ForbiddenResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmExamResultsImport>>, {id: string;data: ImportUploadRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  confirmExamResultsImport(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ConfirmExamResultsImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmExamResultsImport>>>
-    export type ConfirmExamResultsImportMutationBody = ImportUploadRequest
-    export type ConfirmExamResultsImportMutationError = ValidationErrorResponse | ForbiddenResponse
-
-    /**
+/**
  * @summary Confirm import kết quả sát hạch
  */
-export const useConfirmExamResultsImport = <TError = ValidationErrorResponse | ForbiddenResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmExamResultsImport>>, TError,{id: string;data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof confirmExamResultsImport>>,
-        TError,
-        {id: string;data: ImportUploadRequest},
-        TContext
-      > => {
+export const useConfirmExamResultsImport = <
+  TError = ValidationErrorResponse | ForbiddenResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof confirmExamResultsImport>>,
+      TError,
+      { id: string; data: ImportUploadRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof confirmExamResultsImport>>,
+  TError,
+  { id: string; data: ImportUploadRequest },
+  TContext
+> => {
+  const mutationOptions = getConfirmExamResultsImportMutationOptions(options);
 
-      const mutationOptions = getConfirmExamResultsImportMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Chi tiết thí sinh (điểm từng phần, phí, bảo lưu)
  */
 export const getExamCandidate = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamCandidateResponse>(
-      {url: `/api/v1/exam-candidates/${id}`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamCandidateResponse>(
+    { url: `/api/v1/exam-candidates/${id}`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetExamCandidateQueryKey = (id?: string) => {
+  return [`/api/v1/exam-candidates/${id}`] as const;
+};
 
-
-export const getGetExamCandidateQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/exam-candidates/${id}`
-    ] as const;
-    }
-
-    
-export const getGetExamCandidateQueryOptions = <TData = Awaited<ReturnType<typeof getExamCandidate>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetExamCandidateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getExamCandidate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetExamCandidateQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetExamCandidateQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getExamCandidate>>> = ({ signal }) =>
+    getExamCandidate(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getExamCandidate>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getExamCandidate>>> = ({ signal }) => getExamCandidate(id, requestOptions, signal);
+export type GetExamCandidateQueryResult = NonNullable<Awaited<ReturnType<typeof getExamCandidate>>>;
+export type GetExamCandidateQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetExamCandidateQueryResult = NonNullable<Awaited<ReturnType<typeof getExamCandidate>>>
-export type GetExamCandidateQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useGetExamCandidate<TData = Awaited<ReturnType<typeof getExamCandidate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>> & Pick<
+export function useGetExamCandidate<
+  TData = Awaited<ReturnType<typeof getExamCandidate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getExamCandidate>>,
           TError,
           Awaited<ReturnType<typeof getExamCandidate>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetExamCandidate<TData = Awaited<ReturnType<typeof getExamCandidate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetExamCandidate<
+  TData = Awaited<ReturnType<typeof getExamCandidate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getExamCandidate>>,
           TError,
           Awaited<ReturnType<typeof getExamCandidate>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetExamCandidate<TData = Awaited<ReturnType<typeof getExamCandidate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetExamCandidate<
+  TData = Awaited<ReturnType<typeof getExamCandidate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Chi tiết thí sinh (điểm từng phần, phí, bảo lưu)
  */
 
-export function useGetExamCandidate<TData = Awaited<ReturnType<typeof getExamCandidate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetExamCandidate<
+  TData = Awaited<ReturnType<typeof getExamCandidate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getExamCandidate>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetExamCandidateQueryOptions(id, options);
 
-  const queryOptions = getGetExamCandidateQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Lịch sử các lần thi của học viên (mọi kỳ, mới nhất trước)
  */
 export const examHistory = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ExamHistoryResponse>(
-      {url: `/api/v1/enrollments/${id}/exam-history`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<ExamHistoryResponse>(
+    { url: `/api/v1/enrollments/${id}/exam-history`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getExamHistoryQueryKey = (id?: string) => {
+  return [`/api/v1/enrollments/${id}/exam-history`] as const;
+};
 
-
-export const getExamHistoryQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/enrollments/${id}/exam-history`
-    ] as const;
-    }
-
-    
-export const getExamHistoryQueryOptions = <TData = Awaited<ReturnType<typeof examHistory>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getExamHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof examHistory>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getExamHistoryQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getExamHistoryQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof examHistory>>> = ({ signal }) =>
+    examHistory(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof examHistory>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof examHistory>>> = ({ signal }) => examHistory(id, requestOptions, signal);
+export type ExamHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof examHistory>>>;
+export type ExamHistoryQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ExamHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof examHistory>>>
-export type ExamHistoryQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useExamHistory<TData = Awaited<ReturnType<typeof examHistory>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>> & Pick<
+export function useExamHistory<
+  TData = Awaited<ReturnType<typeof examHistory>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof examHistory>>,
           TError,
           Awaited<ReturnType<typeof examHistory>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExamHistory<TData = Awaited<ReturnType<typeof examHistory>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExamHistory<
+  TData = Awaited<ReturnType<typeof examHistory>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof examHistory>>,
           TError,
           Awaited<ReturnType<typeof examHistory>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExamHistory<TData = Awaited<ReturnType<typeof examHistory>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExamHistory<
+  TData = Awaited<ReturnType<typeof examHistory>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Lịch sử các lần thi của học viên (mọi kỳ, mới nhất trước)
  */
 
-export function useExamHistory<TData = Awaited<ReturnType<typeof examHistory>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useExamHistory<
+  TData = Awaited<ReturnType<typeof examHistory>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof examHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExamHistoryQueryOptions(id, options);
 
-  const queryOptions = getExamHistoryQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
-

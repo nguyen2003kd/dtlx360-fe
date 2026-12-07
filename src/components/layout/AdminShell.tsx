@@ -4,13 +4,14 @@ import {
   ArrowUpRight,
   ChevronRight,
   Menu,
+  Search,
   PanelLeftClose,
   PanelLeftOpen,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { appConfig } from '@/configs/base';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import './admin-shell.css';
 
 export type AdminNavItem = {
@@ -26,12 +27,32 @@ type Props = {
   title: string;
   group: string;
   preview?: boolean;
+  identity?: { name: string; role: string };
   actions?: ReactNode;
   children: ReactNode;
 };
-export function AdminShell({ groups, home, title, group, preview, actions, children }: Props) {
+export function AdminShell({
+  groups,
+  home,
+  title,
+  group,
+  preview,
+  identity,
+  actions,
+  children,
+}: Props) {
   const [open, setOpen] = useState(false),
     [collapsed, setCollapsed] = useState(false);
+  const [navQuery, setNavQuery] = useState('');
+  const normalizedQuery = navQuery.trim().toLocaleLowerCase('vi-VN');
+  const visibleGroups = groups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((item) =>
+        (g.title + ' ' + item.label).toLocaleLowerCase('vi-VN').includes(normalizedQuery),
+      ),
+    }))
+    .filter((g) => g.items.length > 0);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -41,6 +62,9 @@ export function AdminShell({ groups, home, title, group, preview, actions, child
   }, []);
   return (
     <div className={cn('ops-shell', collapsed && 'ops-shell-collapsed')}>
+      <a className="ops-skip-link" href="#ops-content">
+        Đến nội dung chính
+      </a>
       <aside id="ops-navigation" className={cn('ops-sidebar', open && 'ops-sidebar-open')}>
         <div className="ops-brand">
           <Link
@@ -64,8 +88,23 @@ export function AdminShell({ groups, home, title, group, preview, actions, child
             <X size={20} />
           </button>
         </div>
+        <div className="ops-nav-filter">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Tìm chức năng"
+            placeholder="Tìm chức năng..."
+            value={navQuery}
+            onChange={(event) => setNavQuery(event.target.value)}
+          />
+        </div>
         <div className="ops-nav-scroll">
-          {groups.map((g) => (
+          {!visibleGroups.length && (
+            <p className="ops-nav-empty" role="status">
+              Không tìm thấy chức năng.
+            </p>
+          )}
+          {visibleGroups.map((g) => (
             <nav key={g.title} aria-label={g.title} className="ops-nav-group">
               <p>{g.title}</p>
               {g.items.map((item) => (
@@ -75,6 +114,7 @@ export function AdminShell({ groups, home, title, group, preview, actions, child
                   end
                   onClick={() => setOpen(false)}
                   title={item.label}
+                  aria-label={item.label}
                   className={({ isActive }) => cn('ops-nav-link', isActive && 'ops-nav-active')}
                 >
                   <item.icon size={18} strokeWidth={1.8} />
@@ -122,7 +162,10 @@ export function AdminShell({ groups, home, title, group, preview, actions, child
               aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
               aria-expanded={!collapsed}
               aria-controls="ops-navigation"
-              onClick={() => setCollapsed((v) => !v)}
+              onClick={() => {
+                setCollapsed((v) => !v);
+                setNavQuery('');
+              }}
             >
               {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
             </button>
@@ -139,10 +182,28 @@ export function AdminShell({ groups, home, title, group, preview, actions, child
                 Xem thử
               </span>
             )}
+            {identity && (
+              <div className="ops-identity">
+                <span className="ops-avatar" aria-hidden="true">
+                  {identity.name
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((part) => part[0]?.toUpperCase())
+                    .join('') || 'U'}
+                </span>
+                <div className="ops-identity-copy">
+                  <strong>{identity.name}</strong>
+                  <small>{identity.role}</small>
+                </div>
+              </div>
+            )}
             {actions}
           </div>
         </header>
-        <main className="ops-main">{children}</main>
+        <main id="ops-content" tabIndex={-1} className="ops-main">
+          {children}
+        </main>
       </div>
     </div>
   );

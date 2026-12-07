@@ -23,18 +23,10 @@ import {
   useListVehicles,
 } from '@/api/endpoints/vehicles/vehicles';
 import { useGetStudent, useListStudents } from '@/api/endpoints/students/students';
-import {
-  useConfirmC08Import,
-  usePreviewC08Import,
-} from '@/api/endpoints/imports/imports';
+import { useConfirmC08Import, usePreviewC08Import } from '@/api/endpoints/imports/imports';
 import { useListAuditLogs } from '@/api/endpoints/settings/settings';
-import type {
-  AuditLogEntry,
-  InspectionTransitionRequest,
-  Student,
-  Vehicle,
-} from '@/api/models';
-import { cn } from '@/lib/utils';
+import type { AuditLogEntry, InspectionTransitionRequest, Student, Vehicle } from '@/api/models';
+import { cn } from '@/utils/utils';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate, fmtDateTime } from './format';
 
@@ -52,13 +44,7 @@ const INSPECTION_STEPS: readonly { value: number; label: string }[] = [
 const stepLabel = (s?: number) =>
   INSPECTION_STEPS.find((x) => x.value === s)?.label ?? `${s ?? 0}/5`;
 
-function TransitionDialog({
-  vehicle,
-  onClose,
-}: {
-  vehicle: Vehicle | null;
-  onClose: () => void;
-}) {
+function TransitionDialog({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: () => void }) {
   const [step, setStep] = useState<number | ''>('');
   const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
@@ -74,7 +60,9 @@ function TransitionDialog({
       };
       await moveInspectionStep(vehicle.id, data);
       void queryClient.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
-      toast.success(`Đã chuyển ${vehicle.plate_number}: ${stepLabel(current)} → ${stepLabel(step)}`);
+      toast.success(
+        `Đã chuyển ${vehicle.plate_number}: ${stepLabel(current)} → ${stepLabel(step)}`,
+      );
       onClose();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -200,8 +188,8 @@ export function InspectionsPage() {
         <div>
           <h2 className="text-xl font-semibold">Xét xe hằng tháng</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Quy trình 5 bước theo inspection_step — chuyển bước qua endpoint chuyên dụng, có
-            audit. Xe không tồn tại trong scope không hiển thị.
+            Quy trình 5 bước theo inspection_step — chuyển bước qua endpoint chuyên dụng, có audit.
+            Xe không tồn tại trong scope không hiển thị.
           </p>
         </div>
       </header>
@@ -221,7 +209,11 @@ export function InspectionsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Select
               aria-label="Bước xét xe"
-              value={list.filters.inspection_step === undefined ? '' : String(list.filters.inspection_step)}
+              value={
+                list.filters.inspection_step === undefined
+                  ? ''
+                  : String(list.filters.inspection_step)
+              }
               onChange={(e) =>
                 list.setFilter(
                   'inspection_step',
@@ -239,9 +231,7 @@ export function InspectionsPage() {
             <Select
               aria-label="Trạng thái xe"
               value={list.filters.status ?? ''}
-              onChange={(e) =>
-                list.setFilter('status', e.target.value || undefined)
-              }
+              onChange={(e) => list.setFilter('status', e.target.value || undefined)}
             >
               <option value="">Mọi trạng thái</option>
               <option value="ACTIVE">Hoạt động</option>
@@ -251,9 +241,7 @@ export function InspectionsPage() {
             <Select
               aria-label="Loại sở hữu"
               value={list.filters.ownership_type ?? ''}
-              onChange={(e) =>
-                list.setFilter('ownership_type', e.target.value || undefined)
-              }
+              onChange={(e) => list.setFilter('ownership_type', e.target.value || undefined)}
             >
               <option value="">Mọi loại sở hữu</option>
               <option value="CENTER">Xe trung tâm</option>
@@ -355,9 +343,7 @@ function C08ImportCard() {
     try {
       const resp = await confirm.mutateAsync({ data: { file } });
       const r = resp.data;
-      toast.success(
-        `Đã ghi ${r?.applied ?? 0} dòng, bỏ trùng ${r?.skipped_duplicates ?? 0}`,
-      );
+      toast.success(`Đã ghi ${r?.applied ?? 0} dòng, bỏ trùng ${r?.skipped_duplicates ?? 0}`);
       setConfirmed(true);
       void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
     } catch (err) {
@@ -369,8 +355,8 @@ function C08ImportCard() {
     <div className={panel}>
       <h3 className="font-semibold">Import C08</h3>
       <p className="mt-1 text-xs text-muted-foreground">
-        File xlsx layout nội bộ; dòng đã có ngày trả lại bị bỏ qua (skipped_returned). C08 là
-        cảnh báo, không tự chặn xét tốt nghiệp.
+        File xlsx layout nội bộ; dòng đã có ngày trả lại bị bỏ qua (skipped_returned). C08 là cảnh
+        báo, không tự chặn xét tốt nghiệp.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
@@ -483,8 +469,8 @@ export function ViolationsPage() {
         <div>
           <h2 className="text-xl font-semibold">Danh sách vi phạm</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Học viên có bản ghi vi phạm từ import C08 (students.violations). C08 chỉ là cảnh
-            báo — không tự chặn xét tốt nghiệp; mẫu file chính thức vẫn chờ xác nhận.
+            Học viên có bản ghi vi phạm từ import C08 (students.violations). C08 chỉ là cảnh báo —
+            không tự chặn xét tốt nghiệp; mẫu file chính thức vẫn chờ xác nhận.
           </p>
         </div>
       </header>
@@ -518,13 +504,7 @@ export function ViolationsPage() {
 
 // ==================== Nhật ký audit ====================
 
-function PayloadDialog({
-  entry,
-  onClose,
-}: {
-  entry: AuditLogEntry | null;
-  onClose: () => void;
-}) {
+function PayloadDialog({ entry, onClose }: { entry: AuditLogEntry | null; onClose: () => void }) {
   return (
     <FormDialog
       open={!!entry}
@@ -543,11 +523,7 @@ function PayloadDialog({
         <DetailRow label="User-Agent">
           <span className="break-all text-xs">{entry?.user_agent || '—'}</span>
         </DetailRow>
-        <pre
-          className={cn(
-            'max-h-72 overflow-auto rounded-md border bg-muted/40 p-3 text-xs',
-          )}
-        >
+        <pre className={cn('max-h-72 overflow-auto rounded-md border bg-muted/40 p-3 text-xs')}>
           {entry?.payload ? JSON.stringify(entry.payload, null, 2) : '—'}
         </pre>
       </div>
@@ -576,9 +552,7 @@ export function AuditLogPage() {
         id: 'time',
         header: 'Thời gian',
         sortKey: 'created_at',
-        cell: (a) => (
-          <span className="whitespace-nowrap text-sm">{fmtDateTime(a.created_at)}</span>
-        ),
+        cell: (a) => <span className="whitespace-nowrap text-sm">{fmtDateTime(a.created_at)}</span>,
       },
       {
         id: 'actor',
@@ -601,9 +575,7 @@ export function AuditLogPage() {
         cell: (a) => (
           <div>
             <p className="text-sm">{a.entity_type}</p>
-            <p className="max-w-40 truncate text-xs text-muted-foreground">
-              {a.entity_id ?? ''}
-            </p>
+            <p className="max-w-40 truncate text-xs text-muted-foreground">{a.entity_id ?? ''}</p>
           </div>
         ),
       },
@@ -631,8 +603,8 @@ export function AuditLogPage() {
         <div>
           <h2 className="text-xl font-semibold">Nhật ký audit</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Audit trail append-only của hệ thống — không xoá/sửa; mặc định sắp xếp mới nhất
-            trước. Quyền audit:read (SYSTEM_ADMIN).
+            Audit trail append-only của hệ thống — không xoá/sửa; mặc định sắp xếp mới nhất trước.
+            Quyền audit:read (SYSTEM_ADMIN).
           </p>
         </div>
       </header>
@@ -654,35 +626,27 @@ export function AuditLogPage() {
               aria-label="Entity type"
               placeholder="entity_type (vd: students)"
               value={list.filters.entity_type ?? ''}
-              onChange={(e) =>
-                list.setFilter('entity_type', e.target.value || undefined)
-              }
+              onChange={(e) => list.setFilter('entity_type', e.target.value || undefined)}
               className="w-44"
             />
             <Input
               aria-label="Action"
               placeholder="action (vd: CREATE)"
               value={list.filters.action ?? ''}
-              onChange={(e) =>
-                list.setFilter('action', e.target.value || undefined)
-              }
+              onChange={(e) => list.setFilter('action', e.target.value || undefined)}
               className="w-40"
             />
             <Input
               aria-label="Từ ngày"
               type="date"
               value={list.filters.from ?? ''}
-              onChange={(e) =>
-                list.setFilter('from', e.target.value || undefined)
-              }
+              onChange={(e) => list.setFilter('from', e.target.value || undefined)}
             />
             <Input
               aria-label="Đến ngày"
               type="date"
               value={list.filters.to ?? ''}
-              onChange={(e) =>
-                list.setFilter('to', e.target.value || undefined)
-              }
+              onChange={(e) => list.setFilter('to', e.target.value || undefined)}
             />
           </div>
         }

@@ -63,7 +63,10 @@ import { downloadCsv } from './download';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 
-const SUBMISSION_STATUS: Record<string, { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }> = {
+const SUBMISSION_STATUS: Record<
+  string,
+  { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }
+> = {
   PENDING: { label: 'Chưa thanh toán', tone: 'warn' },
   PARTIAL: { label: 'Thanh toán một phần', tone: 'warn' },
   PAID: { label: 'Đã thanh toán', tone: 'good' },
@@ -220,8 +223,8 @@ interface SubmissionForm {
 }
 
 function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
-  const user = useAuthStore((s) => s.user);
-  const fixedInvestor = user?.role === 'INVESTOR' ? (user?.linked_entity_id ?? '') : '';
+  const user = useAuthStore((s) => s.session?.user);
+  const fixedInvestor = user?.role === 'INVESTOR' ? (user?.linkedEntityId ?? '') : '';
   const [form, setForm] = useState<SubmissionForm>({
     investor_id: fixedInvestor,
     course_id: '',
@@ -363,7 +366,7 @@ function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
           <p className="text-sm font-medium">Khoản thu theo biểu phí</p>
           <Button
             variant="outline"
-           
+
             onClick={() => {
               setForm((f) => ({
                 ...f,
@@ -412,7 +415,9 @@ function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
                   setForm((f) => ({
                     ...f,
                     fee_items: f.fee_items.map((x, j) =>
-                      j === i ? { ...x, quantity: Math.max(0, Math.round(Number(e.target.value))) } : x,
+                      j === i
+                        ? { ...x, quantity: Math.max(0, Math.round(Number(e.target.value))) }
+                        : x,
                     ),
                   }))
                 }
@@ -434,7 +439,7 @@ function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
             </Field>
             <Button
               variant="outline"
-             
+
               className="col-span-1"
               onClick={() => {
                 setForm((f) => ({ ...f, fee_items: f.fee_items.filter((_, j) => j !== i) }));
@@ -545,7 +550,10 @@ function SubmissionDetailDialog({
   const q = useGetSubmission(id ?? '', { query: { enabled: !!id } });
   const view = q.data?.data;
   const d = view?.details ? detailsOf(view as { details?: Record<string, unknown> }) : {};
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'finance:write',
+  );
   const outstanding = view?.outstanding ?? 0;
   return (
     <FormDialog
@@ -631,7 +639,9 @@ function SubmissionDetailDialog({
           </div>
           {canWrite && view.approval_status !== 'CANCELLED' && outstanding > 0 && (
             <div className="flex justify-end">
-              <Button onClick={() => view && onPay(view as SubmissionView)}>Ghi nhận thanh toán</Button>
+              <Button onClick={() => view && onPay(view as SubmissionView)}>
+                Ghi nhận thanh toán
+              </Button>
             </div>
           )}
         </div>
@@ -641,11 +651,13 @@ function SubmissionDetailDialog({
 }
 
 export function SubmissionsPage() {
-  const list = useServerList<{ status?: string; investor_id?: string; from?: string; to?: string }>({
-    perPage: 10,
-    sort: 'created_at',
-    order: 'desc',
-  });
+  const list = useServerList<{ status?: string; investor_id?: string; from?: string; to?: string }>(
+    {
+      perPage: 10,
+      sort: 'created_at',
+      order: 'desc',
+    },
+  );
   const query = useListSubmissions(list.params);
   const investors = useListInvestors({ per_page: 100 });
   const [creating, setCreating] = useState(false);
@@ -654,8 +666,14 @@ export function SubmissionsPage() {
   const [cancelling, setCancelling] = useState<SubmissionView | null>(null);
   const pay = usePaySubmission();
   const cancel = useCancelSubmission();
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
-  const canExport = hasPermission(useAuthStore((s) => s.permissions), 'data:export');
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'finance:write',
+  );
+  const canExport = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'data:export',
+  );
 
   const columns: ServerColumn<SubmissionView>[] = [
     {
@@ -725,7 +743,7 @@ export function SubmissionsPage() {
           {canExport && (
             <Button
               variant="outline"
-             
+
               onClick={async () => {
                 try {
                   const csv = await exportSubmissions({
@@ -900,8 +918,7 @@ function InvoiceCreateDialog({ onClose }: { onClose: () => void }) {
           payment_method: form.payment_method as 'CASH',
           paid_by: form.paid_by || undefined,
           payer: form.payer as 'CENTER',
-          liters:
-            form.kind === 'FUEL' && form.liters !== '' ? Number(form.liters) : undefined,
+          liters: form.kind === 'FUEL' && form.liters !== '' ? Number(form.liters) : undefined,
           tax_amount: form.tax_amount !== '' ? Math.round(Number(form.tax_amount)) : undefined,
           description: form.description || undefined,
         },
@@ -1052,12 +1069,24 @@ function InvoiceDetailDialog({
   onClose: () => void;
 }) {
   const d = invoice ? detailsOf(invoice) : {};
-  const payments = (d.payments ?? []) as { amount?: number; paid_at?: string; payment_method?: string; reference?: string; paid_by?: string; note?: string }[];
+  const payments = (d.payments ?? []) as {
+    amount?: number;
+    paid_at?: string;
+    payment_method?: string;
+    reference?: string;
+    paid_by?: string;
+    note?: string;
+  }[];
   const fileKey = d.file_key ? String(d.file_key) : '';
-  const fileUrl = useInvoiceFileUrl(invoice?.id ?? '', { query: { enabled: !!invoice?.id && !!fileKey } });
+  const fileUrl = useInvoiceFileUrl(invoice?.id ?? '', {
+    query: { enabled: !!invoice?.id && !!fileKey },
+  });
   const upload = useUploadInvoiceFile();
   const fileRef = useRef<HTMLInputElement>(null);
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'finance:write',
+  );
   return (
     <FormDialog
       open={!!invoice}
@@ -1083,7 +1112,9 @@ function InvoiceDetailDialog({
             <DetailRow label="Số tiền">{fmtMoney(invoice.amount)}</DetailRow>
             <DetailRow label="Đã thực chi">{fmtMoney(invoice.paid_amount)}</DetailRow>
             <DetailRow label="Còn phải chi">
-              <span className={(invoice.outstanding ?? 0) > 0 ? 'font-semibold text-amber-700' : ''}>
+              <span
+                className={(invoice.outstanding ?? 0) > 0 ? 'font-semibold text-amber-700' : ''}
+              >
                 {fmtMoney(invoice.outstanding)}
               </span>
             </DetailRow>
@@ -1171,7 +1202,13 @@ function InvoiceDetailDialog({
 }
 
 export function InvoicesPage() {
-  const list = useServerList<{ kind?: string; status?: string; vehicle_id?: string; from?: string; to?: string }>({
+  const list = useServerList<{
+    kind?: string;
+    status?: string;
+    vehicle_id?: string;
+    from?: string;
+    to?: string;
+  }>({
     perPage: 10,
     sort: 'created_at',
     order: 'desc',
@@ -1206,9 +1243,7 @@ export function InvoicesPage() {
         return (
           <span>
             <b>{String(d.invoice_no ?? '—')}</b>
-            <span className="block text-xs text-muted-foreground">
-              {String(d.supplier ?? '')}
-            </span>
+            <span className="block text-xs text-muted-foreground">{String(d.supplier ?? '')}</span>
           </span>
         );
       },
@@ -1243,7 +1278,7 @@ export function InvoicesPage() {
             <>
               <Button
                 variant="outline"
-               
+
                 disabled={approve.isPending}
                 onClick={async () => {
                   if (!r.id) return;
@@ -1287,7 +1322,7 @@ export function InvoicesPage() {
           {canExport && (
             <Button
               variant="outline"
-             
+
               onClick={async () => {
                 try {
                   const csv = await exportInvoices({
@@ -1511,10 +1546,7 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
           </Select>
         </Field>
         <Field label="Giáo viên" required>
-          <Select
-            value={form.instructor_id}
-            onChange={(e) => set('instructor_id', e.target.value)}
-          >
+          <Select value={form.instructor_id} onChange={(e) => set('instructor_id', e.target.value)}>
             <option value="">— Chọn GV —</option>
             {(instructors.data?.data ?? []).map((i) => (
               <option key={i.id} value={i.id}>
@@ -1599,13 +1631,27 @@ function YardCreateDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function YardDetailDialog({ booking, onClose }: { booking: YardBookingView | null; onClose: () => void }) {
-  const q = useGetYardBooking(booking?.schedule_id ?? '', { query: { enabled: !!booking?.schedule_id } });
+function YardDetailDialog({
+  booking,
+  onClose,
+}: {
+  booking: YardBookingView | null;
+  onClose: () => void;
+}) {
+  const q = useGetYardBooking(booking?.schedule_id ?? '', {
+    query: { enabled: !!booking?.schedule_id },
+  });
   const view = q.data?.data ?? booking;
   const collect = useCollectYardFee();
   const remit = useRemitYardFee();
-  const [payingPart, setPayingPart] = useState<{ p: YardParticipantView; mode: 'collect' | 'remit' } | null>(null);
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
+  const [payingPart, setPayingPart] = useState<{
+    p: YardParticipantView;
+    mode: 'collect' | 'remit';
+  } | null>(null);
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'finance:write',
+  );
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: getListYardBookingsQueryKey() });
     void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/practice-yard/summary'] });
@@ -1663,7 +1709,7 @@ function YardDetailDialog({ booking, onClose }: { booking: YardBookingView | nul
                     {(p.student_debt ?? 0) > 0 && (
                       <Button
                         variant="outline"
-                       
+
                         onClick={() => setPayingPart({ p, mode: 'collect' })}
                       >
                         Thu hộ
@@ -1672,7 +1718,7 @@ function YardDetailDialog({ booking, onClose }: { booking: YardBookingView | nul
                     {(p.instructor_debt ?? 0) > 0 && (
                       <Button
                         variant="outline"
-                       
+
                         onClick={() => setPayingPart({ p, mode: 'remit' })}
                       >
                         Nộp TT
@@ -1721,7 +1767,12 @@ function YardDetailDialog({ booking, onClose }: { booking: YardBookingView | nul
 }
 
 export function YardBookingsPage() {
-  const list = useServerList<{ course_id?: string; instructor_id?: string; from?: string; to?: string }>({
+  const list = useServerList<{
+    course_id?: string;
+    instructor_id?: string;
+    from?: string;
+    to?: string;
+  }>({
     perPage: 10,
   });
   const query = useListYardBookings(list.params);

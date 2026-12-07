@@ -192,7 +192,7 @@ export default function LoginPage() {
               {login.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </Button>
           </form>
-          {canPreviewAdmin(!!appConfig.apiBaseUrl, appConfig.adminDemo) && (
+          {canPreviewAdmin(appConfig.adminDemo) && (
             <div className="mt-4">
               <Button
                 asChild

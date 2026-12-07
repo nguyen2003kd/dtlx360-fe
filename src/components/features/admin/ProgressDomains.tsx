@@ -1,6 +1,6 @@
 import type { DomainStatus, ProgressViewDomains } from '@/api/models';
 import { StatusBadge } from './common';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { DOMAIN_ORDER, domainLabel } from './format';
 
 const STATE_META: Record<string, { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }> = {
@@ -53,7 +53,10 @@ export function DomainsTable({ domains }: { domains?: ProgressViewDomains }) {
           const d = domains[k];
           const missing =
             d.missing_km || d.missing_hours
-              ? [d.missing_hours ? `${d.missing_hours}h` : '', d.missing_km ? `${d.missing_km} km` : '']
+              ? [
+                  d.missing_hours ? `${d.missing_hours}h` : '',
+                  d.missing_km ? `${d.missing_km} km` : '',
+                ]
                   .filter(Boolean)
                   .join(' + ')
               : '—';

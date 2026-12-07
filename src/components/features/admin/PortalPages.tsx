@@ -21,10 +21,7 @@ import { useListDocuments, downloadDocument } from '@/api/endpoints/documents/do
 import { useListEnrollments, useSetSatisfaction } from '@/api/endpoints/enrollments/enrollments';
 import { useExamHistory } from '@/api/endpoints/examination/examination';
 import { useListCourses } from '@/api/endpoints/courses/courses';
-import {
-  useCreateYardBooking,
-  useListYardBookings,
-} from '@/api/endpoints/finance/finance';
+import { useCreateYardBooking, useListYardBookings } from '@/api/endpoints/finance/finance';
 import { hasPermission } from '@/auth/permissions';
 import type {
   Document,
@@ -96,8 +93,8 @@ function SimpleTable({
 /* ================= INVESTOR — Nhóm của tôi ================= */
 
 export function MyGroupPage() {
-  const user = useAuthStore((s) => s.user);
-  const invId = user?.linked_entity_id ?? '';
+  const user = useAuthStore((s) => s.session?.user);
+  const invId = user?.linkedEntityId ?? '';
   const overview = useGetInvestorOverview(invId, { query: { enabled: !!invId } });
   const vehicles = useListInvestorVehicles(invId, undefined, { query: { enabled: !!invId } });
   const instructors = useListInvestorInstructors(invId, undefined, { query: { enabled: !!invId } });
@@ -108,6 +105,15 @@ export function MyGroupPage() {
   if (!invId) {
     return <EmptyState title="Tài khoản chưa liên kết nhà đầu tư" />;
   }
+  if (overview.isPending || vehicles.isPending || instructors.isPending || me.isPending)
+    return <Loading />;
+  const failed = [overview, vehicles, instructors, me].find((query) => query.isError);
+  if (failed)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {getErrorMessage(failed.error)}
+      </p>
+    );
   return (
     <div className="space-y-5">
       <Section title={`Nhóm của tôi — ${o?.code ?? ''} ${o?.full_name ?? ''}`}>
@@ -224,7 +230,8 @@ function ScheduleRows({ items }: { items: Schedule[] }) {
         [
           {
             h: 'Thời gian',
-            c: (s: Schedule) => `${fmtDateTime(s.start_at)}${s.end_at ? ` → ${fmtDateTime(s.end_at)}` : ''}`,
+            c: (s: Schedule) =>
+              `${fmtDateTime(s.start_at)}${s.end_at ? ` → ${fmtDateTime(s.end_at)}` : ''}`,
           },
           {
             h: 'Loại',
@@ -271,7 +278,7 @@ function DocRows({ docs }: { docs: Document[] }) {
 /** Đăng ký giờ tập sân trong phạm vi GV — instructor_id = chính mình,
  * khóa lấy từ lịch dạy (GV không có course:read), HV theo scope. */
 function TeacherYardSection() {
-  const user = useAuthStore((s) => s.user);
+  const user = useAuthStore((s) => s.session?.user);
   const schedules = useListSchedules({ per_page: 100 });
   const bookings = useListYardBookings({ per_page: 10 });
   const create = useCreateYardBooking();
@@ -300,7 +307,7 @@ function TeacherYardSection() {
     });
   const submit = async () => {
     const h = Number(hours);
-    if (!courseId || !date || !enrollIds.size || !user?.linked_entity_id) {
+    if (!courseId || !date || !enrollIds.size || !user?.linkedEntityId) {
       toast.error('Chọn khóa, ngày và ít nhất 1 học viên');
       return;
     }
@@ -308,7 +315,7 @@ function TeacherYardSection() {
       await create.mutateAsync({
         data: {
           course_id: courseId,
-          instructor_id: user.linked_entity_id,
+          instructor_id: user.linkedEntityId,
           date,
           shift: shift as 'SANG',
           hours: h,
@@ -551,7 +558,8 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
               {a.exam_parts ? ` · phần: ${a.exam_parts}` : ''}
             </span>
             <span>
-              Lệ phí {fmtMoney(a.fee_amount)} · còn {fmtMoney((a.fee_amount ?? 0) - (a.fee_paid ?? 0))}
+              Lệ phí {fmtMoney(a.fee_amount)} · còn{' '}
+              {fmtMoney((a.fee_amount ?? 0) - (a.fee_paid ?? 0))}
             </span>
           </div>
         ))}
@@ -560,7 +568,9 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
       <div className="flex flex-wrap items-center gap-3 border-t pt-3 text-sm">
         <span>
           Đánh giá mức độ hài lòng:{' '}
-          <strong>{e.satisfaction_score != null ? `${e.satisfaction_score}/5` : 'chưa đánh giá'}</strong>
+          <strong>
+            {e.satisfaction_score != null ? `${e.satisfaction_score}/5` : 'chưa đánh giá'}
+          </strong>
         </span>
         <Button
           variant="outline"
@@ -576,8 +586,7 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Luyện thi trên trang công cộng — kết quả làm đề không cộng vào giờ học lý thuyết chính
-        thức.
+        Luyện thi trên trang công cộng — kết quả làm đề không cộng vào giờ học lý thuyết chính thức.
       </p>
 
       <FormDialog
@@ -627,7 +636,7 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
 }
 
 export function MyLearningPage() {
-  const user = useAuthStore((s) => s.user);
+  const user = useAuthStore((s) => s.session?.user);
   const me = useDashboardMe();
   const dash = me.data?.data as StudentDashboard | undefined;
   const enrollments = useListEnrollments({ per_page: 20, sort: 'created_at' });
@@ -643,7 +652,7 @@ export function MyLearningPage() {
 
   return (
     <div className="space-y-5">
-      <Section title={`Học viên — ${user?.full_name ?? user?.username ?? ''}`}>
+      <Section title={`Học viên — ${user?.name ?? user?.username ?? ''}`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Tile label="Khóa đang học" value={String(dash?.enrollments ?? 0)} />
           <Tile

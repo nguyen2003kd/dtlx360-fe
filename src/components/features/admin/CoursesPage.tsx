@@ -57,7 +57,7 @@ import type {
   TrainingPlanStage,
   UpdateCourseRequest,
 } from '@/api/models';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { DetailRow, StatusBadge } from './common';
 import { DomainCell } from './ProgressDomains';
 import { DOMAIN_ORDER, domainLabel, fmtDate } from './format';
@@ -106,10 +106,10 @@ const formSchema = z
     target_students: z.string(),
     status: z.enum(['OPEN', 'CLOSED']),
   })
-  .refine(
-    (v) => !v.start_date || !v.end_date || v.end_date >= v.start_date,
-    { path: ['end_date'], message: 'Ngày bế giảng phải sau ngày khai giảng' },
-  );
+  .refine((v) => !v.start_date || !v.end_date || v.end_date >= v.start_date, {
+    path: ['end_date'],
+    message: 'Ngày bế giảng phải sau ngày khai giảng',
+  });
 type FormValues = z.infer<typeof formSchema>;
 
 /** License-class options = các hạng đã cấu hình trong `training.programs`. */
@@ -330,7 +330,10 @@ function PlanTab({ course }: { course: Course }) {
     query: { enabled: wantDraft, staleTime: 0, retry: false },
   });
   const [edited, setEdited] = useState<TrainingPlanStage[] | null>(null);
-  const canManage = hasPermission(useAuthStore((s) => s.permissions), 'course:manage');
+  const canManage = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'course:manage',
+  );
 
   const draftData = draft.data?.data;
   const stages = edited ?? course.training_plan?.stages ?? [];
@@ -357,8 +360,8 @@ function PlanTab({ course }: { course: Course }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Kế hoạch lưu trong <code>training_plan</code>; sinh nháp đọc{' '}
-          <code>program_snapshot</code> — không ghi cho đến khi bạn bấm Lưu.
+          Kế hoạch lưu trong <code>training_plan</code>; sinh nháp đọc <code>program_snapshot</code>{' '}
+          — không ghi cho đến khi bạn bấm Lưu.
         </p>
         <Can permission="course:manage">
           <Button
@@ -444,9 +447,7 @@ function PlanTab({ course }: { course: Course }) {
                                   ? {
                                       ...x,
                                       [k]:
-                                        e.target.value === ''
-                                          ? undefined
-                                          : Number(e.target.value),
+                                        e.target.value === '' ? undefined : Number(e.target.value),
                                     }
                                   : x,
                               ),
@@ -530,9 +531,7 @@ export function QuotaTab({ course }: { course: Course }) {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="font-medium">
-                      {r.investor_code || r.investor_id}
-                    </td>
+                    <td className="font-medium">{r.investor_code || r.investor_id}</td>
                     <td>{r.points}</td>
                     <td>{r.prev_remainder}</td>
                     <td>{r.allocated_slots}</td>
@@ -573,15 +572,14 @@ export function QuotaTab({ course }: { course: Course }) {
               {p.coefficients_configured ? <b>{p.total_points_value ?? 0}</b> : '—'}
             </span>
             <span>
-              Trần Sở cấp:{' '}
-              {p.dept_max_quota != null ? <b>{p.dept_max_quota}</b> : 'Chưa cấu hình'}
+              Trần Sở cấp: {p.dept_max_quota != null ? <b>{p.dept_max_quota}</b> : 'Chưa cấu hình'}
             </span>
           </div>
           {!p.coefficients_configured && (
             <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
               Chưa cấu hình hệ số lưu lượng cho hạng <b>{course.license_class}</b> trong{' '}
-              <code>quota.config</code> — hệ thống KHÔNG tự giả lập hệ số. Phân bổ chỉ tiêu vẫn
-              tính theo điểm đủ điều kiện; đối chiếu lưu lượng Sở chờ G1.
+              <code>quota.config</code> — hệ thống KHÔNG tự giả lập hệ số. Phân bổ chỉ tiêu vẫn tính
+              theo điểm đủ điều kiện; đối chiếu lưu lượng Sở chờ G1.
             </p>
           )}
           {p.exceeds_dept_quota && (
@@ -734,18 +732,13 @@ function Report1Tab({ course }: { course: Course }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <StatusBadge
-            label={badge?.label ?? 'Chưa lập'}
-            tone={badge?.tone ?? 'muted'}
-          />
+          <StatusBadge label={badge?.label ?? 'Chưa lập'} tone={badge?.tone ?? 'muted'} />
           {d.submitted_at && (
             <span className="text-muted-foreground">
               Nộp lúc {new Date(d.submitted_at).toLocaleString('vi-VN')}
             </span>
           )}
-          {d.exceeds_target && (
-            <StatusBadge label="Vượt chỉ tiêu khoá" tone="warn" />
-          )}
+          {d.exceeds_target && <StatusBadge label="Vượt chỉ tiêu khoá" tone="warn" />}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={onExport} disabled={exporting}>
@@ -770,8 +763,8 @@ function Report1Tab({ course }: { course: Course }) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Dữ liệu chuẩn bị cho mẫu 01/02/03 + sổ phân công — KHÔNG phải biểu mẫu chính thức của
-        Sở; "Ghi nhận đã gửi Sở" chỉ xác nhận thủ công, không kết nối hệ thống Sở.
+        Dữ liệu chuẩn bị cho mẫu 01/02/03 + sổ phân công — KHÔNG phải biểu mẫu chính thức của Sở;
+        "Ghi nhận đã gửi Sở" chỉ xác nhận thủ công, không kết nối hệ thống Sở.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -827,7 +820,8 @@ function Report1Tab({ course }: { course: Course }) {
                     <td>{r.submitted_slots}</td>
                     <td
                       className={cn(
-                        (r.enrolled ?? 0) > (r.allocated_slots ?? 0) && 'font-semibold text-red-600',
+                        (r.enrolled ?? 0) > (r.allocated_slots ?? 0) &&
+                          'font-semibold text-red-600',
                       )}
                     >
                       {r.enrolled}
@@ -875,10 +869,7 @@ function Report1Tab({ course }: { course: Course }) {
                       <StatusBadge label="Đủ" tone="good" />
                     ) : (
                       <span title={(s.missing ?? []).join(', ')}>
-                        <StatusBadge
-                          label={`Thiếu ${s.missing?.length ?? 0}`}
-                          tone="warn"
-                        />
+                        <StatusBadge label={`Thiếu ${s.missing?.length ?? 0}`} tone="warn" />
                       </span>
                     )}
                   </td>
@@ -991,7 +982,10 @@ function ProgressTab({ course }: { course: Course }) {
                       <div className="space-y-0.5">
                         <StatusBadge label="Chưa đủ" tone="warn" />
                         <p className="text-xs text-muted-foreground">
-                          {[...(v.missing ?? []), ...(v.config_missing ?? []).map((k) => `${k} (chưa cấu hình)`)]
+                          {[
+                            ...(v.missing ?? []),
+                            ...(v.config_missing ?? []).map((k) => `${k} (chưa cấu hình)`),
+                          ]
                             .map(domainLabel)
                             .join(', ')}
                         </p>
@@ -1135,8 +1129,8 @@ function ImportsTab({ course }: { course: Course }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Luồng preview → confirm trong transaction; import lại cùng file không cộng dồn (dedup
-        key). Mapping cột theo template nội bộ — file mẫu chính thức (LMS/BA GPS/C08) vẫn PENDING.
+        Luồng preview → confirm trong transaction; import lại cùng file không cộng dồn (dedup key).
+        Mapping cột theo template nội bộ — file mẫu chính thức (LMS/BA GPS/C08) vẫn PENDING.
       </p>
       <ImportCard
         title="Import lý thuyết trực tuyến"
@@ -1233,11 +1227,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
             )}
           </DetailRow>
           <DetailRow label="Lưu lượng">
-            {c.quota_locked ? (
-              <StatusBadge label="Đã chốt" tone="good" />
-            ) : (
-              'Chưa chốt'
-            )}
+            {c.quota_locked ? <StatusBadge label="Đã chốt" tone="good" /> : 'Chưa chốt'}
           </DetailRow>
           <h3 className="mb-2 mt-4 text-sm font-semibold">
             Định mức snapshot (read-only — đóng băng lúc tạo)
@@ -1251,8 +1241,8 @@ function CourseDetail({ courseId }: { courseId: string }) {
             ))}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Giá trị 0 ≠ không áp dụng; “Chưa cấu hình” = trường không có trong snapshot — thiếu
-            định mức không đồng nghĩa đã đạt yêu cầu.
+            Giá trị 0 ≠ không áp dụng; “Chưa cấu hình” = trường không có trong snapshot — thiếu định
+            mức không đồng nghĩa đã đạt yêu cầu.
           </p>
         </div>
       )}
@@ -1444,9 +1434,7 @@ export default function CoursesPage() {
             </Select>
             <Select
               value={list.filters.quota_locked ?? ''}
-              onChange={(e) =>
-                list.setFilter('quota_locked', e.target.value || undefined)
-              }
+              onChange={(e) => list.setFilter('quota_locked', e.target.value || undefined)}
               aria-label="Lọc chốt lưu lượng"
               className="w-40"
             >

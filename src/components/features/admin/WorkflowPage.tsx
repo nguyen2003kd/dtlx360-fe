@@ -4,7 +4,7 @@ import { Field, Select } from '@/components/shared/Field';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { getErrorMessage } from '@/utils/error';
 import { useGetCourseStats, useListCourses } from '@/api/endpoints/courses/courses';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 
 const STEP_LABELS = [
   'Tiếp nhận hồ sơ',

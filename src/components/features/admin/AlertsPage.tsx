@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { adminPagePath } from '@/configs/app-routes';
 import { getErrorMessage } from '@/utils/error';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { useGetResourceAlerts, useListStudentAlerts } from '@/api/endpoints/alerts/alerts';
 import type { InstructorAlert, VehicleAlert } from '@/api/models';
 import { StatusBadge } from './common';
@@ -203,8 +203,8 @@ function StudentAlertsSection() {
         <div>
           <h2 className="text-xl font-semibold">Cảnh báo học viên</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Nhóm cảnh báo theo dữ liệu thực tế — không suy diễn trạng thái vắng thi/bảo lưu khi
-            chưa có nguồn dữ liệu.
+            Nhóm cảnh báo theo dữ liệu thực tế — không suy diễn trạng thái vắng thi/bảo lưu khi chưa
+            có nguồn dữ liệu.
           </p>
         </div>
       </header>

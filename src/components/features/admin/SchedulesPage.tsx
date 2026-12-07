@@ -11,7 +11,7 @@ import { Can } from '@/auth/PermissionGuard';
 import { useServerList } from '@/hooks/use-server-list';
 import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import {
   exportSchedules,
   useConfirmPlan,
@@ -295,9 +295,7 @@ function PlanGeneratorDialog({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <StatusBadge label={`${draft.eligible ?? 0} HV đủ điều kiện`} tone="good" />
-              {draft.config_note && (
-                <StatusBadge label={draft.config_note} tone="warn" />
-              )}
+              {draft.config_note && <StatusBadge label={draft.config_note} tone="warn" />}
               <span className="text-xs text-muted-foreground">
                 Sinh lúc {fmtDateTime(draft.generated_at)}
               </span>
@@ -392,10 +390,7 @@ function ParticipantsDialog({
     { course_id: schedule?.course_id, per_page: 200 },
     { query: { enabled: !!schedule?.course_id } },
   );
-  const students = useListStudents(
-    { per_page: 500 },
-    { query: { enabled: !!schedule } },
-  );
+  const students = useListStudents({ per_page: 500 }, { query: { enabled: !!schedule } });
   const codeOf = useMemo(() => {
     const stu = new Map<string, string>();
     for (const s of students.data?.data ?? [])
@@ -544,12 +539,12 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
     {
       id: 'instructor',
       header: 'Giáo viên',
-      cell: (s) => (s.instructor_id ? instructorName.get(s.instructor_id) ?? '—' : '—'),
+      cell: (s) => (s.instructor_id ? (instructorName.get(s.instructor_id) ?? '—') : '—'),
     },
     {
       id: 'vehicle',
       header: 'Xe',
-      cell: (s) => (s.vehicle_id ? vehicleName.get(s.vehicle_id) ?? '—' : '—'),
+      cell: (s) => (s.vehicle_id ? (vehicleName.get(s.vehicle_id) ?? '—') : '—'),
     },
     {
       id: 'count',

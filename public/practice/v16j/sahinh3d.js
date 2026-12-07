@@ -1365,7 +1365,9 @@
         if (A) AU.ctx = new A();
       }
       if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume();
-    } catch (e) {}
+    } catch {
+      // Audio is optional when the browser blocks or lacks Web Audio.
+    }
     return AU.ctx;
   }
   function tone(f, t0, d, type, g) {
@@ -1383,7 +1385,9 @@
       o.connect(v).connect(c.destination);
       o.start(s);
       o.stop(s + d + 0.05);
-    } catch (e) {}
+    } catch {
+      // An unavailable audio cue must not interrupt the simulation.
+    }
   }
   const SND = {
     bb() {
@@ -1429,7 +1433,9 @@
       let sv = '';
       try {
         sv = localStorage.getItem('reader_voice') || '';
-      } catch (e) {}
+      } catch {
+        // Keep the default voice when browser storage is unavailable.
+      }
       VIV.v =
         vv.find((x) => x.name === sv) ||
         vv.find(
@@ -1447,7 +1453,9 @@
         null;
       VIV.ok = !!VIV.v;
       document.querySelectorAll('.vn-voice-note').forEach((e) => (e.hidden = VIV.ok));
-    } catch (e) {}
+    } catch {
+      // Voice discovery is optional; retain the current fallback.
+    }
   }
   try {
     if ('speechSynthesis' in window) {
@@ -1459,7 +1467,9 @@
         document.querySelectorAll('.vn-voice-note').forEach((e) => (e.hidden = VIV.ok));
       }, 1500);
     }
-  } catch (e) {}
+  } catch {
+    // Continue without voice setup on unsupported browsers.
+  }
   /* Đọc trọn câu, không cắt; sau mỗi câu nghỉ 2 giây rồi mới cho chuyển nội dung */
   const SPK = (window.SPK =
     window.SPK ||
@@ -1470,11 +1480,13 @@
         gap: 2000,
         cur: null,
         busy() {
-          if (!window.SAHINH3D_VI || !SAHINH3D_VI.ok) return false;
+          if (!window.SAHINH3D_VI || !window.SAHINH3D_VI.ok) return false;
           let sp = false;
           try {
             sp = speechSynthesis.speaking || speechSynthesis.pending;
-          } catch (e) {}
+          } catch {
+            // Treat unavailable speech status as idle.
+          }
           if (sp || K.on) return true;
           return performance.now() - K.end < K.gap;
         },
@@ -1483,7 +1495,9 @@
           K.end = 0;
           try {
             speechSynthesis.cancel();
-          } catch (e) {}
+          } catch {
+            // Speech cancellation is best effort.
+          }
         },
         say(t, force) {
           const V = window.SAHINH3D_VI;
@@ -1511,12 +1525,14 @@
                 let sp = false;
                 try {
                   sp = speechSynthesis.speaking;
-                } catch (e) {}
+                } catch {
+                  // Use the existing timeout fallback when speech status is unavailable.
+                }
                 if (!sp) done();
               }
             }, est);
             speechSynthesis.speak(u);
-          } catch (e) {
+          } catch {
             K.on = false;
           }
         },
@@ -1595,8 +1611,7 @@
         [e, f],
       ].forEach(([p, q]) => {
         const dx = q[0] - p[0],
-          dy = q[1] - p[1],
-          l = Math.hypot(dx, dy) || 1;
+          dy = q[1] - p[1];
         c.save();
         c.translate(X(p[0]), Y(p[1]));
         c.rotate(Math.atan2(dx, dy));
@@ -1932,7 +1947,9 @@
           this.rate = +b.dataset.r;
           try {
             this.vid.playbackRate = this.rate;
-          } catch (e) {}
+          } catch {
+            // Retain the selected UI speed if media playback rate is unavailable.
+          }
           root.querySelectorAll('[data-r]').forEach((x) => x.setAttribute('aria-pressed', x === b));
         }),
     );
@@ -1941,7 +1958,9 @@
       if (!AU.on)
         try {
           speechSynthesis.cancel();
-        } catch (x) {}
+        } catch {
+          // Continue with audio disabled if speech cancellation fails.
+        }
     };
     this.vid = q('.v3-vid');
     const vd = this.vid;
@@ -1994,7 +2013,9 @@
         else if (st.webkitRequestFullscreen) st.webkitRequestFullscreen();
         else if (this.vm && this.vid.webkitEnterFullscreen) this.vid.webkitEnterFullscreen();
         else if (this.o.webkitEnterFullscreen) this.o.webkitEnterFullscreen();
-      } catch (e) {}
+      } catch {
+        // Remain in the current view when fullscreen is unavailable.
+      }
     };
     q('.again').onclick = () => {
       this.seek(0);
@@ -2031,7 +2052,9 @@
               this.spkHold = true;
               try {
                 vd.pause();
-              } catch (e) {}
+              } catch {
+                // Continue using the existing speech hold logic if pause fails.
+              }
             }
             nt = this.t;
           } else if (this.spkHold && !SPK.busy()) {
@@ -2077,7 +2100,9 @@
           const pr = this.vid.play();
           if (pr && pr.catch) pr.catch(() => {});
         } else this.vid.pause();
-      } catch (e) {}
+      } catch {
+        // Keep the playback controls usable if the media operation fails.
+      }
     }
     const pb = this.q('.pb');
     pb.innerHTML = p
@@ -2139,7 +2164,9 @@
       this.root
         .querySelectorAll('.vn-voice-note')
         .forEach((e) => (e.hidden = VIV.ok || !VIV.checked));
-    } catch (e) {}
+    } catch {
+      // Voice notices are optional UI.
+    }
     this.i = i;
     this.v = v;
     const C = CLIPS[i];
@@ -2152,18 +2179,24 @@
     vd.hidden = !this.vm;
     try {
       vd.pause();
-    } catch (e) {}
+    } catch {
+      // Continue loading the next clip even if pause fails.
+    }
     if (this.vm) {
       vd.src = this.vbase() + 'bai' + C.n + '.mp4';
       vd.playbackRate = this.rate;
       try {
         vd.load();
-      } catch (e) {}
+      } catch {
+        // The media element may reject loading; keep the existing fallback.
+      }
     } else {
       vd.removeAttribute('src');
       try {
         vd.load();
-      } catch (e) {}
+      } catch {
+        // Continue canvas playback if the media element cannot reload.
+      }
     }
     this.vend(false);
     if (!this.cache[i]) this.cache[i] = buildTex(this.S);
@@ -2211,12 +2244,16 @@
       t = Math.max(0, Math.min(this.dur(), t));
       try {
         this.vid.currentTime = t;
-      } catch (e) {}
+      } catch {
+        // Keep the requested simulation position if media seeking fails.
+      }
       this.t = t;
       this.vend(false);
       try {
         speechSynthesis.cancel();
-      } catch (e) {}
+      } catch {
+        // Speech cancellation is best effort during seeking.
+      }
       this.hudV();
       return;
     }
@@ -2224,7 +2261,9 @@
     this.camH = null;
     try {
       speechSynthesis.cancel();
-    } catch (e) {}
+    } catch {
+      // Speech cancellation is best effort during seeking.
+    }
     this.q('.v3-big').hidden = this.play || this.t >= this.S.dur - 3.6;
     this.draw();
   };
@@ -2529,7 +2568,8 @@
     for (let y = y0; y <= y1; y += 0.5) {
       const px = X(y),
         py = Y(hy(y));
-      y === y0 ? x.moveTo(px, py) : x.lineTo(px, py);
+      if (y === y0) x.moveTo(px, py);
+      else x.lineTo(px, py);
     }
     x.stroke();
     x.strokeStyle = '#fff';
@@ -2718,7 +2758,6 @@
       L = (st.sig === 'L' || st.sig === 'H') && blink,
       R = (st.sig === 'R' || st.sig === 'H') && blink,
       brake = p.v < 0.05 || p.decel;
-    const roll = p.d * 3.1;
     [
       [-0.84, 1.35],
       [0.84, 1.35],

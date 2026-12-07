@@ -13,10 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -29,7 +26,7 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
@@ -47,15 +44,12 @@ import type {
   VehicleCreateRequest,
   VehicleListResponse,
   VehicleResponse,
-  VehicleUpdateRequest
+  VehicleUpdateRequest,
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
 
 /**
  * Search theo plate_number/permit_no/dat_imei; lọc `status`,
@@ -66,94 +60,121 @@ _Trạng thái: đã triển khai._
  * @summary Danh sách xe tập lái
  */
 export const listVehicles = (
-    params?: ListVehiclesParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ListVehiclesParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<VehicleListResponse>(
-      {url: `/api/v1/vehicles`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<VehicleListResponse>(
+    { url: `/api/v1/vehicles`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getListVehiclesQueryKey = (params?: ListVehiclesParams) => {
+  return [`/api/v1/vehicles`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getListVehiclesQueryKey = (params?: ListVehiclesParams,) => {
-    return [
-    `/api/v1/vehicles`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof listVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListVehiclesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListVehiclesQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getListVehiclesQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listVehicles>>> = ({ signal }) =>
+    listVehicles(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listVehicles>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVehicles>>> = ({ signal }) => listVehicles(params, requestOptions, signal);
+export type ListVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof listVehicles>>>;
+export type ListVehiclesQueryError = UnauthorizedResponse | ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof listVehicles>>>
-export type ListVehiclesQueryError = UnauthorizedResponse | ForbiddenResponse
-
-
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params: undefined |  ListVehiclesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> & Pick<
+export function useListVehicles<
+  TData = Awaited<ReturnType<typeof listVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params: undefined | ListVehiclesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVehicles>>,
           TError,
           Awaited<ReturnType<typeof listVehicles>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListVehicles<
+  TData = Awaited<ReturnType<typeof listVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVehicles>>,
           TError,
           Awaited<ReturnType<typeof listVehicles>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListVehicles<
+  TData = Awaited<ReturnType<typeof listVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách xe tập lái
  */
 
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListVehicles<
+  TData = Awaited<ReturnType<typeof listVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListVehiclesQueryOptions(params, options);
 
-  const queryOptions = getListVehiclesQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * `plate_number` unique (409 khi trùng). ownership INVESTOR
@@ -164,158 +185,210 @@ _Trạng thái: đã triển khai._
  * @summary Thêm xe tập lái
  */
 export const createVehicle = (
-    vehicleCreateRequest: VehicleCreateRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  vehicleCreateRequest: VehicleCreateRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<VehicleResponse>(
-      {url: `/api/v1/vehicles`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: vehicleCreateRequest, signal
+  return customInstance<VehicleResponse>(
+    {
+      url: `/api/v1/vehicles`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: vehicleCreateRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getCreateVehicleMutationOptions = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createVehicle>>,
+    TError,
+    { data: VehicleCreateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createVehicle>>,
+  TError,
+  { data: VehicleCreateRequest },
+  TContext
+> => {
+  const mutationKey = ['createVehicle'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getCreateVehicleMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,{data: VehicleCreateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,{data: VehicleCreateRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createVehicle>>,
+    { data: VehicleCreateRequest }
+  > = (props) => {
+    const { data } = props ?? {};
 
-const mutationKey = ['createVehicle'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return createVehicle(data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type CreateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof createVehicle>>>;
+export type CreateVehicleMutationBody = VehicleCreateRequest;
+export type CreateVehicleMutationError =
+  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVehicle>>, {data: VehicleCreateRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  createVehicle(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof createVehicle>>>
-    export type CreateVehicleMutationBody = VehicleCreateRequest
-    export type CreateVehicleMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Thêm xe tập lái
  */
-export const useCreateVehicle = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,{data: VehicleCreateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createVehicle>>,
-        TError,
-        {data: VehicleCreateRequest},
-        TContext
-      > => {
+export const useCreateVehicle = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createVehicle>>,
+      TError,
+      { data: VehicleCreateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createVehicle>>,
+  TError,
+  { data: VehicleCreateRequest },
+  TContext
+> => {
+  const mutationOptions = getCreateVehicleMutationOptions(options);
 
-      const mutationOptions = getCreateVehicleMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * _Trạng thái: đã triển khai._
  * @summary Chi tiết xe
  */
 export const getVehicle = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<VehicleResponse>(
-      {url: `/api/v1/vehicles/${id}`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<VehicleResponse>(
+    { url: `/api/v1/vehicles/${id}`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetVehicleQueryKey = (id?: string) => {
+  return [`/api/v1/vehicles/${id}`] as const;
+};
 
-
-export const getGetVehicleQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/vehicles/${id}`
-    ] as const;
-    }
-
-    
-export const getGetVehicleQueryOptions = <TData = Awaited<ReturnType<typeof getVehicle>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetVehicleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetVehicleQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetVehicleQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVehicle>>> = ({ signal }) =>
+    getVehicle(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVehicle>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVehicle>>> = ({ signal }) => getVehicle(id, requestOptions, signal);
+export type GetVehicleQueryResult = NonNullable<Awaited<ReturnType<typeof getVehicle>>>;
+export type GetVehicleQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetVehicleQueryResult = NonNullable<Awaited<ReturnType<typeof getVehicle>>>
-export type GetVehicleQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> & Pick<
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getVehicle>>,
           TError,
           Awaited<ReturnType<typeof getVehicle>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getVehicle>>,
           TError,
           Awaited<ReturnType<typeof getVehicle>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Chi tiết xe
  */
 
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetVehicleQueryOptions(id, options);
 
-  const queryOptions = getGetVehicleQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * PATCH một phần. **`inspection_step` không nằm trong schema
@@ -325,129 +398,179 @@ này** — bước xét xe chỉ đổi qua endpoint chuyên dụng.
  * @summary Cập nhật xe
  */
 export const updateVehicle = (
-    id: string,
-    vehicleUpdateRequest: VehicleUpdateRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<VehicleResponse>(
-      {url: `/api/v1/vehicles/${id}`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: vehicleUpdateRequest
+  id: string,
+  vehicleUpdateRequest: VehicleUpdateRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<VehicleResponse>(
+    {
+      url: `/api/v1/vehicles/${id}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: vehicleUpdateRequest,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getUpdateVehicleMutationOptions = <
+  TError =
+    | ValidationErrorResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateVehicle>>,
+    TError,
+    { id: string; data: VehicleUpdateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateVehicle>>,
+  TError,
+  { id: string; data: VehicleUpdateRequest },
+  TContext
+> => {
+  const mutationKey = ['updateVehicle'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getUpdateVehicleMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,{id: string;data: VehicleUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,{id: string;data: VehicleUpdateRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateVehicle>>,
+    { id: string; data: VehicleUpdateRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['updateVehicle'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return updateVehicle(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type UpdateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof updateVehicle>>>;
+export type UpdateVehicleMutationBody = VehicleUpdateRequest;
+export type UpdateVehicleMutationError =
+  | ValidationErrorResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | NotFoundResponse
+  | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVehicle>>, {id: string;data: VehicleUpdateRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  updateVehicle(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof updateVehicle>>>
-    export type UpdateVehicleMutationBody = VehicleUpdateRequest
-    export type UpdateVehicleMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Cập nhật xe
  */
-export const useUpdateVehicle = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,{id: string;data: VehicleUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateVehicle>>,
-        TError,
-        {id: string;data: VehicleUpdateRequest},
-        TContext
-      > => {
+export const useUpdateVehicle = <
+  TError =
+    | ValidationErrorResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateVehicle>>,
+      TError,
+      { id: string; data: VehicleUpdateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateVehicle>>,
+  TError,
+  { id: string; data: VehicleUpdateRequest },
+  TContext
+> => {
+  const mutationOptions = getUpdateVehicleMutationOptions(options);
 
-      const mutationOptions = getUpdateVehicleMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * _Trạng thái: đã triển khai._
  * @summary Xóa mềm xe
  */
-export const deleteVehicle = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<void>(
-      {url: `/api/v1/vehicles/${id}`, method: 'DELETE'
-    },
-      options);
-    }
-  
+export const deleteVehicle = (id: string, options?: SecondParameter<typeof customInstance>) => {
+  return customInstance<void>({ url: `/api/v1/vehicles/${id}`, method: 'DELETE' }, options);
+};
 
+export const getDeleteVehicleMutationOptions = <
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteVehicle>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteVehicle>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['deleteVehicle'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getDeleteVehicleMutationOptions = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVehicle>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteVehicle>>, TError,{id: string}, TContext> => {
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteVehicle>>, { id: string }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
 
-const mutationKey = ['deleteVehicle'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return deleteVehicle(id, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type DeleteVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteVehicle>>>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteVehicle>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+export type DeleteVehicleMutationError =
+  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-          return  deleteVehicle(id,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteVehicle>>>
-    
-    export type DeleteVehicleMutationError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-    /**
+/**
  * @summary Xóa mềm xe
  */
-export const useDeleteVehicle = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVehicle>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteVehicle>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
+export const useDeleteVehicle = <
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteVehicle>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteVehicle>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getDeleteVehicleMutationOptions(options);
 
-      const mutationOptions = getDeleteVehicleMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * Xuất toàn bộ xe trong Data Scope dưới dạng CSV (UTF-8) —
 "sao chép bảng"/in/xuất danh sách xe. Cùng bộ lọc với
 listVehicles (status, ownership_type, license_class,
@@ -457,94 +580,121 @@ _Trạng thái: đã triển khai (BC-01)._
  * @summary Xuất danh sách xe (CSV)
  */
 export const exportVehicles = (
-    params?: ExportVehiclesParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ExportVehiclesParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<string>(
-      {url: `/api/v1/vehicles/export`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<string>(
+    { url: `/api/v1/vehicles/export`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getExportVehiclesQueryKey = (params?: ExportVehiclesParams) => {
+  return [`/api/v1/vehicles/export`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getExportVehiclesQueryKey = (params?: ExportVehiclesParams,) => {
-    return [
-    `/api/v1/vehicles/export`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getExportVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof exportVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ExportVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getExportVehiclesQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ExportVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getExportVehiclesQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getExportVehiclesQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportVehicles>>> = ({ signal }) =>
+    exportVehicles(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportVehicles>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportVehicles>>> = ({ signal }) => exportVehicles(params, requestOptions, signal);
+export type ExportVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof exportVehicles>>>;
+export type ExportVehiclesQueryError = UnauthorizedResponse | ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ExportVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof exportVehicles>>>
-export type ExportVehiclesQueryError = UnauthorizedResponse | ForbiddenResponse
-
-
-export function useExportVehicles<TData = Awaited<ReturnType<typeof exportVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params: undefined |  ExportVehiclesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>> & Pick<
+export function useExportVehicles<
+  TData = Awaited<ReturnType<typeof exportVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params: undefined | ExportVehiclesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof exportVehicles>>,
           TError,
           Awaited<ReturnType<typeof exportVehicles>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExportVehicles<TData = Awaited<ReturnType<typeof exportVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ExportVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportVehicles<
+  TData = Awaited<ReturnType<typeof exportVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ExportVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof exportVehicles>>,
           TError,
           Awaited<ReturnType<typeof exportVehicles>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExportVehicles<TData = Awaited<ReturnType<typeof exportVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ExportVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportVehicles<
+  TData = Awaited<ReturnType<typeof exportVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ExportVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Xuất danh sách xe (CSV)
  */
 
-export function useExportVehicles<TData = Awaited<ReturnType<typeof exportVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ExportVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useExportVehicles<
+  TData = Awaited<ReturnType<typeof exportVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ExportVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportVehiclesQueryOptions(params, options);
 
-  const queryOptions = getExportVehiclesQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Quy trình xét xe 5 trạng thái theo tài liệu hướng dẫn
@@ -567,67 +717,92 @@ _Trạng thái: đã triển khai (BC-00/BC-01)._
  * @summary Chuyển trạng thái xét xe
  */
 export const moveInspectionStep = (
-    id: string,
-    inspectionTransitionRequest: InspectionTransitionRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<VehicleResponse>(
-      {url: `/api/v1/vehicles/${id}/inspection`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: inspectionTransitionRequest
+  id: string,
+  inspectionTransitionRequest: InspectionTransitionRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<VehicleResponse>(
+    {
+      url: `/api/v1/vehicles/${id}/inspection`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: inspectionTransitionRequest,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getMoveInspectionStepMutationOptions = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof moveInspectionStep>>,
+    TError,
+    { id: string; data: InspectionTransitionRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof moveInspectionStep>>,
+  TError,
+  { id: string; data: InspectionTransitionRequest },
+  TContext
+> => {
+  const mutationKey = ['moveInspectionStep'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getMoveInspectionStepMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveInspectionStep>>, TError,{id: string;data: InspectionTransitionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof moveInspectionStep>>, TError,{id: string;data: InspectionTransitionRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof moveInspectionStep>>,
+    { id: string; data: InspectionTransitionRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['moveInspectionStep'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return moveInspectionStep(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type MoveInspectionStepMutationResult = NonNullable<
+  Awaited<ReturnType<typeof moveInspectionStep>>
+>;
+export type MoveInspectionStepMutationBody = InspectionTransitionRequest;
+export type MoveInspectionStepMutationError =
+  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveInspectionStep>>, {id: string;data: InspectionTransitionRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  moveInspectionStep(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type MoveInspectionStepMutationResult = NonNullable<Awaited<ReturnType<typeof moveInspectionStep>>>
-    export type MoveInspectionStepMutationBody = InspectionTransitionRequest
-    export type MoveInspectionStepMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-    /**
+/**
  * @summary Chuyển trạng thái xét xe
  */
-export const useMoveInspectionStep = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveInspectionStep>>, TError,{id: string;data: InspectionTransitionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof moveInspectionStep>>,
-        TError,
-        {id: string;data: InspectionTransitionRequest},
-        TContext
-      > => {
+export const useMoveInspectionStep = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof moveInspectionStep>>,
+      TError,
+      { id: string; data: InspectionTransitionRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof moveInspectionStep>>,
+  TError,
+  { id: string; data: InspectionTransitionRequest },
+  TContext
+> => {
+  const mutationOptions = getMoveInspectionStepMutationOptions(options);
 
-      const mutationOptions = getMoveInspectionStepMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * Đọc trực tiếp từ financial_transactions (VEHICLE_INVOICE,
 ref_type=vehicle) — chi phí ghi MỘT lần trong sổ tài chính,
 view này không ghi trùng (BC-01 §7). Ngày, hạng mục (kind) và
@@ -638,93 +813,134 @@ _Trạng thái: đã triển khai (BC-01)._
  * @summary Lịch sử bảo dưỡng/sửa chữa của xe
  */
 export const getVehicleMaintenance = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<GetVehicleMaintenance200>(
-      {url: `/api/v1/vehicles/${id}/maintenance`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<GetVehicleMaintenance200>(
+    { url: `/api/v1/vehicles/${id}/maintenance`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetVehicleMaintenanceQueryKey = (id?: string) => {
+  return [`/api/v1/vehicles/${id}/maintenance`] as const;
+};
 
-
-export const getGetVehicleMaintenanceQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/vehicles/${id}/maintenance`
-    ] as const;
-    }
-
-    
-export const getGetVehicleMaintenanceQueryOptions = <TData = Awaited<ReturnType<typeof getVehicleMaintenance>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetVehicleMaintenanceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVehicleMaintenance>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetVehicleMaintenanceQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetVehicleMaintenanceQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVehicleMaintenance>>> = ({ signal }) =>
+    getVehicleMaintenance(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVehicleMaintenance>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVehicleMaintenance>>> = ({ signal }) => getVehicleMaintenance(id, requestOptions, signal);
+export type GetVehicleMaintenanceQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVehicleMaintenance>>
+>;
+export type GetVehicleMaintenanceQueryError =
+  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetVehicleMaintenanceQueryResult = NonNullable<Awaited<ReturnType<typeof getVehicleMaintenance>>>
-export type GetVehicleMaintenanceQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-
-export function useGetVehicleMaintenance<TData = Awaited<ReturnType<typeof getVehicleMaintenance>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>> & Pick<
+export function useGetVehicleMaintenance<
+  TData = Awaited<ReturnType<typeof getVehicleMaintenance>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getVehicleMaintenance>>,
           TError,
           Awaited<ReturnType<typeof getVehicleMaintenance>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetVehicleMaintenance<TData = Awaited<ReturnType<typeof getVehicleMaintenance>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetVehicleMaintenance<
+  TData = Awaited<ReturnType<typeof getVehicleMaintenance>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getVehicleMaintenance>>,
           TError,
           Awaited<ReturnType<typeof getVehicleMaintenance>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetVehicleMaintenance<TData = Awaited<ReturnType<typeof getVehicleMaintenance>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetVehicleMaintenance<
+  TData = Awaited<ReturnType<typeof getVehicleMaintenance>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Lịch sử bảo dưỡng/sửa chữa của xe
  */
 
-export function useGetVehicleMaintenance<TData = Awaited<ReturnType<typeof getVehicleMaintenance>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetVehicleMaintenance<
+  TData = Awaited<ReturnType<typeof getVehicleMaintenance>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getVehicleMaintenance>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetVehicleMaintenanceQueryOptions(id, options);
 
-  const queryOptions = getGetVehicleMaintenanceQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Multipart: `file` + `doc_type` (khóa trong
@@ -734,167 +950,234 @@ _Trạng thái: đã triển khai (cần MinIO được cấu hình)._
  * @summary Upload giấy tờ xe (MinIO)
  */
 export const uploadVehicleDocument = (
-    id: string,
-    uploadVehicleDocumentBody: UploadVehicleDocumentBody,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  uploadVehicleDocumentBody: UploadVehicleDocumentBody,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      const formData = new FormData();
-formData.append(`file`, uploadVehicleDocumentBody.file)
-formData.append(`doc_type`, uploadVehicleDocumentBody.doc_type)
+  const formData = new FormData();
+  formData.append(`file`, uploadVehicleDocumentBody.file);
+  formData.append(`doc_type`, uploadVehicleDocumentBody.doc_type);
 
-      return customInstance<VehicleResponse>(
-      {url: `/api/v1/vehicles/${id}/documents`, method: 'POST',
-      headers: {'Content-Type': 'multipart/form-data', },
-       data: formData, signal
+  return customInstance<VehicleResponse>(
+    {
+      url: `/api/v1/vehicles/${id}/documents`,
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      data: formData,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getUploadVehicleDocumentMutationOptions = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadVehicleDocument>>,
+    TError,
+    { id: string; data: UploadVehicleDocumentBody },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadVehicleDocument>>,
+  TError,
+  { id: string; data: UploadVehicleDocumentBody },
+  TContext
+> => {
+  const mutationKey = ['uploadVehicleDocument'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getUploadVehicleDocumentMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadVehicleDocument>>, TError,{id: string;data: UploadVehicleDocumentBody}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof uploadVehicleDocument>>, TError,{id: string;data: UploadVehicleDocumentBody}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadVehicleDocument>>,
+    { id: string; data: UploadVehicleDocumentBody }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['uploadVehicleDocument'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return uploadVehicleDocument(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type UploadVehicleDocumentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadVehicleDocument>>
+>;
+export type UploadVehicleDocumentMutationBody = UploadVehicleDocumentBody;
+export type UploadVehicleDocumentMutationError =
+  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadVehicleDocument>>, {id: string;data: UploadVehicleDocumentBody}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  uploadVehicleDocument(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UploadVehicleDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadVehicleDocument>>>
-    export type UploadVehicleDocumentMutationBody = UploadVehicleDocumentBody
-    export type UploadVehicleDocumentMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-    /**
+/**
  * @summary Upload giấy tờ xe (MinIO)
  */
-export const useUploadVehicleDocument = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadVehicleDocument>>, TError,{id: string;data: UploadVehicleDocumentBody}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof uploadVehicleDocument>>,
-        TError,
-        {id: string;data: UploadVehicleDocumentBody},
-        TContext
-      > => {
+export const useUploadVehicleDocument = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadVehicleDocument>>,
+      TError,
+      { id: string; data: UploadVehicleDocumentBody },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadVehicleDocument>>,
+  TError,
+  { id: string; data: UploadVehicleDocumentBody },
+  TContext
+> => {
+  const mutationOptions = getUploadVehicleDocumentMutationOptions(options);
 
-      const mutationOptions = getUploadVehicleDocumentMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * _Trạng thái: đã triển khai (cần MinIO)._
  * @summary Presigned URL tải giấy tờ xe
  */
 export const downloadVehicleDocument = (
-    id: string,
-    docType: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  docType: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<DownloadUrlResponse>(
-      {url: `/api/v1/vehicles/${id}/documents/${docType}/download`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<DownloadUrlResponse>(
+    { url: `/api/v1/vehicles/${id}/documents/${docType}/download`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getDownloadVehicleDocumentQueryKey = (id?: string, docType?: string) => {
+  return [`/api/v1/vehicles/${id}/documents/${docType}/download`] as const;
+};
 
-
-export const getDownloadVehicleDocumentQueryKey = (id?: string,
-    docType?: string,) => {
-    return [
-    `/api/v1/vehicles/${id}/documents/${docType}/download`
-    ] as const;
-    }
-
-    
-export const getDownloadVehicleDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadVehicleDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string,
-    docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getDownloadVehicleDocumentQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadVehicleDocument>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  docType: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getDownloadVehicleDocumentQueryKey(id, docType);
 
-  const queryKey =  queryOptions?.queryKey ?? getDownloadVehicleDocumentQueryKey(id,docType);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadVehicleDocument>>> = ({
+    signal,
+  }) => downloadVehicleDocument(id, docType, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!(id && docType), ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadVehicleDocument>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadVehicleDocument>>> = ({ signal }) => downloadVehicleDocument(id,docType, requestOptions, signal);
+export type DownloadVehicleDocumentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadVehicleDocument>>
+>;
+export type DownloadVehicleDocumentQueryError =
+  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id && docType), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type DownloadVehicleDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadVehicleDocument>>>
-export type DownloadVehicleDocumentQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-
-export function useDownloadVehicleDocument<TData = Awaited<ReturnType<typeof downloadVehicleDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    docType: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>> & Pick<
+export function useDownloadVehicleDocument<
+  TData = Awaited<ReturnType<typeof downloadVehicleDocument>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  docType: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadVehicleDocument>>,
           TError,
           Awaited<ReturnType<typeof downloadVehicleDocument>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useDownloadVehicleDocument<TData = Awaited<ReturnType<typeof downloadVehicleDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useDownloadVehicleDocument<
+  TData = Awaited<ReturnType<typeof downloadVehicleDocument>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  docType: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadVehicleDocument>>,
           TError,
           Awaited<ReturnType<typeof downloadVehicleDocument>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useDownloadVehicleDocument<TData = Awaited<ReturnType<typeof downloadVehicleDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useDownloadVehicleDocument<
+  TData = Awaited<ReturnType<typeof downloadVehicleDocument>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  docType: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Presigned URL tải giấy tờ xe
  */
 
-export function useDownloadVehicleDocument<TData = Awaited<ReturnType<typeof downloadVehicleDocument>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    docType: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useDownloadVehicleDocument<
+  TData = Awaited<ReturnType<typeof downloadVehicleDocument>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  docType: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof downloadVehicleDocument>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getDownloadVehicleDocumentQueryOptions(id, docType, options);
 
-  const queryOptions = getDownloadVehicleDocumentQueryOptions(id,docType,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
-

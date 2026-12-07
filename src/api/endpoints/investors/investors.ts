@@ -13,10 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -29,7 +26,7 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
@@ -47,15 +44,12 @@ import type {
   NotFoundResponse,
   UnauthorizedResponse,
   ValidationErrorResponse,
-  VehicleListResponse
+  VehicleListResponse,
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
 
 /**
  * Search theo code/full_name/phone; lọc `is_active`; sort
@@ -67,94 +61,121 @@ _Trạng thái: đã triển khai._
  * @summary Danh sách nhà đầu tư
  */
 export const listInvestors = (
-    params?: ListInvestorsParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ListInvestorsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvestorListResponse>(
-      {url: `/api/v1/investors`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<InvestorListResponse>(
+    { url: `/api/v1/investors`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getListInvestorsQueryKey = (params?: ListInvestorsParams) => {
+  return [`/api/v1/investors`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getListInvestorsQueryKey = (params?: ListInvestorsParams,) => {
-    return [
-    `/api/v1/investors`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListInvestorsQueryOptions = <TData = Awaited<ReturnType<typeof listInvestors>>, TError = UnauthorizedResponse | ForbiddenResponse>(params?: ListInvestorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListInvestorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listInvestors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListInvestorsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListInvestorsQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getListInvestorsQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvestors>>> = ({ signal }) =>
+    listInvestors(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listInvestors>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvestors>>> = ({ signal }) => listInvestors(params, requestOptions, signal);
+export type ListInvestorsQueryResult = NonNullable<Awaited<ReturnType<typeof listInvestors>>>;
+export type ListInvestorsQueryError = UnauthorizedResponse | ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListInvestorsQueryResult = NonNullable<Awaited<ReturnType<typeof listInvestors>>>
-export type ListInvestorsQueryError = UnauthorizedResponse | ForbiddenResponse
-
-
-export function useListInvestors<TData = Awaited<ReturnType<typeof listInvestors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params: undefined |  ListInvestorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>> & Pick<
+export function useListInvestors<
+  TData = Awaited<ReturnType<typeof listInvestors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params: undefined | ListInvestorsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvestors>>,
           TError,
           Awaited<ReturnType<typeof listInvestors>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvestors<TData = Awaited<ReturnType<typeof listInvestors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListInvestorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvestors<
+  TData = Awaited<ReturnType<typeof listInvestors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListInvestorsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvestors>>,
           TError,
           Awaited<ReturnType<typeof listInvestors>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvestors<TData = Awaited<ReturnType<typeof listInvestors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListInvestorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvestors<
+  TData = Awaited<ReturnType<typeof listInvestors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListInvestorsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách nhà đầu tư
  */
 
-export function useListInvestors<TData = Awaited<ReturnType<typeof listInvestors>>, TError = UnauthorizedResponse | ForbiddenResponse>(
- params?: ListInvestorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListInvestors<
+  TData = Awaited<ReturnType<typeof listInvestors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListInvestorsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestors>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListInvestorsQueryOptions(params, options);
 
-  const queryOptions = getListInvestorsQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * `code` unique (409 khi trùng). `carryover_quota` luôn 0 —
@@ -164,158 +185,210 @@ Quyền `investor:manage`. _Trạng thái: đã triển khai._
  * @summary Thêm nhà đầu tư
  */
 export const createInvestor = (
-    investorCreateRequest: InvestorCreateRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  investorCreateRequest: InvestorCreateRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvestorResponse>(
-      {url: `/api/v1/investors`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: investorCreateRequest, signal
+  return customInstance<InvestorResponse>(
+    {
+      url: `/api/v1/investors`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: investorCreateRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getCreateInvestorMutationOptions = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createInvestor>>,
+    TError,
+    { data: InvestorCreateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createInvestor>>,
+  TError,
+  { data: InvestorCreateRequest },
+  TContext
+> => {
+  const mutationKey = ['createInvestor'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getCreateInvestorMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvestor>>, TError,{data: InvestorCreateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createInvestor>>, TError,{data: InvestorCreateRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createInvestor>>,
+    { data: InvestorCreateRequest }
+  > = (props) => {
+    const { data } = props ?? {};
 
-const mutationKey = ['createInvestor'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return createInvestor(data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type CreateInvestorMutationResult = NonNullable<Awaited<ReturnType<typeof createInvestor>>>;
+export type CreateInvestorMutationBody = InvestorCreateRequest;
+export type CreateInvestorMutationError =
+  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInvestor>>, {data: InvestorCreateRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  createInvestor(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreateInvestorMutationResult = NonNullable<Awaited<ReturnType<typeof createInvestor>>>
-    export type CreateInvestorMutationBody = InvestorCreateRequest
-    export type CreateInvestorMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Thêm nhà đầu tư
  */
-export const useCreateInvestor = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvestor>>, TError,{data: InvestorCreateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createInvestor>>,
-        TError,
-        {data: InvestorCreateRequest},
-        TContext
-      > => {
+export const useCreateInvestor = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createInvestor>>,
+      TError,
+      { data: InvestorCreateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createInvestor>>,
+  TError,
+  { data: InvestorCreateRequest },
+  TContext
+> => {
+  const mutationOptions = getCreateInvestorMutationOptions(options);
 
-      const mutationOptions = getCreateInvestorMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * _Trạng thái: đã triển khai._
  * @summary Chi tiết nhà đầu tư
  */
 export const getInvestor = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvestorResponse>(
-      {url: `/api/v1/investors/${id}`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<InvestorResponse>(
+    { url: `/api/v1/investors/${id}`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetInvestorQueryKey = (id?: string) => {
+  return [`/api/v1/investors/${id}`] as const;
+};
 
-
-export const getGetInvestorQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/investors/${id}`
-    ] as const;
-    }
-
-    
-export const getGetInvestorQueryOptions = <TData = Awaited<ReturnType<typeof getInvestor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetInvestorQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInvestor>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetInvestorQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInvestorQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestor>>> = ({ signal }) =>
+    getInvestor(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInvestor>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestor>>> = ({ signal }) => getInvestor(id, requestOptions, signal);
+export type GetInvestorQueryResult = NonNullable<Awaited<ReturnType<typeof getInvestor>>>;
+export type GetInvestorQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetInvestorQueryResult = NonNullable<Awaited<ReturnType<typeof getInvestor>>>
-export type GetInvestorQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-
-export function useGetInvestor<TData = Awaited<ReturnType<typeof getInvestor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>> & Pick<
+export function useGetInvestor<
+  TData = Awaited<ReturnType<typeof getInvestor>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvestor>>,
           TError,
           Awaited<ReturnType<typeof getInvestor>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvestor<TData = Awaited<ReturnType<typeof getInvestor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetInvestor<
+  TData = Awaited<ReturnType<typeof getInvestor>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvestor>>,
           TError,
           Awaited<ReturnType<typeof getInvestor>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvestor<TData = Awaited<ReturnType<typeof getInvestor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetInvestor<
+  TData = Awaited<ReturnType<typeof getInvestor>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Chi tiết nhà đầu tư
  */
 
-export function useGetInvestor<TData = Awaited<ReturnType<typeof getInvestor>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetInvestor<
+  TData = Awaited<ReturnType<typeof getInvestor>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestor>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetInvestorQueryOptions(id, options);
 
-  const queryOptions = getGetInvestorQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * PATCH một phần; `is_active` quản lý trạng thái hoạt động.
@@ -325,329 +398,450 @@ lưu lượng). _Trạng thái: đã triển khai._
  * @summary Cập nhật nhà đầu tư
  */
 export const updateInvestor = (
-    id: string,
-    investorUpdateRequest: InvestorUpdateRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<InvestorResponse>(
-      {url: `/api/v1/investors/${id}`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: investorUpdateRequest
+  id: string,
+  investorUpdateRequest: InvestorUpdateRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<InvestorResponse>(
+    {
+      url: `/api/v1/investors/${id}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: investorUpdateRequest,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getUpdateInvestorMutationOptions = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateInvestor>>,
+    TError,
+    { id: string; data: InvestorUpdateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateInvestor>>,
+  TError,
+  { id: string; data: InvestorUpdateRequest },
+  TContext
+> => {
+  const mutationKey = ['updateInvestor'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getUpdateInvestorMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInvestor>>, TError,{id: string;data: InvestorUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateInvestor>>, TError,{id: string;data: InvestorUpdateRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateInvestor>>,
+    { id: string; data: InvestorUpdateRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['updateInvestor'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return updateInvestor(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type UpdateInvestorMutationResult = NonNullable<Awaited<ReturnType<typeof updateInvestor>>>;
+export type UpdateInvestorMutationBody = InvestorUpdateRequest;
+export type UpdateInvestorMutationError =
+  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInvestor>>, {id: string;data: InvestorUpdateRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  updateInvestor(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateInvestorMutationResult = NonNullable<Awaited<ReturnType<typeof updateInvestor>>>
-    export type UpdateInvestorMutationBody = InvestorUpdateRequest
-    export type UpdateInvestorMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-    /**
+/**
  * @summary Cập nhật nhà đầu tư
  */
-export const useUpdateInvestor = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInvestor>>, TError,{id: string;data: InvestorUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateInvestor>>,
-        TError,
-        {id: string;data: InvestorUpdateRequest},
-        TContext
-      > => {
+export const useUpdateInvestor = <
+  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateInvestor>>,
+      TError,
+      { id: string; data: InvestorUpdateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateInvestor>>,
+  TError,
+  { id: string; data: InvestorUpdateRequest },
+  TContext
+> => {
+  const mutationOptions = getUpdateInvestorMutationOptions(options);
 
-      const mutationOptions = getUpdateInvestorMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * _Trạng thái: đã triển khai._
  * @summary Xóa mềm nhà đầu tư
  */
-export const deleteInvestor = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<void>(
-      {url: `/api/v1/investors/${id}`, method: 'DELETE'
-    },
-      options);
-    }
-  
+export const deleteInvestor = (id: string, options?: SecondParameter<typeof customInstance>) => {
+  return customInstance<void>({ url: `/api/v1/investors/${id}`, method: 'DELETE' }, options);
+};
 
+export const getDeleteInvestorMutationOptions = <
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteInvestor>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteInvestor>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['deleteInvestor'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getDeleteInvestorMutationOptions = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInvestor>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteInvestor>>, TError,{id: string}, TContext> => {
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteInvestor>>, { id: string }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
 
-const mutationKey = ['deleteInvestor'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return deleteInvestor(id, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type DeleteInvestorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteInvestor>>>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteInvestor>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+export type DeleteInvestorMutationError =
+  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-          return  deleteInvestor(id,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteInvestorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteInvestor>>>
-    
-    export type DeleteInvestorMutationError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-    /**
+/**
  * @summary Xóa mềm nhà đầu tư
  */
-export const useDeleteInvestor = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInvestor>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteInvestor>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
+export const useDeleteInvestor = <
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteInvestor>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteInvestor>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getDeleteInvestorMutationOptions(options);
 
-      const mutationOptions = getDeleteInvestorMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * _Trạng thái: đã triển khai._
  * @summary Xe thuộc nhà đầu tư
  */
 export const listInvestorVehicles = (
-    id: string,
-    params?: ListInvestorVehiclesParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  params?: ListInvestorVehiclesParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<VehicleListResponse>(
-      {url: `/api/v1/investors/${id}/vehicles`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<VehicleListResponse>(
+    { url: `/api/v1/investors/${id}/vehicles`, method: 'GET', params, signal },
+    options,
+  );
+};
 
-
-
-export const getListInvestorVehiclesQueryKey = (id?: string,
-    params?: ListInvestorVehiclesParams,) => {
-    return [
-    `/api/v1/investors/${id}/vehicles`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListInvestorVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof listInvestorVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string,
-    params?: ListInvestorVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListInvestorVehiclesQueryKey = (
+  id?: string,
+  params?: ListInvestorVehiclesParams,
 ) => {
+  return [`/api/v1/investors/${id}/vehicles`, ...(params ? [params] : [])] as const;
+};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+export const getListInvestorVehiclesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listInvestorVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorVehiclesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListInvestorVehiclesQueryKey(id,params);
+  const queryKey = queryOptions?.queryKey ?? getListInvestorVehiclesQueryKey(id, params);
 
-  
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvestorVehicles>>> = ({ signal }) =>
+    listInvestorVehicles(id, params, requestOptions, signal);
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvestorVehicles>>> = ({ signal }) => listInvestorVehicles(id,params, requestOptions, signal);
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listInvestorVehicles>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-      
+export type ListInvestorVehiclesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listInvestorVehicles>>
+>;
+export type ListInvestorVehiclesQueryError =
+  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListInvestorVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof listInvestorVehicles>>>
-export type ListInvestorVehiclesQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-
-export function useListInvestorVehicles<TData = Awaited<ReturnType<typeof listInvestorVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params: undefined |  ListInvestorVehiclesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>> & Pick<
+export function useListInvestorVehicles<
+  TData = Awaited<ReturnType<typeof listInvestorVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params: undefined | ListInvestorVehiclesParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvestorVehicles>>,
           TError,
           Awaited<ReturnType<typeof listInvestorVehicles>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvestorVehicles<TData = Awaited<ReturnType<typeof listInvestorVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListInvestorVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvestorVehicles<
+  TData = Awaited<ReturnType<typeof listInvestorVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorVehiclesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvestorVehicles>>,
           TError,
           Awaited<ReturnType<typeof listInvestorVehicles>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvestorVehicles<TData = Awaited<ReturnType<typeof listInvestorVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListInvestorVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvestorVehicles<
+  TData = Awaited<ReturnType<typeof listInvestorVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorVehiclesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Xe thuộc nhà đầu tư
  */
 
-export function useListInvestorVehicles<TData = Awaited<ReturnType<typeof listInvestorVehicles>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListInvestorVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListInvestorVehicles<
+  TData = Awaited<ReturnType<typeof listInvestorVehicles>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorVehiclesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorVehicles>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListInvestorVehiclesQueryOptions(id, params, options);
 
-  const queryOptions = getListInvestorVehiclesQueryOptions(id,params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * _Trạng thái: đã triển khai._
  * @summary Giáo viên liên quan (gắn xe của NĐT)
  */
 export const listInvestorInstructors = (
-    id: string,
-    params?: ListInvestorInstructorsParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  params?: ListInvestorInstructorsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InstructorListResponse>(
-      {url: `/api/v1/investors/${id}/instructors`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<InstructorListResponse>(
+    { url: `/api/v1/investors/${id}/instructors`, method: 'GET', params, signal },
+    options,
+  );
+};
 
-
-
-export const getListInvestorInstructorsQueryKey = (id?: string,
-    params?: ListInvestorInstructorsParams,) => {
-    return [
-    `/api/v1/investors/${id}/instructors`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListInvestorInstructorsQueryOptions = <TData = Awaited<ReturnType<typeof listInvestorInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string,
-    params?: ListInvestorInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListInvestorInstructorsQueryKey = (
+  id?: string,
+  params?: ListInvestorInstructorsParams,
 ) => {
+  return [`/api/v1/investors/${id}/instructors`, ...(params ? [params] : [])] as const;
+};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+export const getListInvestorInstructorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listInvestorInstructors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorInstructorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListInvestorInstructorsQueryKey(id,params);
+  const queryKey = queryOptions?.queryKey ?? getListInvestorInstructorsQueryKey(id, params);
 
-  
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvestorInstructors>>> = ({
+    signal,
+  }) => listInvestorInstructors(id, params, requestOptions, signal);
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvestorInstructors>>> = ({ signal }) => listInvestorInstructors(id,params, requestOptions, signal);
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listInvestorInstructors>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-      
+export type ListInvestorInstructorsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listInvestorInstructors>>
+>;
+export type ListInvestorInstructorsQueryError =
+  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListInvestorInstructorsQueryResult = NonNullable<Awaited<ReturnType<typeof listInvestorInstructors>>>
-export type ListInvestorInstructorsQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-
-export function useListInvestorInstructors<TData = Awaited<ReturnType<typeof listInvestorInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params: undefined |  ListInvestorInstructorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>> & Pick<
+export function useListInvestorInstructors<
+  TData = Awaited<ReturnType<typeof listInvestorInstructors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params: undefined | ListInvestorInstructorsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvestorInstructors>>,
           TError,
           Awaited<ReturnType<typeof listInvestorInstructors>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvestorInstructors<TData = Awaited<ReturnType<typeof listInvestorInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListInvestorInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvestorInstructors<
+  TData = Awaited<ReturnType<typeof listInvestorInstructors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorInstructorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvestorInstructors>>,
           TError,
           Awaited<ReturnType<typeof listInvestorInstructors>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvestorInstructors<TData = Awaited<ReturnType<typeof listInvestorInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListInvestorInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvestorInstructors<
+  TData = Awaited<ReturnType<typeof listInvestorInstructors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorInstructorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Giáo viên liên quan (gắn xe của NĐT)
  */
 
-export function useListInvestorInstructors<TData = Awaited<ReturnType<typeof listInvestorInstructors>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListInvestorInstructorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListInvestorInstructors<
+  TData = Awaited<ReturnType<typeof listInvestorInstructors>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListInvestorInstructorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listInvestorInstructors>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListInvestorInstructorsQueryOptions(id, params, options);
 
-  const queryOptions = getListInvestorInstructorsQueryOptions(id,params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Đội xe (tổng/còn hạn/hết hạn GP), đội ngũ GV (tổng/ACTIVE/
@@ -663,91 +857,131 @@ _Trạng thái: đã triển khai (BC-01)._
  * @summary Tổng hợp nguồn lực của một nhà đầu tư
  */
 export const getInvestorOverview = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvestorOverviewResponse>(
-      {url: `/api/v1/investors/${id}/overview`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<InvestorOverviewResponse>(
+    { url: `/api/v1/investors/${id}/overview`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetInvestorOverviewQueryKey = (id?: string) => {
+  return [`/api/v1/investors/${id}/overview`] as const;
+};
 
-
-export const getGetInvestorOverviewQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/investors/${id}/overview`
-    ] as const;
-    }
-
-    
-export const getGetInvestorOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetInvestorOverviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInvestorOverview>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetInvestorOverviewQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInvestorOverviewQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorOverview>>> = ({ signal }) =>
+    getInvestorOverview(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInvestorOverview>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestorOverview>>> = ({ signal }) => getInvestorOverview(id, requestOptions, signal);
+export type GetInvestorOverviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInvestorOverview>>
+>;
+export type GetInvestorOverviewQueryError =
+  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetInvestorOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getInvestorOverview>>>
-export type GetInvestorOverviewQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
-
-
-export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>> & Pick<
+export function useGetInvestorOverview<
+  TData = Awaited<ReturnType<typeof getInvestorOverview>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvestorOverview>>,
           TError,
           Awaited<ReturnType<typeof getInvestorOverview>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetInvestorOverview<
+  TData = Awaited<ReturnType<typeof getInvestorOverview>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvestorOverview>>,
           TError,
           Awaited<ReturnType<typeof getInvestorOverview>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetInvestorOverview<
+  TData = Awaited<ReturnType<typeof getInvestorOverview>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Tổng hợp nguồn lực của một nhà đầu tư
  */
 
-export function useGetInvestorOverview<TData = Awaited<ReturnType<typeof getInvestorOverview>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetInvestorOverview<
+  TData = Awaited<ReturnType<typeof getInvestorOverview>>,
+  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getInvestorOverview>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetInvestorOverviewQueryOptions(id, options);
 
-  const queryOptions = getGetInvestorOverviewQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
-

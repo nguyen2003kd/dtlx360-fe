@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyServerValidation } from './api-validation';
-import { ApiError } from './api-error';
+import { applyServerValidation } from '@/lib/api-validation';
+import { ApiError } from '@/lib/api-error';
 
 interface FormShape {
   username: string;

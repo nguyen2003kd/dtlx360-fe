@@ -458,7 +458,7 @@ export default function UsersPage() {
   const [deleting, setDeleting] = useState<User | null>(null);
   const [toggling, setToggling] = useState<User | null>(null);
   const [resetting, setResetting] = useState<User | null>(null);
-  const me = useAuthStore((s) => s.user);
+  const me = useAuthStore((s) => s.session?.user);
   const del = useDeleteUser();
   const update = useUpdateUser();
 
@@ -532,7 +532,7 @@ export default function UsersPage() {
                 className="ops-row-action"
                 title="Đặt lại mật khẩu"
                 aria-label="Đặt lại mật khẩu"
-                disabled={!u.is_active}
+                disabled={self || !u.is_active}
                 onClick={() => setResetting(u)}
               >
                 <KeyRound className="h-4 w-4" />

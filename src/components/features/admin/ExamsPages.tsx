@@ -37,11 +37,7 @@ import {
 } from '@/api/endpoints/examination/examination';
 import { useGraduationEligibilityPreview } from '@/api/endpoints/graduation/graduation';
 import { useExamSessionFees, usePayExamFee } from '@/api/endpoints/exam-fees/exam-fees';
-import type {
-  ExamCandidateView,
-  ExamSession,
-  ImportReport,
-} from '@/api/models';
+import type { ExamCandidateView, ExamSession, ImportReport } from '@/api/models';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 export type SessionType = 'GRADUATION' | 'OFFICIAL_EXAM';
@@ -126,8 +122,7 @@ function useEnrollmentLabels(courseId?: string) {
       if (!e.id) continue;
       out.set(e.id, {
         label:
-          (stu.get(e.student_id ?? '') ?? e.id.slice(0, 8)) +
-          ` · bước ${e.workflow_step ?? '?'}`,
+          (stu.get(e.student_id ?? '') ?? e.id.slice(0, 8)) + ` · bước ${e.workflow_step ?? '?'}`,
         step: e.workflow_step ?? 0,
         course_id: e.course_id ?? '',
       });
@@ -294,10 +289,7 @@ function SessionFormDialog({
         </Field>
         {type === 'GRADUATION' && !editing && (
           <Field label="Khoá học" required className="col-span-2">
-            <Select
-              value={form.course_id}
-              onChange={(e) => set('course_id', e.target.value)}
-            >
+            <Select value={form.course_id} onChange={(e) => set('course_id', e.target.value)}>
               <option value="">— Chọn khoá —</option>
               {(courses.data?.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
@@ -471,8 +463,8 @@ function ResultDialog({
         </table>
         {session.session_type === 'OFFICIAL_EXAM' && (
           <p className="text-xs text-muted-foreground">
-            Thứ tự thi L→H→Đ theo catalog: một phần chỉ được ghi kết quả khi các phần trước đã
-            đạt hoặc còn bảo lưu — hệ thống kiểm tra phía server.
+            Thứ tự thi L→H→Đ theo catalog: một phần chỉ được ghi kết quả khi các phần trước đã đạt
+            hoặc còn bảo lưu — hệ thống kiểm tra phía server.
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -529,10 +521,7 @@ function ResultDialog({
 // ============================ Import card (shared pattern) ============
 
 interface ImportMutation {
-  mutateAsync: (v: {
-    id: string;
-    data: { file: File };
-  }) => Promise<{ data?: ImportReport }>;
+  mutateAsync: (v: { id: string; data: { file: File } }) => Promise<{ data?: ImportReport }>;
   isPending: boolean;
 }
 
@@ -732,8 +721,8 @@ function AddCandidateDialog({
     >
       {isGrad && (
         <p className="mb-3 text-xs text-muted-foreground">
-          Điều kiện đánh giá theo 5 chỉ số + hồ sơ + sức khỏe — cùng một logic với màn Điều kiện
-          tốt nghiệp. Chọn từng học viên hoặc thêm toàn bộ đủ điều kiện.
+          Điều kiện đánh giá theo 5 chỉ số + hồ sơ + sức khỏe — cùng một logic với màn Điều kiện tốt
+          nghiệp. Chọn từng học viên hoặc thêm toàn bộ đủ điều kiện.
         </p>
       )}
       {loading || (isGrad && preview.isPending) ? (
@@ -823,17 +812,10 @@ function AddCandidateDialog({
         {isGrad ? (
           <>
             <Can permission="exam:manage">
-              <Button
-                variant="outline"
-                onClick={() => onAddPicked(true)}
-                disabled={bulk.isPending}
-              >
+              <Button variant="outline" onClick={() => onAddPicked(true)} disabled={bulk.isPending}>
                 Thêm toàn bộ đủ điều kiện
               </Button>
-              <Button
-                onClick={() => onAddPicked(false)}
-                disabled={!picked.size || bulk.isPending}
-              >
+              <Button onClick={() => onAddPicked(false)} disabled={!picked.size || bulk.isPending}>
                 Thêm {picked.size} học viên đã chọn
               </Button>
             </Can>
@@ -908,7 +890,11 @@ function PayFeeDialog({
             <option value="TRANSFER">Chuyển khoản</option>
           </Select>
         </Field>
-        <Field label="Số phiếu thu / mã GD" className="col-span-2" hint="Khoá chống trùng — trùng sẽ báo lỗi 409.">
+        <Field
+          label="Số phiếu thu / mã GD"
+          className="col-span-2"
+          hint="Khoá chống trùng — trùng sẽ báo lỗi 409."
+        >
           <Input value={ref} onChange={(e) => setRef(e.target.value)} />
         </Field>
       </div>
@@ -1062,16 +1048,16 @@ export function SessionDetail({ session }: { session: ExamSession }) {
             )
               .filter(([, , visible]) => visible)
               .map(([k, l]) => (
-              <button
-                key={k}
-                onClick={() => setTab(k)}
-                className={`px-3 py-1.5 text-sm ${
-                  tab === k ? 'border-b-2 border-primary font-medium' : 'text-muted-foreground'
-                }`}
-              >
-                {l}
-              </button>
-            ))}
+                <button
+                  key={k}
+                  onClick={() => setTab(k)}
+                  className={`px-3 py-1.5 text-sm ${
+                    tab === k ? 'border-b-2 border-primary font-medium' : 'text-muted-foreground'
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
           </div>
         )}
       </div>
@@ -1179,8 +1165,8 @@ export function SessionDetail({ session }: { session: ExamSession }) {
         <div className={panel}>
           <h3 className="font-semibold">Thi lại & bảo lưu</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Bảo lưu theo alerts.config.deferment_months (tài liệu giới thiệu: 12 tháng — G3 chưa
-            xác nhận). Vắng thi (ABSENT) phải thi lại toàn bộ phần đã đăng ký.
+            Bảo lưu theo alerts.config.deferment_months (tài liệu giới thiệu: 12 tháng — G3 chưa xác
+            nhận). Vắng thi (ABSENT) phải thi lại toàn bộ phần đã đăng ký.
           </p>
           <table className="mt-3 w-full text-left text-sm">
             <thead className="bg-muted">
@@ -1279,7 +1265,6 @@ export function SessionDetail({ session }: { session: ExamSession }) {
                     {(f.debt ?? 0) > 0 && (
                       <Can permission="exam:manage">
                         <Button
-                         
                           variant="outline"
                           onClick={() => {
                             const c = (candidates.data?.data ?? []).find(
@@ -1303,8 +1288,8 @@ export function SessionDetail({ session }: { session: ExamSession }) {
       {!isGrad && tab === 'imports' && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Template nội bộ — chưa có file mẫu chính thức của Sở (NOT VERIFIED). Import kết quả
-            dùng chung validation thứ tự L→H→Đ với nhập tay; không cập nhật kỳ đã CONFIRMED.
+            Template nội bộ — chưa có file mẫu chính thức của Sở (NOT VERIFIED). Import kết quả dùng
+            chung validation thứ tự L→H→Đ với nhập tay; không cập nhật kỳ đã CONFIRMED.
           </p>
           <SessionImportCard
             title="Import số báo danh"
@@ -1450,21 +1435,16 @@ export function ExamSessionsPage({
                 </p>
                 {s.location && <p className="text-muted-foreground">{s.location}</p>}
                 {s.reg_date && (
-                  <p className="text-xs text-muted-foreground">
-                    ĐK CSGT: {fmtDate(s.reg_date)}
-                  </p>
+                  <p className="text-xs text-muted-foreground">ĐK CSGT: {fmtDate(s.reg_date)}</p>
                 )}
                 {!!s.license_classes?.length && (
                   <p className="text-xs">Hạng: {s.license_classes.join(', ')}</p>
                 )}
               </div>
               <div className="mt-3 flex gap-2">
-                <Button onClick={() => (onPick ? onPick(s) : setDetail(s))}>
-                  Mở danh sách
-                </Button>
+                <Button onClick={() => (onPick ? onPick(s) : setDetail(s))}>Mở danh sách</Button>
                 <Can permission="exam:manage">
                   <Button
-                   
                     variant="outline"
                     onClick={() => setEditing(s)}
                     disabled={s.status === 'CONFIRMED'}
@@ -1478,11 +1458,7 @@ export function ExamSessionsPage({
           ))}
         </div>
       )}
-      <SessionFormDialog
-        type={type}
-        session={editing}
-        onClose={() => setEditing(null)}
-      />
+      <SessionFormDialog type={type} session={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }

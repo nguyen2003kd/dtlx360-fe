@@ -24,6 +24,13 @@ const aliases = {
   '@utils': 'src/utils',
 };
 
+export const sourceAliases = Object.fromEntries(
+  Object.entries(aliases).map(([key, path]) => [
+    key,
+    fileURLToPath(new URL('./' + path, import.meta.url)),
+  ]),
+);
+
 function seoPlugin(origin: string | null, indexable: boolean, googleToken: string | null): Plugin {
   return {
     name: 'dtlx360-seo',
@@ -94,14 +101,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       seoPlugin(origin, indexable, verificationToken(env.VITE_GOOGLE_SITE_VERIFICATION)),
     ],
-    resolve: {
-      alias: Object.fromEntries(
-        Object.entries(aliases).map(([key, path]) => [
-          key,
-          fileURLToPath(new URL('./' + path, import.meta.url)),
-        ]),
-      ),
-    },
+    resolve: { alias: sourceAliases },
     server: { port: 5173 },
   };
 });

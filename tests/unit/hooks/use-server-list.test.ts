@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildListParams, nextSort } from './use-server-list';
+import { buildListParams, nextSort } from '@/hooks/use-server-list';
 
 describe('buildListParams', () => {
   it('always includes page/per_page and omits empty search/sort', () => {

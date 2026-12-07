@@ -3,7 +3,7 @@ import type { UserRole } from '@/api/models';
 
 export function usePermissions() {
   const permissions = useAuthStore((s) => s.permissions);
-  const user = useAuthStore((s) => s.user);
+  const user = useAuthStore((s) => s.session?.user);
   return {
     permissions,
     role: user?.role as UserRole | undefined,

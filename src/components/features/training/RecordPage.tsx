@@ -3,14 +3,14 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Plus, Pencil, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CellContext, ColumnDef } from '@tanstack/react-table';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { MODULES, type Module, type Field } from './modules';
 import type { RecordRow, Records } from './domain';
-import { useTrainingSnapshot, useTrainingActions } from './use-training';
+import { useTrainingSnapshot, useTrainingActions, useCanWriteEntity } from './use-training';
 function labelFor(records: Records, field: Field, value: string) {
   if (field.relation) {
     const mod = MODULES.find((m) => m.key === field.relation);
@@ -26,6 +26,7 @@ function labelFor(records: Records, field: Field, value: string) {
 export default function RecordPage({ module }: { module: Module }) {
   const { records } = useTrainingSnapshot();
   const mutation = useTrainingActions();
+  const canWrite = useCanWriteEntity(module.key);
   const [editing, setEditing] = useState<RecordRow | null>(null);
   const [deleting, setDeleting] = useState<RecordRow | null>(null);
   const [error, setError] = useState('');
@@ -93,38 +94,42 @@ export default function RecordPage({ module }: { module: Module }) {
           },
         };
       }),
-      {
-        id: 'actions',
-        header: 'Thao tác',
-        enableSorting: false,
-        cell: ({ row }) => (
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              className="ops-row-action"
-              title="Chỉnh sửa"
-              aria-label="Chỉnh sửa"
-              onClick={() => {
-                setError('');
-                setEditing(row.original);
-              }}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              className="ops-row-action"
-              title="Xoá"
-              aria-label="Xoá"
-              onClick={() => setDeleting(row.original)}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          </div>
-        ),
-      },
+      ...(canWrite
+        ? [
+            {
+              id: 'actions',
+              header: 'Thao tác',
+              enableSorting: false,
+              cell: ({ row }: CellContext<RecordRow, unknown>) => (
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    className="ops-row-action"
+                    title="Chỉnh sửa"
+                    aria-label="Chỉnh sửa"
+                    onClick={() => {
+                      setError('');
+                      setEditing(row.original);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="ops-row-action"
+                    title="Xoá"
+                    aria-label="Xoá"
+                    onClick={() => setDeleting(row.original)}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ),
+            },
+          ]
+        : []),
     ],
-    [module, records],
+    [module, records, canWrite],
   );
   function openNew() {
     setError('');
@@ -135,7 +140,7 @@ export default function RecordPage({ module }: { module: Module }) {
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!editing || mutation.isPending) return;
+    if (!canWrite || !editing || mutation.isPending) return;
     setError('');
     try {
       await mutation.mutateAsync({ type: 'save', entity: module.key, row: editing });
@@ -152,10 +157,12 @@ export default function RecordPage({ module }: { module: Module }) {
           <h1 className="text-2xl font-semibold">{module.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{module.description}</p>
         </div>
-        <Button onClick={openNew}>
-          <Plus className="h-4 w-4" />
-          {module.add}
-        </Button>
+        {canWrite && (
+          <Button onClick={openNew}>
+            <Plus className="h-4 w-4" />
+            {module.add}
+          </Button>
+        )}
       </header>
       <DataTable
         data={records[module.key]}
@@ -163,7 +170,7 @@ export default function RecordPage({ module }: { module: Module }) {
         searchPlaceholder={'Tìm trong ' + module.title.toLocaleLowerCase('vi-VN') + '...'}
       />
       <Dialog.Root
-        open={!!editing}
+        open={canWrite && !!editing}
         onOpenChange={(open) => {
           if (!open) setEditing(null);
         }}
@@ -260,7 +267,7 @@ export default function RecordPage({ module }: { module: Module }) {
       </Dialog.Root>
       <ConfirmDialog
         className="ops-record-dialog"
-        open={!!deleting}
+        open={canWrite && !!deleting}
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
@@ -268,7 +275,7 @@ export default function RecordPage({ module }: { module: Module }) {
         description="Bản ghi đã xoá không thể khôi phục trong bản xem thử."
         pending={mutation.isPending}
         onConfirm={async () => {
-          if (!deleting || mutation.isPending) return;
+          if (!canWrite || !deleting || mutation.isPending) return;
           try {
             await mutation.mutateAsync({ type: 'remove', entity: module.key, id: deleting.id });
             toast.success('Đã xoá');

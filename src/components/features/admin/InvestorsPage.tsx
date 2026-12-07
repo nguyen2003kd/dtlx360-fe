@@ -28,7 +28,7 @@ import {
   useUpdateInvestor,
 } from '@/api/endpoints/investors/investors';
 import type { Investor, InvestorCreateRequest, InvestorUpdateRequest } from '@/api/models';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate } from './format';
 

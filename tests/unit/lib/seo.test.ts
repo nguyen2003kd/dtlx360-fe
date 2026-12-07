@@ -10,7 +10,7 @@ import {
   HOME_TITLE,
   PRIVATE_ROBOTS,
   PUBLIC_ROBOTS,
-} from './seo';
+} from '@/lib/seo';
 describe('SEO configuration', () => {
   const origin = 'https://dtlx.example.com';
   it('normalizes a valid HTTPS deployment origin', () => {

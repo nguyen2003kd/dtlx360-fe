@@ -13,7 +13,7 @@ const groups = [
 ];
 export default function AdminLayout() {
   const logout = useLogout();
-  const user = useAuthStore((s) => s.user);
+  const user = useAuthStore((s) => s.session?.user);
   return (
     <AdminShell
       home="/admin"
@@ -24,8 +24,8 @@ export default function AdminLayout() {
         <>
           <span className="hidden items-center gap-2 text-xs text-slate-600 sm:flex">
             <UserRound size={16} />
-            {user?.full_name || user?.username || 'Tài khoản'}
-            {user?.role ? ` · ${ROLE_LABELS[user.role]}` : ''}
+            {user?.name || user?.username || 'Tài khoản'}
+            {user?.role ? ` · ${ROLE_LABELS[user.role as keyof typeof ROLE_LABELS]}` : ''}
           </span>
           <Button variant="outline" onClick={logout} aria-label="Đăng xuất">
             <LogOut size={16} />

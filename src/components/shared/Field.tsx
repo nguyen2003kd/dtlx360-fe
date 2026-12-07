@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { Input } from '@/components/ui/input';
 
 interface FieldProps {

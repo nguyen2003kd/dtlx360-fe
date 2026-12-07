@@ -41,7 +41,7 @@ import type {
   VehicleCreateRequest,
   VehicleUpdateRequest,
 } from '@/api/models';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate } from './format';
 import { DocumentsPanel } from './DocumentsPanel';

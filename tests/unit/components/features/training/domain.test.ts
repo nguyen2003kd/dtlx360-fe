@@ -6,7 +6,7 @@ import {
   trainingReady,
   addMonths,
   type Records,
-} from './domain';
+} from '@/components/features/training/domain';
 describe('training rules from legacy prototype', () => {
   const records: Records = {
     ...EMPTY_RECORDS,

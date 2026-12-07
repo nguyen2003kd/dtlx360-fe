@@ -31,7 +31,7 @@ import {
 } from '@/api/endpoints/instructors/instructors';
 import { useListVehicles } from '@/api/endpoints/vehicles/vehicles';
 import type { Instructor, InstructorCreateRequest, InstructorUpdateRequest } from '@/api/models';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate, fmtDateTime } from './format';
 import { DocumentsPanel } from './DocumentsPanel';

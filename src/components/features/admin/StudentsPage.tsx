@@ -49,7 +49,7 @@ import type {
   UpdateStudentRequest,
 } from '@/api/models';
 import { ListStudentsAlert } from '@/api/models';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { DetailRow, StatusBadge } from './common';
 import { DomainsTable } from './ProgressDomains';
 import { domainLabel, fmtDate } from './format';
@@ -140,9 +140,7 @@ export function StudentFormDialog({
       code: editing?.code ?? preset?.code ?? '',
       full_name: editing?.full_name ?? preset?.full_name ?? '',
       cccd_number: editing?.cccd_number ?? preset?.cccd_number ?? '',
-      birth_year: editing?.birth_year
-        ? String(editing.birth_year)
-        : (preset?.birth_year ?? ''),
+      birth_year: editing?.birth_year ? String(editing.birth_year) : (preset?.birth_year ?? ''),
       phone: editing?.phone ?? preset?.phone ?? '',
       address: editing?.address ?? preset?.address ?? '',
     },
@@ -382,9 +380,7 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
             course_id: values.course_id,
             ...(values.investor_id ? { investor_id: values.investor_id } : {}),
             ...(values.instructor_id ? { contact_instructor_id: values.instructor_id } : {}),
-            ...(values.health_check_date
-              ? { health_check_date: values.health_check_date }
-              : {}),
+            ...(values.health_check_date ? { health_check_date: values.health_check_date } : {}),
           };
           createEnrollment.mutate(
             { data: enrollData },
@@ -429,12 +425,12 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="rounded-md border p-3">
-          <Field label="Payload QR CCCD" hint="Dạng: cccd|cmnd_cũ|họ tên|ddMMyyyy|giới tính|địa chỉ|…">
+          <Field
+            label="Payload QR CCCD"
+            hint="Dạng: cccd|cmnd_cũ|họ tên|ddMMyyyy|giới tính|địa chỉ|…"
+          >
             <div className="flex gap-2">
-              <Input
-                placeholder="0790…|…|NGUYEN VAN A|01011990|Nam|…|…"
-                {...register('qr_data')}
-              />
+              <Input placeholder="0790…|…|NGUYEN VAN A|01011990|Nam|…|…" {...register('qr_data')} />
               <Button
                 type="button"
                 variant="outline"
@@ -479,7 +475,12 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
           <Field label="Mã học viên" required error={errors.code?.message}>
             <Input placeholder="HV-2026-001" {...register('code')} />
           </Field>
-          <Field label="Họ tên" required error={errors.full_name?.message} className="sm:col-span-2">
+          <Field
+            label="Họ tên"
+            required
+            error={errors.full_name?.message}
+            className="sm:col-span-2"
+          >
             <Input {...register('full_name')} />
           </Field>
           <Field label="Số CCCD" error={errors.cccd_number?.message}>
@@ -586,8 +587,8 @@ function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Đối chiếu với định mức đóng băng trong program_snapshot của khoá — “đủ điều kiện” ở đây
-        là đánh giá đào tạo tập trung, không phải xét tốt nghiệp chính thức.
+        Đối chiếu với định mức đóng băng trong program_snapshot của khoá — “đủ điều kiện” ở đây là
+        đánh giá đào tạo tập trung, không phải xét tốt nghiệp chính thức.
       </p>
       <DomainsTable domains={view.domains} />
     </div>
@@ -601,14 +602,15 @@ function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
   const mark = useMarkEnrollmentDocument();
   const upload = useUploadEnrollmentDocument();
   const dossier = useGetEnrollmentDossierStatus(enrollmentId);
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'enrollment:write',
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploadType, setUploadType] = useState<DocType>('cccd');
   const docs = (enrollment.documents ?? {}) as Record<string, DocEntry | undefined>;
   const rules = dossier.data?.data;
-  const statusByType = new Map(
-    (rules?.items ?? []).map((it) => [it.doc_type, it]),
-  );
+  const statusByType = new Map((rules?.items ?? []).map((it) => [it.doc_type, it]));
 
   const togglePaper = (docType: DocType, has: boolean) => {
     mark.mutate(
@@ -699,9 +701,7 @@ function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
                     </label>
                   </td>
                   <td className="text-muted-foreground">
-                    {d?.updated_at || d?.paper_at
-                      ? fmtDate(d.updated_at ?? d.paper_at)
-                      : '—'}
+                    {d?.updated_at || d?.paper_at ? fmtDate(d.updated_at ?? d.paper_at) : '—'}
                   </td>
                 </tr>
               );
@@ -890,16 +890,17 @@ function EnrollmentsTab() {
   const [docsFor, setDocsFor] = useState<Enrollment | null>(null);
   const [progressFor, setProgressFor] = useState<Enrollment | null>(null);
   const del = useDeleteEnrollment();
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'enrollment:write',
+  );
 
   const studentName = useMemo(
-    () => (id?: string) =>
-      (students.data?.data ?? []).find((s) => s.id === id)?.full_name ?? '—',
+    () => (id?: string) => (students.data?.data ?? []).find((s) => s.id === id)?.full_name ?? '—',
     [students.data],
   );
   const courseLabel = useMemo(
-    () => (id?: string) =>
-      (courses.data?.data ?? []).find((c) => c.id === id)?.code ?? '—',
+    () => (id?: string) => (courses.data?.data ?? []).find((c) => c.id === id)?.code ?? '—',
     [courses.data],
   );
   const investorLabel = useMemo(
@@ -1053,8 +1054,8 @@ function EnrollmentsTab() {
         }
       />
       <p className="text-xs text-muted-foreground">
-        Bước quy trình do hệ thống quản lý — giao diện không ghi trực tiếp; chuyển bước qua
-        nghiệp vụ (Báo cáo 1 / transition).
+        Bước quy trình do hệ thống quản lý — giao diện không ghi trực tiếp; chuyển bước qua nghiệp
+        vụ (Báo cáo 1 / transition).
       </p>
 
       <FormDialog
@@ -1065,10 +1066,7 @@ function EnrollmentsTab() {
       >
         {docsFor && (
           <DocumentsPanel
-            enrollment={
-              (query.data?.data ?? []).find((e) => e.id === docsFor.id) ??
-              docsFor
-            }
+            enrollment={(query.data?.data ?? []).find((e) => e.id === docsFor.id) ?? docsFor}
           />
         )}
       </FormDialog>
@@ -1119,8 +1117,14 @@ export default function StudentsPage() {
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Student | null>(null);
   const del = useDeleteStudent();
-  const canManage = hasPermission(useAuthStore((s) => s.permissions), 'student:manage');
-  const canEnroll = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
+  const canManage = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'student:manage',
+  );
+  const canEnroll = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'enrollment:write',
+  );
 
   const columns: ServerColumn<Student>[] = useMemo(
     () => [
@@ -1268,10 +1272,7 @@ export default function StudentsPage() {
                 maxLength={4}
                 value={list.filters.cccd_last4 ?? ''}
                 onChange={(e) =>
-                  list.setFilter(
-                    'cccd_last4',
-                    e.target.value.replace(/\D/g, '') || undefined,
-                  )
+                  list.setFilter('cccd_last4', e.target.value.replace(/\D/g, '') || undefined)
                 }
                 aria-label="4 số cuối CCCD"
               />

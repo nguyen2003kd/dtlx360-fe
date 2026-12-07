@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLOWED_DOC_EXT, DOC_TYPE_RE, MAX_UPLOAD_SIZE, validateUploadFile } from './upload';
+import { ALLOWED_DOC_EXT, DOC_TYPE_RE, MAX_UPLOAD_SIZE, validateUploadFile } from '@/components/features/admin/upload';
 
 describe('validateUploadFile', () => {
   it('accepts whitelisted extensions within the 10MB cap', () => {

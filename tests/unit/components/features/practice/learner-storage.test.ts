@@ -6,7 +6,7 @@ import {
   readLocal,
   writeLocal,
   type Profile,
-} from './learner-storage';
+} from '@/components/features/practice/learner-storage';
 describe('guest-first learner profiles', () => {
   beforeEach(() => {
     const data = new Map<string, string>();

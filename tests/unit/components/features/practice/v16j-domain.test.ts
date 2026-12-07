@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { fixedSets, examSpec, questionPool, scoreV16 } from './v16j-domain';
-import type { Question } from './domain';
+import { fixedSets, examSpec, questionPool, scoreV16 } from '@/components/features/practice/v16j-domain';
+import type { Question } from '@/components/features/practice/domain';
 const bank: Question[] = Array.from({ length: 600 }, (_, i) => ({
   n: i + 1,
   chuong: (i % 6) + 1,

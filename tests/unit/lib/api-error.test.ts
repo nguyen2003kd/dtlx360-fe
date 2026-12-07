@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { ApiError, normalizeFieldName, toApiError, validationDetails } from './api-error';
+import { ApiError, normalizeFieldName, toApiError, validationDetails } from '@/lib/api-error';
 
 function axiosErr(status: number, body?: unknown, headers: Record<string, string> = {}) {
   const err = new AxiosError('Request failed with status code ' + status);

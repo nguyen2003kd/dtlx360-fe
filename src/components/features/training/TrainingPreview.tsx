@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -39,8 +39,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { canAccessPage, ROLE_LABELS } from '@/auth/permissions';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/utils';
 import { useTrainingSnapshot, useTrainingActions, useTrainingQuery } from './use-training';
 import {
   AccountsPage,
@@ -193,6 +192,10 @@ import { AdminShell } from '@/components/layout/AdminShell';
 import { adminPagePath, appRoutes } from '@/configs/app-routes';
 import { useLogout } from '@/hooks/use-auth';
 import { useAuthStore } from '@/stores/auth';
+import { canAccessPage, defaultAdminPage, hasPermission, ROLE_LABELS } from '@/auth/permissions';
+import { useDemoMode } from './use-demo-mode';
+import type { UserRole } from '@/api/models';
+import ProfilePage from '@/pages/auth/ProfilePage';
 type PageLink = (page: string) => string;
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 const navIcons: Record<string, LucideIcon> = {
@@ -233,8 +236,38 @@ const navIcons: Record<string, LucideIcon> = {
   violations: AlertTriangle,
   'yard-bookings': CalendarDays,
 };
+function usePageAccess() {
+  const user = useAuthStore((state) => state.session?.user);
+  const demoMode = useDemoMode();
+  return (page: string) => demoMode || canAccessPage(user, page);
+}
+
+function PageAction({
+  page,
+  path,
+  className,
+  children,
+  fallback = false,
+}: {
+  page: string;
+  path: PageLink;
+  className: string;
+  children: ReactNode;
+  fallback?: boolean;
+}) {
+  const canOpen = usePageAccess();
+  if (canOpen(page))
+    return (
+      <Link to={path(page)} className={className}>
+        {children}
+      </Link>
+    );
+  return fallback ? <div className={className}>{children}</div> : null;
+}
+
 function Overview({ path }: { path: PageLink }) {
   const { records, settings, audit } = useTrainingSnapshot();
+  const canOpen = usePageAccess();
   const alerts = getAlerts(records, localDate(), settings.warningDays);
   const points = records.investors.reduce(
     (n, i) => n + investorPoints(records, i.id, localDate(), settings.factors),
@@ -296,8 +329,9 @@ function Overview({ path }: { path: PageLink }) {
   ];
   return (
     <div className="ops-dashboard">
-      <div className="ops-page-heading">
+      <div className="ops-page-heading ops-overview-heading">
         <div>
+          <span className="ops-eyebrow">TRUNG TÂM ĐÀO TẠO · ĐIỀU HÀNH</span>
           <h1>Tổng quan điều hành</h1>
           <p>Theo dõi hồ sơ, nguồn lực và tiến độ đào tạo của trung tâm.</p>
         </div>
@@ -306,29 +340,41 @@ function Overview({ path }: { path: PageLink }) {
             <CalendarDays size={15} />
             {new Date().toLocaleDateString('vi-VN')}
           </span>
-          <Button asChild>
-            <Link to={path('students')}>
-              <Plus size={16} />
-              Hồ sơ học viên
-            </Link>
-          </Button>
+          {canOpen('students') && (
+            <Button asChild>
+              <Link to={path('students')}>
+                <Users size={16} />
+                Hồ sơ học viên
+              </Link>
+            </Button>
+          )}
         </div>
+      </div>
+      <div className="ops-section-label">
+        <h2>Nguồn lực & hoạt động</h2>
+        <span>Dữ liệu phiên thử nghiệm</span>
       </div>
       <div className="ops-kpi-grid">
         {cards.map((c) => (
-          <Link to={path(c.page)} key={c.page} className="ops-kpi">
+          <PageAction
+            page={c.page}
+            path={path}
+            key={c.page}
+            className={cn('ops-kpi', canOpen(c.page) && 'ops-kpi-clickable')}
+            fallback
+          >
             <div className="ops-kpi-top">
               <span className={cn('ops-kpi-icon', c.tone)}>
                 <c.icon size={20} />
               </span>
-              <ArrowUpRight size={17} />
+              {canOpen(c.page) && <ArrowUpRight size={17} aria-hidden="true" />}
             </div>
             <div>
               <p className="ops-kpi-label">{c.label}</p>
               <p className="ops-kpi-value">{c.value.toLocaleString('vi-VN')}</p>
               <p className="ops-kpi-sub">{c.sub}</p>
             </div>
-          </Link>
+          </PageAction>
         ))}
       </div>
       <div className="ops-two-col">
@@ -338,9 +384,9 @@ function Overview({ path }: { path: PageLink }) {
               <h2>Tiến độ đào tạo</h2>
               <p>Phân bố học viên theo 9 bước nghiệp vụ</p>
             </div>
-            <Link className="ops-panel-link" to={path('workflow')}>
+            <PageAction className="ops-panel-link" page="workflow" path={path}>
               Quy trình <ArrowRight size={14} />
-            </Link>
+            </PageAction>
           </header>
           <div className="ops-panel-body">
             <div className="ops-stage-summary">
@@ -374,9 +420,9 @@ function Overview({ path }: { path: PageLink }) {
               <h2>Cảnh báo cần xử lý</h2>
               <p>Hồ sơ và giấy tờ đến hạn</p>
             </div>
-            <Link className="ops-panel-link" to={path('alerts')}>
+            <PageAction className="ops-panel-link" page="alerts" path={path}>
               Tất cả <ArrowRight size={14} />
-            </Link>
+            </PageAction>
           </header>
           <div className="ops-panel-body">
             <div className="ops-alert-summary">
@@ -394,7 +440,7 @@ function Overview({ path }: { path: PageLink }) {
                 .sort((a, b) => Number(b.level === 'bad') - Number(a.level === 'bad'))
                 .slice(0, 5)
                 .map((a, i) => (
-                  <Link to={path(a.page)} key={i} className="ops-alert-row">
+                  <PageAction page={a.page} path={path} key={i} className="ops-alert-row" fallback>
                     <AlertTriangle
                       size={17}
                       className={a.level === 'bad' ? 'text-red-600' : 'text-amber-600'}
@@ -403,7 +449,7 @@ function Overview({ path }: { path: PageLink }) {
                       <strong>{a.label}</strong>
                       <p>{a.detail}</p>
                     </div>
-                  </Link>
+                  </PageAction>
                 ))
             ) : (
               <div className="ops-empty">
@@ -428,21 +474,17 @@ function Overview({ path }: { path: PageLink }) {
             </div>
           </header>
           <div className="ops-panel-body ops-setup-list">
-            {[
-              'settings',
-              'investors',
-              'vehicles',
-              'teachers',
-              'courses',
-              'allocation',
-              'students',
-            ].map((p, i) => (
-              <Link className="ops-setup-link" to={path(p)} key={p}>
-                <span className="ops-step-num">{String(i + 1).padStart(2, '0')}</span>
-                <span>{NAV_GROUPS.flatMap((g) => g.items).find((item) => item[0] === p)?.[1]}</span>
-                <ArrowRight size={16} />
-              </Link>
-            ))}
+            {['settings', 'investors', 'vehicles', 'teachers', 'courses', 'allocation', 'students']
+              .filter(canOpen)
+              .map((p, i) => (
+                <Link className="ops-setup-link" to={path(p)} key={p}>
+                  <span className="ops-step-num">{String(i + 1).padStart(2, '0')}</span>
+                  <span>
+                    {NAV_GROUPS.flatMap((g) => g.items).find((item) => item[0] === p)?.[1]}
+                  </span>
+                  <ArrowRight size={16} />
+                </Link>
+              ))}
           </div>
         </section>
         <section className="ops-panel">
@@ -451,9 +493,9 @@ function Overview({ path }: { path: PageLink }) {
               <h2>Hoạt động gần đây</h2>
               <p>Nhật ký trong phiên xem thử</p>
             </div>
-            <Link className="ops-panel-link" to={path('audit')}>
+            <PageAction className="ops-panel-link" page="audit" path={path}>
               Nhật ký <ArrowRight size={14} />
-            </Link>
+            </PageAction>
           </header>
           <div className="ops-panel-body">
             {audit.length ? (
@@ -490,8 +532,10 @@ function Alerts({ path }: { path: PageLink }) {
       <div className={panel}>
         {alerts.length ? (
           alerts.map((a, i) => (
-            <Link
-              to={path(a.page)}
+            <PageAction
+              page={a.page}
+              path={path}
+              fallback
               key={i}
               className="flex items-start gap-3 border-b py-3 last:border-none"
             >
@@ -505,7 +549,7 @@ function Alerts({ path }: { path: PageLink }) {
                 <p className="font-medium">{a.label}</p>
                 <p className="text-sm text-muted-foreground">{a.detail}</p>
               </div>
-            </Link>
+            </PageAction>
           ))
         ) : (
           <EmptyState title="Không có cảnh báo" />
@@ -515,6 +559,8 @@ function Alerts({ path }: { path: PageLink }) {
   );
 }
 function Allocation() {
+  const demoMode = useDemoMode();
+  const canLock = useAuthStore((s) => demoMode || hasPermission(s.session?.user, 'quota:lock'));
   const { records, settings, allocations } = useTrainingSnapshot();
   const mutation = useTrainingActions();
   const [courseId, setCourseId] = useState('');
@@ -534,7 +580,9 @@ function Allocation() {
           </p>
         </div>
         <Button
-          disabled={!course || !!locked || !rows.some((r) => r.points > 0) || mutation.isPending}
+          disabled={
+            !canLock || !course || !!locked || !rows.some((r) => r.points > 0) || mutation.isPending
+          }
           onClick={() => setConfirm(true)}
         >
           {locked ? 'Đã chốt' : 'Chốt phân bổ'}
@@ -653,9 +701,9 @@ function Workflow({ path }: { path: PageLink }) {
             <p className="mt-2 text-2xl font-semibold">
               {records.students.filter((s) => s.values.stage === stage).length}
             </p>
-            <Link to={path('students')} className="mt-2 block text-sm text-primary">
+            <PageAction page="students" path={path} className="mt-2 block text-sm text-primary">
               Xem hồ sơ học viên
-            </Link>
+            </PageAction>
           </div>
         ))}
       </div>
@@ -721,6 +769,10 @@ function Graduation() {
   );
 }
 function Settings() {
+  const demoMode = useDemoMode();
+  const canManage = useAuthStore(
+    (s) => demoMode || hasPermission(s.session?.user, 'setting:manage'),
+  );
   const { settings } = useTrainingSnapshot();
   const mutation = useTrainingActions();
   const [value, setValue] = useState(settings);
@@ -732,6 +784,7 @@ function Settings() {
         className={cn(panel, 'max-w-2xl space-y-4')}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!canManage) return;
           try {
             await mutation.mutateAsync({ type: 'settings', value });
             setSaved(true);
@@ -782,7 +835,7 @@ function Settings() {
             />
           </label>
         ))}
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button type="submit" disabled={!canManage || mutation.isPending}>
           Lưu cài đặt thử nghiệm
         </Button>
         {saved && (
@@ -841,9 +894,9 @@ function Roadmap() {
       <h1>Phạm vi cần hoàn thiện</h1>
       <div className={panel}>
         <p className="mb-4 text-sm text-muted-foreground">
-          Trạng thái sau Business Correction 07 — toàn bộ trang vận hành trong chế độ thật đã
-          chạy trên API (không còn mock dữ liệu nghiệp vụ). Các mục dưới đây chờ xác nhận
-          nghiệp vụ hoặc cấu hình — không phải lỗi triển khai.
+          Trạng thái sau Business Correction 07 — toàn bộ trang vận hành trong chế độ thật đã chạy
+          trên API (không còn mock dữ liệu nghiệp vụ). Các mục dưới đây chờ xác nhận nghiệp vụ hoặc
+          cấu hình — không phải lỗi triển khai.
         </p>
         {[
           'Gate nghiệp vụ G1–G4 chưa xác nhận: định mức/hệ số lưu lượng, template file import chính thức (LMS/BA GPS/C08), biểu phí đầy đủ và ngưỡng chất lượng — hệ thống hiển thị "chưa cấu hình" thay vì giả lập giá trị.',
@@ -880,33 +933,14 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     }
   }
   const logout = useLogout();
-  const user = useAuthStore((s) => s.user);
-  const permissions = useAuthStore((s) => s.permissions);
+  const user = useAuthStore((s) => s.session?.user);
   const { records, settings } = useTrainingSnapshot();
   const alertCount = getAlerts(records, localDate(), settings.warningDays).length;
-  // BC-06 portals — vai trò NĐT/GV/HV đáp xuống trang chủ portal của mình
-  // thay vì overview tổng hợp (vốn 403/không phù hợp scope).
-  const PORTAL_HOME: Record<string, string> = {
-    INVESTOR: 'my-group',
-    TEACHER: 'my-teaching',
-    STUDENT: 'my-learning',
-  };
-  // Portal pages chỉ hiển thị cho đúng vai trò — không chỉ theo permission.
-  const PORTAL_ROLE: Record<string, string> = {
-    'my-group': 'INVESTOR',
-    'my-teaching': 'TEACHER',
-    'my-learning': 'STUDENT',
-  };
-  const pageAccessible = (id: string) =>
-    canAccessPage(permissions, id) && (!PORTAL_ROLE[id] || PORTAL_ROLE[id] === user?.role);
-  const page =
-    routePage === 'overview' && user?.role && PORTAL_HOME[user.role]
-      ? PORTAL_HOME[user.role]
-      : routePage;
+  const page = routePage;
   const module = MODULES.find((m) => m.key === (PAGE_MODULE_KEYS[page] || page));
   // Mock-backed screens still respect the backend permission set —
   // a page the role cannot access renders the forbidden view.
-  const pageAllowed = demoMode || pageAccessible(page);
+  const pageAllowed = demoMode || canAccessPage(user, page);
   // Phase-2 API-backed screens replace the mock views outside demo mode.
   const REAL_PAGES: ReadonlySet<string> = demoMode
     ? new Set()
@@ -998,11 +1032,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     ),
     submissions: <SubmissionsPage />,
     expenses: <InvoicesPage />,
-    transactions: pageIsReal ? (
-      <TransactionsPage />
-    ) : (
-      <EmptyState title="Trang API thật" />
-    ),
+    transactions: pageIsReal ? <TransactionsPage /> : <EmptyState title="Trang API thật" />,
     reconcile: pageIsReal ? <ReconcilePage /> : <EmptyState title="Trang API thật" />,
     'finance-alerts': pageIsReal ? (
       <FinanceAlertsPage path={path} />
@@ -1012,30 +1042,49 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     'yard-bookings': <YardBookingsPage />,
   };
   const current = NAV_GROUPS.find((g) => g.items.some((i) => i[0] === page));
-  const title = current?.items.find((i) => i[0] === page)?.[1] || 'Phân hệ';
+  const title =
+    page === 'profile'
+      ? 'Tài khoản của tôi'
+      : current?.items.find((i) => i[0] === page)?.[1] || 'Phân hệ';
   const groups = NAV_GROUPS.map((g) => ({
     title: g.title,
     items: g.items
-      .filter(([id]) => demoMode || pageAccessible(id))
+      .filter(([id]) => demoMode || canAccessPage(user, id))
       .map(([id, label]) => ({
         id,
         label,
         to: path(id),
         icon: navIcons[id] || FileText,
-        // Mock alert count only makes sense while the alerts page is mock.
         count: id === 'alerts' && !REAL_PAGES.has('alerts') ? alertCount : undefined,
       })),
   })).filter((g) => g.items.length > 0);
-  const displayName = user?.full_name || user?.username;
-  const roleLabel = user?.role ? ROLE_LABELS[user.role] : undefined;
+  if (!demoMode)
+    groups.push({
+      title: 'Cá nhân',
+      items: [
+        {
+          id: 'profile',
+          label: 'Tài khoản của tôi',
+          to: path('profile'),
+          icon: UserRound,
+          count: undefined,
+        },
+      ],
+    });
+  const displayName = user?.name || user?.username;
+  const roleLabel = user?.role ? ROLE_LABELS[user.role as UserRole] : undefined;
   return (
     <>
       <AdminShell
         groups={groups}
-        home={path('overview')}
+        home={path(demoMode ? 'overview' : defaultAdminPage(user))}
         title={title}
         group={current?.title || 'Quản trị'}
-        preview
+        preview={demoMode}
+        identity={{
+          name: demoMode ? 'Khách xem thử' : displayName || 'Tài khoản',
+          role: demoMode ? 'Môi trường demo' : roleLabel || 'Người dùng',
+        }}
         actions={
           <>
             {demoMode && (
@@ -1051,25 +1100,15 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
                 </Button>
               </>
             )}
-            <span
-              className="hidden items-center gap-2 text-xs sm:flex"
-              title={roleLabel || undefined}
-            >
-              <UserRound size={16} />
-              {demoMode
-                ? 'Khách xem thử'
-                : displayName
-                  ? `${displayName}${roleLabel ? ` · ${roleLabel}` : ''}`
-                  : 'Tài khoản'}
-            </span>
             <Button
               variant="outline"
               aria-label={demoMode ? 'Thoát xem thử' : 'Đăng xuất'}
               disabled={mutation.isPending}
               onClick={async () => {
-                await reset();
-                if (demoMode) navigate(appRoutes.login, { replace: true });
-                else logout();
+                if (demoMode) {
+                  await reset();
+                  navigate(appRoutes.login, { replace: true });
+                } else logout();
               }}
             >
               <LogOut size={16} />
@@ -1078,17 +1117,20 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           </>
         }
       >
-        {!pageIsReal && (
+        {page !== 'profile' && !pageIsReal && (
           <div className="ops-demo-note">
             <Info size={16} />
             <span>
-              <strong>Dữ liệu thử nghiệm (mock).</strong> Trang này là nội dung minh hoạ/thông
-              báo — toàn bộ phân hệ vận hành trong chế độ đăng nhập đã chạy trên API thật.
-              Dữ liệu nhập mất khi tải lại hoặc đăng xuất.
+              <strong>Dữ liệu nghiệp vụ thử nghiệm.</strong> Phân hệ này chưa kết nối API. Chỉ nhập
+              dữ liệu giả lập; dữ liệu mất khi tải lại hoặc đăng xuất.
             </span>
           </div>
         )}
-        {query.isPending ? (
+        {page === 'profile' ? (
+          <ProfilePage />
+        ) : pageIsReal && pageAllowed ? (
+          <Suspense fallback={<Loading />}>{views[page]}</Suspense>
+        ) : query.isPending ? (
           <p role="status" className="p-6 text-sm">
             Đang tải dữ liệu...
           </p>
@@ -1105,7 +1147,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
               {roleLabel ? ` — vai trò ${roleLabel}` : ''}.
             </p>
             <Button asChild className="mt-4" variant="outline">
-              <Link to={path('overview')}>Về tổng quan</Link>
+              <Link to={path(defaultAdminPage(user))}>Về tổng quan</Link>
             </Button>
           </div>
         ) : (

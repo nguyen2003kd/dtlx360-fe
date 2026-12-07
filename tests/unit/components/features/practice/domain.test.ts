@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseBank, createExam, scoreExam } from './domain';
+import { parseBank, createExam, scoreExam } from '@/components/features/practice/domain';
 const bank = parseBank(
   Array.from({ length: 60 }, (_, i) => ({
     n: i + 1,
