@@ -1,0 +1,664 @@
+// BC-07 §3 — feature completion: các trang vận hành còn mock
+// chuyển sang API thật.
+//   InspectionsPage — Xét xe hằng tháng (vehicles.inspection_step
+//     0–4 + PATCH /vehicles/:id/inspection, quyền vehicle:inspect).
+//   ViolationsPage  — Danh sách vi phạm C08 (students.violations
+//     JSONB từ import C08; lọc has_violations=true; preview→confirm).
+//   AuditLogPage    — Nhật ký audit (GET /audit-logs, audit:read —
+//     SYSTEM_ADMIN; bảng append-only, chỉ đọc).
+import { useMemo, useRef, useState } from 'react';
+import { ClipboardCheck, Eye, Search, Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Field, Input, Select } from '@/components/shared/Field';
+import { FormDialog } from '@/components/shared/FormDialog';
+import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { Can } from '@/auth/PermissionGuard';
+import { useServerList } from '@/hooks/use-server-list';
+import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
+import {
+  getListVehiclesQueryKey,
+  moveInspectionStep,
+  useListVehicles,
+} from '@/api/endpoints/vehicles/vehicles';
+import { useGetStudent, useListStudents } from '@/api/endpoints/students/students';
+import { useConfirmC08Import, usePreviewC08Import } from '@/api/endpoints/imports/imports';
+import { useListAuditLogs } from '@/api/endpoints/settings/settings';
+import type { AuditLogEntry, InspectionTransitionRequest, Student, Vehicle } from '@/api/models';
+import { cn } from '@/utils/utils';
+import { DetailRow, StatusBadge } from './common';
+import { fmtDate, fmtDateTime } from './format';
+
+const panel = 'rounded-lg border bg-card p-4';
+
+// ==================== Xét xe hằng tháng ====================
+// Mirror internal/modules/resource/model.go (InspectionStep*).
+const INSPECTION_STEPS: readonly { value: number; label: string }[] = [
+  { value: 0, label: 'Còn hạn' },
+  { value: 1, label: 'Chờ chủ xe nộp giấy tờ' },
+  { value: 2, label: 'Đã nộp đủ – chờ đăng ký Sở' },
+  { value: 3, label: 'Đã đăng ký Sở – chờ cấp' },
+  { value: 4, label: 'Đã cấp giấy phép' },
+];
+const stepLabel = (s?: number) =>
+  INSPECTION_STEPS.find((x) => x.value === s)?.label ?? `${s ?? 0}/5`;
+
+function TransitionDialog({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: () => void }) {
+  const [step, setStep] = useState<number | ''>('');
+  const [note, setNote] = useState('');
+  const [pending, setPending] = useState(false);
+  const current = vehicle?.inspection_step ?? 0;
+
+  const submit = async () => {
+    if (!vehicle?.id || step === '' || pending) return;
+    setPending(true);
+    try {
+      const data: InspectionTransitionRequest = {
+        step,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      };
+      await moveInspectionStep(vehicle.id, data);
+      void queryClient.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
+      toast.success(
+        `Đã chuyển ${vehicle.plate_number}: ${stepLabel(current)} → ${stepLabel(step)}`,
+      );
+      onClose();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <FormDialog
+      open={!!vehicle}
+      onOpenChange={(open) => !open && onClose()}
+      title={`Chuyển bước xét xe — ${vehicle?.plate_number ?? ''}`}
+      description="Chuyển bước được ghi audit log; PATCH /vehicles không đổi được trạng thái này."
+    >
+      <div className="space-y-4">
+        <p className="text-sm">
+          Trạng thái hiện tại: <strong>{stepLabel(current)}</strong>
+        </p>
+        <Field label="Chuyển đến" required>
+          <Select
+            value={step === '' ? '' : String(step)}
+            onChange={(e) => setStep(e.target.value === '' ? '' : Number(e.target.value))}
+            disabled={pending}
+          >
+            <option value="">-- Chọn trạng thái --</option>
+            {INSPECTION_STEPS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.value} — {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Ghi chú">
+          <Input
+            value={note}
+            maxLength={500}
+            onChange={(e) => setNote(e.target.value)}
+            disabled={pending}
+          />
+        </Field>
+        <div className="ops-dialog-actions">
+          <Button variant="outline" onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button onClick={() => void submit()} disabled={pending || step === ''}>
+            {pending ? 'Đang chuyển...' : 'Chuyển bước'}
+          </Button>
+        </div>
+      </div>
+    </FormDialog>
+  );
+}
+
+export function InspectionsPage() {
+  const list = useServerList<{
+    inspection_step?: number;
+    status?: string;
+    ownership_type?: string;
+  }>({ sort: 'inspection_step' });
+  const [transition, setTransition] = useState<Vehicle | null>(null);
+
+  const params = useMemo(
+    () => ({ ...list.params, per_page: list.perPage }),
+    [list.params, list.perPage],
+  );
+  const q = useListVehicles(params);
+
+  const columns: ServerColumn<Vehicle>[] = useMemo(
+    () => [
+      {
+        id: 'plate',
+        header: 'Biển số',
+        sortKey: 'plate_number',
+        cell: (v) => (
+          <div>
+            <p className="font-medium">{v.plate_number}</p>
+            <p className="text-xs text-muted-foreground">{v.license_class ?? ''}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'step',
+        header: 'Bước xét xe',
+        sortKey: 'inspection_step',
+        cell: (v) => (
+          <StatusBadge
+            label={`${v.inspection_step ?? 0} — ${stepLabel(v.inspection_step)}`}
+            tone={v.inspection_step === 4 ? 'good' : v.inspection_step === 0 ? 'muted' : 'warn'}
+          />
+        ),
+      },
+      {
+        id: 'permit',
+        header: 'Hạn giấy phép',
+        sortKey: 'permit_expires_at',
+        cell: (v) => fmtDate(v.permit_expires_at),
+      },
+      {
+        id: 'inspection',
+        header: 'Hạn đăng kiểm',
+        sortKey: 'inspection_expires_at',
+        cell: (v) => fmtDate(v.inspection_expires_at),
+      },
+      {
+        id: 'act',
+        header: '',
+        cell: (v) => (
+          <Can permission="vehicle:inspect">
+            <Button variant="outline" onClick={() => setTransition(v)}>
+              <ClipboardCheck size={14} /> Chuyển bước
+            </Button>
+          </Can>
+        ),
+      },
+    ],
+    [],
+  );
+
+  return (
+    <section className="space-y-4">
+      <header className="ops-page-heading">
+        <div>
+          <h2 className="text-xl font-semibold">Xét xe hằng tháng</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Quy trình 5 bước theo inspection_step — chuyển bước qua endpoint chuyên dụng, có audit.
+            Xe không tồn tại trong scope không hiển thị.
+          </p>
+        </div>
+      </header>
+      <ServerTable
+        data={q.data?.data}
+        meta={q.data?.meta}
+        columns={columns}
+        rowKey={(v) => v.id ?? ''}
+        isPending={q.isPending}
+        isError={q.isError}
+        error={q.error}
+        onRetry={() => void q.refetch()}
+        searchInput={list.searchInput}
+        onSearchInput={list.setSearchInput}
+        searchPlaceholder="Tìm biển số / số GP / IMEI..."
+        toolbar={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label="Bước xét xe"
+              value={
+                list.filters.inspection_step === undefined
+                  ? ''
+                  : String(list.filters.inspection_step)
+              }
+              onChange={(e) =>
+                list.setFilter(
+                  'inspection_step',
+                  e.target.value === '' ? undefined : Number(e.target.value),
+                )
+              }
+            >
+              <option value="">Tất cả bước</option>
+              {INSPECTION_STEPS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.value} — {s.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Trạng thái xe"
+              value={list.filters.status ?? ''}
+              onChange={(e) => list.setFilter('status', e.target.value || undefined)}
+            >
+              <option value="">Mọi trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="MAINTENANCE">Bảo trì</option>
+              <option value="INACTIVE">Ngừng</option>
+            </Select>
+            <Select
+              aria-label="Loại sở hữu"
+              value={list.filters.ownership_type ?? ''}
+              onChange={(e) => list.setFilter('ownership_type', e.target.value || undefined)}
+            >
+              <option value="">Mọi loại sở hữu</option>
+              <option value="CENTER">Xe trung tâm</option>
+              <option value="INVESTOR">Xe nhà đầu tư</option>
+              <option value="RENTED">Xe thuê</option>
+            </Select>
+          </div>
+        }
+        sort={list.sort}
+        order={list.order}
+        onToggleSort={list.toggleSort}
+        page={list.page}
+        onPage={list.setPage}
+        perPage={list.perPage}
+        onPerPage={list.setPageSize}
+      />
+      <TransitionDialog vehicle={transition} onClose={() => setTransition(null)} />
+    </section>
+  );
+}
+
+// ==================== Danh sách vi phạm (C08) ====================
+
+const VIOLATION_FIELD_LABELS: Record<string, string> = {
+  key: 'Khoá',
+  violation_code: 'Mã vi phạm',
+  description: 'Nội dung',
+  decision_no: 'Số quyết định',
+  violated_at: 'Thời gian vi phạm',
+  status: 'Trạng thái',
+  source: 'Nguồn',
+  imported_at: 'Ngày nhập',
+};
+
+function StudentViolationDetail({
+  studentId,
+  onClose,
+}: {
+  studentId: string;
+  onClose: () => void;
+}) {
+  const q = useGetStudent(studentId);
+  const st = q.data?.data;
+  const violations = st?.violations ?? [];
+  return (
+    <FormDialog
+      open={!!studentId}
+      onOpenChange={(open) => !open && onClose()}
+      title={`Vi phạm — ${st?.code ?? ''} ${st?.full_name ?? ''}`}
+      description="Bản ghi violations JSONB từ import C08 — chỉ đọc; không sửa/xoá thủ công."
+    >
+      <div className="space-y-3">
+        {q.isPending && <p className="text-sm">Đang tải...</p>}
+        {q.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {getErrorMessage(q.error)}
+          </p>
+        )}
+        {!q.isPending && violations.length === 0 && (
+          <p className="text-sm text-muted-foreground">Không có bản ghi vi phạm.</p>
+        )}
+        {violations.map((v, i) => (
+          <div key={i} className={`${panel} space-y-1`}>
+            {Object.entries(VIOLATION_FIELD_LABELS).map(([k, label]) => {
+              const raw = v[k];
+              if (raw === undefined || raw === null || raw === '') return null;
+              return (
+                <DetailRow key={k} label={label}>
+                  {String(raw)}
+                </DetailRow>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </FormDialog>
+  );
+}
+
+function C08ImportCard() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const preview = usePreviewC08Import();
+  const confirm = useConfirmC08Import();
+  const report = preview.data?.data ?? null;
+
+  const onPreview = async () => {
+    if (!file) return;
+    try {
+      await preview.mutateAsync({ data: { file } });
+      setConfirmed(false);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const onConfirm = async () => {
+    if (!file) return;
+    try {
+      const resp = await confirm.mutateAsync({ data: { file } });
+      const r = resp.data;
+      toast.success(`Đã ghi ${r?.applied ?? 0} dòng, bỏ trùng ${r?.skipped_duplicates ?? 0}`);
+      setConfirmed(true);
+      void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  return (
+    <div className={panel}>
+      <h3 className="font-semibold">Import C08</h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        File xlsx layout nội bộ; dòng đã có ngày trả lại bị bỏ qua (skipped_returned). C08 là cảnh
+        báo, không tự chặn xét tốt nghiệp.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".xlsx"
+          className="hidden"
+          onChange={(e) => {
+            setFile(e.target.files?.[0] ?? null);
+            setConfirmed(false);
+          }}
+        />
+        <Button variant="outline" onClick={() => fileRef.current?.click()}>
+          <Upload size={15} />
+          {file ? file.name : 'Chọn file'}
+        </Button>
+        <Button onClick={onPreview} disabled={!file || preview.isPending}>
+          {preview.isPending ? 'Đang kiểm...' : 'Xem trước'}
+        </Button>
+        {report && !confirmed && (
+          <Button variant="outline" onClick={onConfirm} disabled={confirm.isPending}>
+            {confirm.isPending ? 'Đang ghi...' : 'Xác nhận ghi'}
+          </Button>
+        )}
+      </div>
+      {report && (
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <StatusBadge label={`${report.total_rows ?? 0} dòng`} tone="muted" />
+          <StatusBadge label={`${report.valid_count ?? 0} hợp lệ`} tone="good" />
+          {(report.invalid_count ?? 0) > 0 && (
+            <StatusBadge label={`${report.invalid_count} lỗi`} tone="bad" />
+          )}
+          <StatusBadge label={`${report.applied ?? 0} áp dụng`} tone="good" />
+          {(report.skipped_returned ?? 0) > 0 && (
+            <StatusBadge label={`${report.skipped_returned} đã trả`} tone="muted" />
+          )}
+          {confirmed && <StatusBadge label="Đã ghi vào hệ thống" tone="good" />}
+        </div>
+      )}
+      {!!report?.errors?.length && (
+        <div className="mt-2 max-h-36 overflow-auto rounded-md border p-2 text-xs">
+          {report.errors.map((e, i) => (
+            <p key={i} className="text-destructive">
+              Dòng {e.row}
+              {e.column ? ` · ${e.column}` : ''}: {e.message}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ViolationsPage() {
+  const list = useServerList({ sort: 'created_at' });
+  const [detailId, setDetailId] = useState('');
+
+  const params = useMemo(
+    () => ({ ...list.params, has_violations: true, per_page: list.perPage }),
+    [list.params, list.perPage],
+  );
+  const q = useListStudents(params);
+
+  const columns: ServerColumn<Student>[] = useMemo(
+    () => [
+      {
+        id: 'student',
+        header: 'Học viên',
+        sortKey: 'code',
+        cell: (s) => (
+          <div>
+            <p className="font-medium">
+              {s.code} — {s.full_name}
+            </p>
+            <p className="text-xs text-muted-foreground">CCCD •••{s.cccd_number?.slice(-4)}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'phone',
+        header: 'Điện thoại',
+        cell: (s) => s.phone ?? '—',
+      },
+      {
+        id: 'violations',
+        header: 'Số bản ghi',
+        cell: (s) => (
+          <StatusBadge
+            label={`${s.violations?.length ?? 0} vi phạm`}
+            tone={s.violations?.length ? 'warn' : 'muted'}
+          />
+        ),
+      },
+      {
+        id: 'act',
+        header: '',
+        cell: (s) => (
+          <Button variant="outline" onClick={() => setDetailId(s.id ?? '')}>
+            <Eye size={14} /> Chi tiết
+          </Button>
+        ),
+      },
+    ],
+    [],
+  );
+
+  return (
+    <section className="space-y-4">
+      <header className="ops-page-heading">
+        <div>
+          <h2 className="text-xl font-semibold">Danh sách vi phạm</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Học viên có bản ghi vi phạm từ import C08 (students.violations). C08 chỉ là cảnh báo —
+            không tự chặn xét tốt nghiệp; mẫu file chính thức vẫn chờ xác nhận.
+          </p>
+        </div>
+      </header>
+      <Can permission="data:import">
+        <C08ImportCard />
+      </Can>
+      <ServerTable
+        data={q.data?.data}
+        meta={q.data?.meta}
+        columns={columns}
+        rowKey={(s) => s.id ?? ''}
+        isPending={q.isPending}
+        isError={q.isError}
+        error={q.error}
+        onRetry={() => void q.refetch()}
+        searchInput={list.searchInput}
+        onSearchInput={list.setSearchInput}
+        searchPlaceholder="Tìm mã / tên / CCCD..."
+        sort={list.sort}
+        order={list.order}
+        onToggleSort={list.toggleSort}
+        page={list.page}
+        onPage={list.setPage}
+        perPage={list.perPage}
+        onPerPage={list.setPageSize}
+      />
+      <StudentViolationDetail studentId={detailId} onClose={() => setDetailId('')} />
+    </section>
+  );
+}
+
+// ==================== Nhật ký audit ====================
+
+function PayloadDialog({ entry, onClose }: { entry: AuditLogEntry | null; onClose: () => void }) {
+  return (
+    <FormDialog
+      open={!!entry}
+      onOpenChange={(open) => !open && onClose()}
+      title={`${entry?.action ?? ''} — ${entry?.entity_type ?? ''}`}
+      description="Dữ liệu JSONB nguyên trạng — bằng chứng sự kiện, chỉ đọc."
+    >
+      <div className="space-y-2 text-sm">
+        <DetailRow label="Thời gian">{fmtDateTime(entry?.created_at)}</DetailRow>
+        <DetailRow label="Tác nhân">
+          {entry?.actor_name ?? '—'}{' '}
+          <span className="text-xs text-muted-foreground">({entry?.actor_id ?? '—'})</span>
+        </DetailRow>
+        <DetailRow label="Entity">{entry?.entity_id ?? '—'}</DetailRow>
+        <DetailRow label="IP">{entry?.ip_address ?? '—'}</DetailRow>
+        <DetailRow label="User-Agent">
+          <span className="break-all text-xs">{entry?.user_agent || '—'}</span>
+        </DetailRow>
+        <pre className={cn('max-h-72 overflow-auto rounded-md border bg-muted/40 p-3 text-xs')}>
+          {entry?.payload ? JSON.stringify(entry.payload, null, 2) : '—'}
+        </pre>
+      </div>
+    </FormDialog>
+  );
+}
+
+export function AuditLogPage() {
+  const list = useServerList<{
+    entity_type?: string;
+    action?: string;
+    from?: string;
+    to?: string;
+  }>({ sort: 'created_at', order: 'desc' });
+  const [detail, setDetail] = useState<AuditLogEntry | null>(null);
+
+  const params = useMemo(
+    () => ({ ...list.params, per_page: list.perPage }),
+    [list.params, list.perPage],
+  );
+  const q = useListAuditLogs(params);
+
+  const columns: ServerColumn<AuditLogEntry>[] = useMemo(
+    () => [
+      {
+        id: 'time',
+        header: 'Thời gian',
+        sortKey: 'created_at',
+        cell: (a) => <span className="whitespace-nowrap text-sm">{fmtDateTime(a.created_at)}</span>,
+      },
+      {
+        id: 'actor',
+        header: 'Tác nhân',
+        cell: (a) => (
+          <div>
+            <p className="text-sm font-medium">{a.actor_name ?? '—'}</p>
+            <p className="text-xs text-muted-foreground">{a.actor_id ?? ''}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'action',
+        header: 'Hành động',
+        cell: (a) => <StatusBadge label={a.action ?? '—'} tone="muted" />,
+      },
+      {
+        id: 'entity',
+        header: 'Đối tượng',
+        cell: (a) => (
+          <div>
+            <p className="text-sm">{a.entity_type}</p>
+            <p className="max-w-40 truncate text-xs text-muted-foreground">{a.entity_id ?? ''}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'ip',
+        header: 'IP',
+        cell: (a) => <span className="text-xs">{a.ip_address ?? '—'}</span>,
+      },
+      {
+        id: 'act',
+        header: '',
+        cell: (a) => (
+          <Button variant="outline" onClick={() => setDetail(a)}>
+            <Search size={14} /> Payload
+          </Button>
+        ),
+      },
+    ],
+    [],
+  );
+
+  return (
+    <section className="space-y-4">
+      <header className="ops-page-heading">
+        <div>
+          <h2 className="text-xl font-semibold">Nhật ký audit</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Audit trail append-only của hệ thống — không xoá/sửa; mặc định sắp xếp mới nhất trước.
+            Quyền audit:read (SYSTEM_ADMIN).
+          </p>
+        </div>
+      </header>
+      <ServerTable
+        data={q.data?.data}
+        meta={q.data?.meta}
+        columns={columns}
+        rowKey={(a) => a.id ?? ''}
+        isPending={q.isPending}
+        isError={q.isError}
+        error={q.error}
+        onRetry={() => void q.refetch()}
+        searchInput={list.searchInput}
+        onSearchInput={list.setSearchInput}
+        searchPlaceholder="Tìm action / entity / username..."
+        toolbar={
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label="Entity type"
+              placeholder="entity_type (vd: students)"
+              value={list.filters.entity_type ?? ''}
+              onChange={(e) => list.setFilter('entity_type', e.target.value || undefined)}
+              className="w-44"
+            />
+            <Input
+              aria-label="Action"
+              placeholder="action (vd: CREATE)"
+              value={list.filters.action ?? ''}
+              onChange={(e) => list.setFilter('action', e.target.value || undefined)}
+              className="w-40"
+            />
+            <Input
+              aria-label="Từ ngày"
+              type="date"
+              value={list.filters.from ?? ''}
+              onChange={(e) => list.setFilter('from', e.target.value || undefined)}
+            />
+            <Input
+              aria-label="Đến ngày"
+              type="date"
+              value={list.filters.to ?? ''}
+              onChange={(e) => list.setFilter('to', e.target.value || undefined)}
+            />
+          </div>
+        }
+        sort={list.sort}
+        order={list.order}
+        onToggleSort={list.toggleSort}
+        page={list.page}
+        onPage={list.setPage}
+        perPage={list.perPage}
+        onPerPage={list.setPageSize}
+      />
+      <PayloadDialog entry={detail} onClose={() => setDetail(null)} />
+    </section>
+  );
+}

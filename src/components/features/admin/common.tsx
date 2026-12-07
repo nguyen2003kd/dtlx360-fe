@@ -1,4 +1,5 @@
 import { cn } from '@/utils/utils';
+import { DocMetaLegalStatus } from '@/api/models';
 
 export function StatusBadge({
   label,
@@ -8,6 +9,14 @@ export function StatusBadge({
   tone: 'good' | 'bad' | 'warn' | 'muted';
 }) {
   return <span className={cn('ops-status', tone !== 'muted' && tone)}>{label}</span>;
+}
+
+/** Badge trạng thái xác nhận pháp lý của văn bản quy định. */
+export function LegalStatusBadge({ status }: { status?: DocMetaLegalStatus | string }) {
+  if (status === DocMetaLegalStatus.VERIFIED) {
+    return <span className="ops-badge ops-badge-ok">Đã xác nhận</span>;
+  }
+  return <span className="ops-badge">Chưa xác nhận — tham khảo</span>;
 }
 
 /** Label/value row used inside detail dialogs. */

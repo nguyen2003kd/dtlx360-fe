@@ -26,4 +26,11 @@ export interface PaymentRequest {
    * @maxLength 100
    */
   reference?: string;
+  /**
+   * ngày thanh toán thực tế (YYYY-MM-DD | RFC3339)
+   * @maxLength 40
+   */
+  paid_at?: string;
+  /** @maxLength 300 */
+  note?: string;
 }

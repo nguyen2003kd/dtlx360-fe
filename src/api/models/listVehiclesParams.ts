@@ -49,4 +49,13 @@ status?: VehicleStatus;
 ownership_type?: OwnershipType;
 license_class?: string;
 investor_id?: string;
+/**
+ * Lọc theo bước xét xe hằng tháng (0–5): 0 Còn hạn,
+1 Chờ chủ xe nộp giấy tờ, 2 Đã nộp đủ – chờ đăng ký Sở,
+3 Đã đăng ký Sở – chờ cấp, 4 Đã cấp giấy phép (BC-07 §3).
+
+ * @minimum 0
+ * @maximum 5
+ */
+inspection_step?: number;
 };

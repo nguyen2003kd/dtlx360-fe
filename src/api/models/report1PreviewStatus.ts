@@ -24,4 +24,5 @@ export type Report1PreviewStatus = typeof Report1PreviewStatus[keyof typeof Repo
 export const Report1PreviewStatus = {
   SUBMITTED: 'SUBMITTED',
   APPROVED: 'APPROVED',
+  FILED: 'FILED',
 } as const;

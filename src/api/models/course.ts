@@ -29,12 +29,19 @@ export interface Course {
   end_date?: string | null;
   /** @nullable */
   target_students?: number | null;
-  /** Định mức đóng băng lúc tạo (theory_hours, cabin_hours,
-dat_km, passing_score, license_class) — read-only.
+  /** Định mức đóng băng lúc tạo (license_class, theory_hours,
+practice_hours, cabin_hours, dat_km, dat_night_hours,
+dat_auto_hours, duration_months, total_hours,
+passing_score…) — read-only, không backfill khóa cũ.
+Giá trị 0 ≠ "không áp dụng"; trường vắng = chưa cấu hình.
  */
   program_snapshot?: CourseProgramSnapshot;
   training_plan?: TrainingPlan;
-  /** @nullable */
+  /**
+   * FILED = đã ghi nhận gửi Sở (thủ công, không kết nối Sở).
+
+   * @nullable
+   */
   report1_status?: CourseReport1Status;
   /** @nullable */
   report1_submitted_at?: string | null;

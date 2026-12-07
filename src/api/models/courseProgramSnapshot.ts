@@ -15,8 +15,11 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 
 /**
- * Định mức đóng băng lúc tạo (theory_hours, cabin_hours,
-dat_km, passing_score, license_class) — read-only.
+ * Định mức đóng băng lúc tạo (license_class, theory_hours,
+practice_hours, cabin_hours, dat_km, dat_night_hours,
+dat_auto_hours, duration_months, total_hours,
+passing_score…) — read-only, không backfill khóa cũ.
+Giá trị 0 ≠ "không áp dụng"; trường vắng = chưa cấu hình.
 
  */
 export type CourseProgramSnapshot = { [key: string]: unknown };

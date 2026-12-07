@@ -13,10 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -29,1356 +26,3633 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
   ConflictResponse,
   CreateInvoiceRequest,
   CreateSubmissionRequest,
+  CreateYardBookingRequest,
   DownloadUrlResponse,
+  EligibleEnrollmentListResponse,
+  ExportInvoicesParams,
+  ExportPaymentsParams,
+  ExportReconcileParams,
+  ExportSubmissionsParams,
+  ExportTransactionsParams,
+  FinanceReconcileResponse,
   FinanceReportParams,
   FinanceReportResponse,
   FinancialAlertListResponse,
   ForbiddenResponse,
   InvoiceListResponse,
+  InvoicePaymentRequest,
   InvoiceResponse,
+  ListEligibleEnrollmentsParams,
   ListInvoicesParams,
   ListSubmissionsParams,
   ListTransactionsParams,
+  ListYardBookingsParams,
   NotFoundResponse,
   PaymentRequest,
   ReconcileExamFeesParams,
   ReconcileResponse,
+  RejectInvoiceRequest,
   SubmissionListResponse,
+  SubmissionPreviewResponse,
   SubmissionResponse,
   TransactionListResponse,
   TransactionResponse,
-  UploadInvoiceFileBody
+  UploadInvoiceFileBody,
+  YardBookingListResponse,
+  YardBookingResponse,
+  YardFeeSummaryResponse,
+  YardParticipantResponse,
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
 
 /**
  * @summary Danh sách phiếu nộp hồ sơ NĐT (phân trang, scope)
  */
 export const listSubmissions = (
-    params?: ListSubmissionsParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ListSubmissionsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<SubmissionListResponse>(
-      {url: `/api/v1/finance/submissions`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<SubmissionListResponse>(
+    { url: `/api/v1/finance/submissions`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getListSubmissionsQueryKey = (params?: ListSubmissionsParams) => {
+  return [`/api/v1/finance/submissions`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getListSubmissionsQueryKey = (params?: ListSubmissionsParams,) => {
-    return [
-    `/api/v1/finance/submissions`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListSubmissionsQueryOptions = <TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListSubmissionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListSubmissionsQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getListSubmissionsQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSubmissions>>> = ({ signal }) =>
+    listSubmissions(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSubmissions>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSubmissions>>> = ({ signal }) => listSubmissions(params, requestOptions, signal);
+export type ListSubmissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSubmissions>>>;
+export type ListSubmissionsQueryError = ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListSubmissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSubmissions>>>
-export type ListSubmissionsQueryError = ForbiddenResponse
-
-
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
- params: undefined |  ListSubmissionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>> & Pick<
+export function useListSubmissions<
+  TData = Awaited<ReturnType<typeof listSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ListSubmissionsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSubmissions>>,
           TError,
           Awaited<ReturnType<typeof listSubmissions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
- params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListSubmissions<
+  TData = Awaited<ReturnType<typeof listSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSubmissions>>,
           TError,
           Awaited<ReturnType<typeof listSubmissions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
- params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListSubmissions<
+  TData = Awaited<ReturnType<typeof listSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách phiếu nộp hồ sơ NĐT (phân trang, scope)
  */
 
-export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ForbiddenResponse>(
- params?: ListSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListSubmissions<
+  TData = Awaited<ReturnType<typeof listSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListSubmissionsQueryOptions(params, options);
 
-  const queryOptions = getListSubmissionsQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
 
-
-
-
 /**
- * amount = fee_per_student (fees.schedule.SUBMISSION_FEE) × số
-hồ sơ. Mọi enrollment phải thuộc đúng NĐT+khóa và chưa nằm
-trong phiếu khác còn hiệu lực.
+ * BC-05: gửi fee_items → nhiều khoản thu theo biểu phí (BE tra
+fees.schedule + snapshot đơn giá; mã không cấu hình → 409
+CONFIGURATION_REQUIRED). Rỗng → legacy: amount =
+fee_per_student (fees.schedule.SUBMISSION_FEE) × số hồ sơ.
+Mọi enrollment phải thuộc đúng NĐT+khóa và chưa nằm trong
+phiếu khác còn hiệu lực.
  * @summary Tạo phiếu nộp hồ sơ (finance:write)
  */
 export const createSubmission = (
-    createSubmissionRequest: CreateSubmissionRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  createSubmissionRequest: CreateSubmissionRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<SubmissionResponse>(
-      {url: `/api/v1/finance/submissions`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: createSubmissionRequest, signal
+  return customInstance<SubmissionResponse>(
+    {
+      url: `/api/v1/finance/submissions`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: createSubmissionRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getCreateSubmissionMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSubmission>>,
+    TError,
+    { data: CreateSubmissionRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSubmission>>,
+  TError,
+  { data: CreateSubmissionRequest },
+  TContext
+> => {
+  const mutationKey = ['createSubmission'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getCreateSubmissionMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{data: CreateSubmissionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{data: CreateSubmissionRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSubmission>>,
+    { data: CreateSubmissionRequest }
+  > = (props) => {
+    const { data } = props ?? {};
 
-const mutationKey = ['createSubmission'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return createSubmission(data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type CreateSubmissionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createSubmission>>
+>;
+export type CreateSubmissionMutationBody = CreateSubmissionRequest;
+export type CreateSubmissionMutationError = ForbiddenResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSubmission>>, {data: CreateSubmissionRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  createSubmission(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreateSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof createSubmission>>>
-    export type CreateSubmissionMutationBody = CreateSubmissionRequest
-    export type CreateSubmissionMutationError = ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Tạo phiếu nộp hồ sơ (finance:write)
  */
-export const useCreateSubmission = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{data: CreateSubmissionRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createSubmission>>,
-        TError,
-        {data: CreateSubmissionRequest},
-        TContext
-      > => {
+export const useCreateSubmission = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createSubmission>>,
+      TError,
+      { data: CreateSubmissionRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createSubmission>>,
+  TError,
+  { data: CreateSubmissionRequest },
+  TContext
+> => {
+  const mutationOptions = getCreateSubmissionMutationOptions(options);
 
-      const mutationOptions = getCreateSubmissionMutationOptions(options);
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Hồ sơ của NĐT trong khóa chưa nằm trong phiếu còn hiệu lực (ô chọn học viên — [D] tr.40)
+ */
+export const listEligibleEnrollments = (
+  params: ListEligibleEnrollmentsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<EligibleEnrollmentListResponse>(
+    { url: `/api/v1/finance/submissions/eligible-enrollments`, method: 'GET', params, signal },
+    options,
+  );
+};
 
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+export const getListEligibleEnrollmentsQueryKey = (params?: ListEligibleEnrollmentsParams) => {
+  return [`/api/v1/finance/submissions/eligible-enrollments`, ...(params ? [params] : [])] as const;
+};
+
+export const getListEligibleEnrollmentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listEligibleEnrollments>>,
+  TError = ForbiddenResponse,
+>(
+  params: ListEligibleEnrollmentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listEligibleEnrollments>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListEligibleEnrollmentsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listEligibleEnrollments>>> = ({
+    signal,
+  }) => listEligibleEnrollments(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listEligibleEnrollments>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListEligibleEnrollmentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listEligibleEnrollments>>
+>;
+export type ListEligibleEnrollmentsQueryError = ForbiddenResponse;
+
+export function useListEligibleEnrollments<
+  TData = Awaited<ReturnType<typeof listEligibleEnrollments>>,
+  TError = ForbiddenResponse,
+>(
+  params: ListEligibleEnrollmentsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listEligibleEnrollments>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEligibleEnrollments>>,
+          TError,
+          Awaited<ReturnType<typeof listEligibleEnrollments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListEligibleEnrollments<
+  TData = Awaited<ReturnType<typeof listEligibleEnrollments>>,
+  TError = ForbiddenResponse,
+>(
+  params: ListEligibleEnrollmentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listEligibleEnrollments>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEligibleEnrollments>>,
+          TError,
+          Awaited<ReturnType<typeof listEligibleEnrollments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListEligibleEnrollments<
+  TData = Awaited<ReturnType<typeof listEligibleEnrollments>>,
+  TError = ForbiddenResponse,
+>(
+  params: ListEligibleEnrollmentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listEligibleEnrollments>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Hồ sơ của NĐT trong khóa chưa nằm trong phiếu còn hiệu lực (ô chọn học viên — [D] tr.40)
+ */
+
+export function useListEligibleEnrollments<
+  TData = Awaited<ReturnType<typeof listEligibleEnrollments>>,
+  TError = ForbiddenResponse,
+>(
+  params: ListEligibleEnrollmentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listEligibleEnrollments>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListEligibleEnrollmentsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Backend là nguồn tính tiền chính thức: tra fees.schedule,
+snapshot đơn giá, trả total_expected + blocked_enrollments.
+FE hiển thị rồi gọi POST /submissions để confirm.
+ * @summary Preview phiếu nộp — BE tính tổng + snapshot biểu phí (không ghi DB)
+ */
+export const previewSubmission = (
+  createSubmissionRequest: CreateSubmissionRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<SubmissionPreviewResponse>(
+    {
+      url: `/api/v1/finance/submissions/preview`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: createSubmissionRequest,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPreviewSubmissionMutationOptions = <
+  TError = ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewSubmission>>,
+    TError,
+    { data: CreateSubmissionRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewSubmission>>,
+  TError,
+  { data: CreateSubmissionRequest },
+  TContext
+> => {
+  const mutationKey = ['previewSubmission'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewSubmission>>,
+    { data: CreateSubmissionRequest }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewSubmission(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewSubmissionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewSubmission>>
+>;
+export type PreviewSubmissionMutationBody = CreateSubmissionRequest;
+export type PreviewSubmissionMutationError = ConflictResponse;
+
+/**
+ * @summary Preview phiếu nộp — BE tính tổng + snapshot biểu phí (không ghi DB)
+ */
+export const usePreviewSubmission = <TError = ConflictResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewSubmission>>,
+      TError,
+      { data: CreateSubmissionRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewSubmission>>,
+  TError,
+  { data: CreateSubmissionRequest },
+  TContext
+> => {
+  const mutationOptions = getPreviewSubmissionMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Chi tiết phiếu nộp hồ sơ
  */
 export const getSubmission = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<SubmissionResponse>(
-      {url: `/api/v1/finance/submissions/${id}`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<SubmissionResponse>(
+    { url: `/api/v1/finance/submissions/${id}`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetSubmissionQueryKey = (id?: string) => {
+  return [`/api/v1/finance/submissions/${id}`] as const;
+};
 
-
-export const getGetSubmissionQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/finance/submissions/${id}`
-    ] as const;
-    }
-
-    
-export const getGetSubmissionQueryOptions = <TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetSubmissionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSubmission>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetSubmissionQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetSubmissionQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSubmission>>> = ({ signal }) =>
+    getSubmission(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSubmission>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSubmission>>> = ({ signal }) => getSubmission(id, requestOptions, signal);
+export type GetSubmissionQueryResult = NonNullable<Awaited<ReturnType<typeof getSubmission>>>;
+export type GetSubmissionQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetSubmissionQueryResult = NonNullable<Awaited<ReturnType<typeof getSubmission>>>
-export type GetSubmissionQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> & Pick<
+export function useGetSubmission<
+  TData = Awaited<ReturnType<typeof getSubmission>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSubmission>>,
           TError,
           Awaited<ReturnType<typeof getSubmission>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetSubmission<
+  TData = Awaited<ReturnType<typeof getSubmission>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSubmission>>,
           TError,
           Awaited<ReturnType<typeof getSubmission>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetSubmission<
+  TData = Awaited<ReturnType<typeof getSubmission>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Chi tiết phiếu nộp hồ sơ
  */
 
-export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetSubmission<
+  TData = Awaited<ReturnType<typeof getSubmission>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetSubmissionQueryOptions(id, options);
 
-  const queryOptions = getGetSubmissionQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Ghi nhận thu tiền vào phiếu (idempotent theo reference)
  */
 export const paySubmission = (
-    id: string,
-    paymentRequest: PaymentRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  paymentRequest: PaymentRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<SubmissionResponse>(
-      {url: `/api/v1/finance/submissions/${id}/payments`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: paymentRequest, signal
+  return customInstance<SubmissionResponse>(
+    {
+      url: `/api/v1/finance/submissions/${id}/payments`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: paymentRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getPaySubmissionMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof paySubmission>>,
+    TError,
+    { id: string; data: PaymentRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof paySubmission>>,
+  TError,
+  { id: string; data: PaymentRequest },
+  TContext
+> => {
+  const mutationKey = ['paySubmission'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getPaySubmissionMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof paySubmission>>, TError,{id: string;data: PaymentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof paySubmission>>, TError,{id: string;data: PaymentRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof paySubmission>>,
+    { id: string; data: PaymentRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['paySubmission'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return paySubmission(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type PaySubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof paySubmission>>>;
+export type PaySubmissionMutationBody = PaymentRequest;
+export type PaySubmissionMutationError = ForbiddenResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof paySubmission>>, {id: string;data: PaymentRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  paySubmission(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PaySubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof paySubmission>>>
-    export type PaySubmissionMutationBody = PaymentRequest
-    export type PaySubmissionMutationError = ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Ghi nhận thu tiền vào phiếu (idempotent theo reference)
  */
-export const usePaySubmission = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof paySubmission>>, TError,{id: string;data: PaymentRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof paySubmission>>,
-        TError,
-        {id: string;data: PaymentRequest},
-        TContext
-      > => {
+export const usePaySubmission = <TError = ForbiddenResponse | ConflictResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof paySubmission>>,
+      TError,
+      { id: string; data: PaymentRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof paySubmission>>,
+  TError,
+  { id: string; data: PaymentRequest },
+  TContext
+> => {
+  const mutationOptions = getPaySubmissionMutationOptions(options);
 
-      const mutationOptions = getPaySubmissionMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Hủy phiếu (chỉ khi chưa thu tiền)
  */
 export const cancelSubmission = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<void>(
-      {url: `/api/v1/finance/submissions/${id}/cancel`, method: 'POST', signal
-    },
-      options);
-    }
-  
+  return customInstance<void>(
+    { url: `/api/v1/finance/submissions/${id}/cancel`, method: 'POST', signal },
+    options,
+  );
+};
 
+export const getCancelSubmissionMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelSubmission>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelSubmission>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['cancelSubmission'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getCancelSubmissionMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSubmission>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof cancelSubmission>>, TError,{id: string}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelSubmission>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
 
-const mutationKey = ['cancelSubmission'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return cancelSubmission(id, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type CancelSubmissionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelSubmission>>
+>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelSubmission>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+export type CancelSubmissionMutationError = ForbiddenResponse | ConflictResponse;
 
-          return  cancelSubmission(id,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CancelSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelSubmission>>>
-    
-    export type CancelSubmissionMutationError = ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Hủy phiếu (chỉ khi chưa thu tiền)
  */
-export const useCancelSubmission = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSubmission>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof cancelSubmission>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
+export const useCancelSubmission = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelSubmission>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelSubmission>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getCancelSubmissionMutationOptions(options);
 
-      const mutationOptions = getCancelSubmissionMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Sổ cái financial_transactions (read-only, scoped)
  */
 export const listTransactions = (
-    params?: ListTransactionsParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ListTransactionsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<TransactionListResponse>(
-      {url: `/api/v1/finance/transactions`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<TransactionListResponse>(
+    { url: `/api/v1/finance/transactions`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getListTransactionsQueryKey = (params?: ListTransactionsParams) => {
+  return [`/api/v1/finance/transactions`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getListTransactionsQueryKey = (params?: ListTransactionsParams,) => {
-    return [
-    `/api/v1/finance/transactions`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListTransactionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListTransactionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListTransactionsQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getListTransactionsQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTransactions>>> = ({ signal }) =>
+    listTransactions(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTransactions>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTransactions>>> = ({ signal }) => listTransactions(params, requestOptions, signal);
+export type ListTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof listTransactions>>>;
+export type ListTransactionsQueryError = ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof listTransactions>>>
-export type ListTransactionsQueryError = ForbiddenResponse
-
-
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
- params: undefined |  ListTransactionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>> & Pick<
+export function useListTransactions<
+  TData = Awaited<ReturnType<typeof listTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ListTransactionsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listTransactions>>,
           TError,
           Awaited<ReturnType<typeof listTransactions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
- params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListTransactions<
+  TData = Awaited<ReturnType<typeof listTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListTransactionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listTransactions>>,
           TError,
           Awaited<ReturnType<typeof listTransactions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
- params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListTransactions<
+  TData = Awaited<ReturnType<typeof listTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListTransactionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Sổ cái financial_transactions (read-only, scoped)
  */
 
-export function useListTransactions<TData = Awaited<ReturnType<typeof listTransactions>>, TError = ForbiddenResponse>(
- params?: ListTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListTransactions<
+  TData = Awaited<ReturnType<typeof listTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListTransactionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListTransactionsQueryOptions(params, options);
 
-  const queryOptions = getListTransactionsQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Chi tiết giao dịch
  */
 export const getTransaction = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<TransactionResponse>(
-      {url: `/api/v1/finance/transactions/${id}`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<TransactionResponse>(
+    { url: `/api/v1/finance/transactions/${id}`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetTransactionQueryKey = (id?: string) => {
+  return [`/api/v1/finance/transactions/${id}`] as const;
+};
 
-
-export const getGetTransactionQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/finance/transactions/${id}`
-    ] as const;
-    }
-
-    
-export const getGetTransactionQueryOptions = <TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetTransactionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTransaction>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetTransactionQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetTransactionQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTransaction>>> = ({ signal }) =>
+    getTransaction(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTransaction>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTransaction>>> = ({ signal }) => getTransaction(id, requestOptions, signal);
+export type GetTransactionQueryResult = NonNullable<Awaited<ReturnType<typeof getTransaction>>>;
+export type GetTransactionQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetTransactionQueryResult = NonNullable<Awaited<ReturnType<typeof getTransaction>>>
-export type GetTransactionQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>> & Pick<
+export function useGetTransaction<
+  TData = Awaited<ReturnType<typeof getTransaction>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTransaction>>,
           TError,
           Awaited<ReturnType<typeof getTransaction>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetTransaction<
+  TData = Awaited<ReturnType<typeof getTransaction>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTransaction>>,
           TError,
           Awaited<ReturnType<typeof getTransaction>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetTransaction<
+  TData = Awaited<ReturnType<typeof getTransaction>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Chi tiết giao dịch
  */
 
-export function useGetTransaction<TData = Awaited<ReturnType<typeof getTransaction>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetTransaction<
+  TData = Awaited<ReturnType<typeof getTransaction>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransaction>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetTransactionQueryOptions(id, options);
 
-  const queryOptions = getGetTransactionQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Đối soát fee_paid vs SUM(EXAM_FEE ledger) theo thí sinh
  */
 export const reconcileExamFees = (
-    params?: ReconcileExamFeesParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ReconcileExamFeesParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<ReconcileResponse>(
-      {url: `/api/v1/finance/exam-fees/reconcile`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<ReconcileResponse>(
+    { url: `/api/v1/finance/exam-fees/reconcile`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getReconcileExamFeesQueryKey = (params?: ReconcileExamFeesParams) => {
+  return [`/api/v1/finance/exam-fees/reconcile`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getReconcileExamFeesQueryKey = (params?: ReconcileExamFeesParams,) => {
-    return [
-    `/api/v1/finance/exam-fees/reconcile`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getReconcileExamFeesQueryOptions = <TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getReconcileExamFeesQueryOptions = <
+  TData = Awaited<ReturnType<typeof reconcileExamFees>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ReconcileExamFeesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getReconcileExamFeesQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getReconcileExamFeesQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof reconcileExamFees>>> = ({ signal }) =>
+    reconcileExamFees(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof reconcileExamFees>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof reconcileExamFees>>> = ({ signal }) => reconcileExamFees(params, requestOptions, signal);
+export type ReconcileExamFeesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof reconcileExamFees>>
+>;
+export type ReconcileExamFeesQueryError = ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ReconcileExamFeesQueryResult = NonNullable<Awaited<ReturnType<typeof reconcileExamFees>>>
-export type ReconcileExamFeesQueryError = ForbiddenResponse
-
-
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
- params: undefined |  ReconcileExamFeesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>> & Pick<
+export function useReconcileExamFees<
+  TData = Awaited<ReturnType<typeof reconcileExamFees>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ReconcileExamFeesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof reconcileExamFees>>,
           TError,
           Awaited<ReturnType<typeof reconcileExamFees>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
- params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useReconcileExamFees<
+  TData = Awaited<ReturnType<typeof reconcileExamFees>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ReconcileExamFeesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof reconcileExamFees>>,
           TError,
           Awaited<ReturnType<typeof reconcileExamFees>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
- params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useReconcileExamFees<
+  TData = Awaited<ReturnType<typeof reconcileExamFees>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ReconcileExamFeesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Đối soát fee_paid vs SUM(EXAM_FEE ledger) theo thí sinh
  */
 
-export function useReconcileExamFees<TData = Awaited<ReturnType<typeof reconcileExamFees>>, TError = ForbiddenResponse>(
- params?: ReconcileExamFeesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useReconcileExamFees<
+  TData = Awaited<ReturnType<typeof reconcileExamFees>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ReconcileExamFeesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileExamFees>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getReconcileExamFeesQueryOptions(params, options);
 
-  const queryOptions = getReconcileExamFeesQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Danh sách hóa đơn xe (FUEL/REPAIR)
  */
 export const listInvoices = (
-    params?: ListInvoicesParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: ListInvoicesParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvoiceListResponse>(
-      {url: `/api/v1/finance/vehicle-invoices`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<InvoiceListResponse>(
+    { url: `/api/v1/finance/vehicle-invoices`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getListInvoicesQueryKey = (params?: ListInvoicesParams) => {
+  return [`/api/v1/finance/vehicle-invoices`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getListInvoicesQueryKey = (params?: ListInvoicesParams,) => {
-    return [
-    `/api/v1/finance/vehicle-invoices`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListInvoicesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListInvoicesQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getListInvoicesQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvoices>>> = ({ signal }) =>
+    listInvoices(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listInvoices>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvoices>>> = ({ signal }) => listInvoices(params, requestOptions, signal);
+export type ListInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof listInvoices>>>;
+export type ListInvoicesQueryError = ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof listInvoices>>>
-export type ListInvoicesQueryError = ForbiddenResponse
-
-
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
- params: undefined |  ListInvoicesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> & Pick<
+export function useListInvoices<
+  TData = Awaited<ReturnType<typeof listInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ListInvoicesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvoices>>,
           TError,
           Awaited<ReturnType<typeof listInvoices>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
- params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvoices<
+  TData = Awaited<ReturnType<typeof listInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInvoices>>,
           TError,
           Awaited<ReturnType<typeof listInvoices>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
- params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListInvoices<
+  TData = Awaited<ReturnType<typeof listInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách hóa đơn xe (FUEL/REPAIR)
  */
 
-export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ForbiddenResponse>(
- params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListInvoices<
+  TData = Awaited<ReturnType<typeof listInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListInvoicesQueryOptions(params, options);
 
-  const queryOptions = getListInvoicesQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
 
-
-
-
 /**
- * invoice_no duy nhất theo xe (quy tắc nội bộ). Vượt hạn mức
-spending.limits[role] → approval_status=PENDING chờ duyệt.
+ * Định danh hóa đơn = (supplier, invoice_no): số HĐ trùng giữa
+hai nhà cung cấp khác nhau KHÔNG tính trùng (BC-05 §7).
+payer = CENTER | INVESTOR | INSTRUCTOR_ADVANCE. Vượt hạn mức
+spending.limits[role] → approval_status=PENDING chờ duyệt;
+APPROVED ≠ đã trả — thực chi qua POST .../payments.
  * @summary Ghi nhận hóa đơn xe (finance:write)
  */
 export const createInvoice = (
-    createInvoiceRequest: CreateInvoiceRequest,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  createInvoiceRequest: CreateInvoiceRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvoiceResponse>(
-      {url: `/api/v1/finance/vehicle-invoices`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: createInvoiceRequest, signal
+  return customInstance<InvoiceResponse>(
+    {
+      url: `/api/v1/finance/vehicle-invoices`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: createInvoiceRequest,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getCreateInvoiceMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createInvoice>>,
+    TError,
+    { data: CreateInvoiceRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createInvoice>>,
+  TError,
+  { data: CreateInvoiceRequest },
+  TContext
+> => {
+  const mutationKey = ['createInvoice'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getCreateInvoiceMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,{data: CreateInvoiceRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,{data: CreateInvoiceRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createInvoice>>,
+    { data: CreateInvoiceRequest }
+  > = (props) => {
+    const { data } = props ?? {};
 
-const mutationKey = ['createInvoice'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return createInvoice(data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type CreateInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof createInvoice>>>;
+export type CreateInvoiceMutationBody = CreateInvoiceRequest;
+export type CreateInvoiceMutationError = ForbiddenResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInvoice>>, {data: CreateInvoiceRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  createInvoice(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreateInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof createInvoice>>>
-    export type CreateInvoiceMutationBody = CreateInvoiceRequest
-    export type CreateInvoiceMutationError = ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Ghi nhận hóa đơn xe (finance:write)
  */
-export const useCreateInvoice = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,{data: CreateInvoiceRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createInvoice>>,
-        TError,
-        {data: CreateInvoiceRequest},
-        TContext
-      > => {
+export const useCreateInvoice = <TError = ForbiddenResponse | ConflictResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createInvoice>>,
+      TError,
+      { data: CreateInvoiceRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createInvoice>>,
+  TError,
+  { data: CreateInvoiceRequest },
+  TContext
+> => {
+  const mutationOptions = getCreateInvoiceMutationOptions(options);
 
-      const mutationOptions = getCreateInvoiceMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Chi tiết hóa đơn xe
  */
 export const getInvoice = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvoiceResponse>(
-      {url: `/api/v1/finance/vehicle-invoices/${id}`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<InvoiceResponse>(
+    { url: `/api/v1/finance/vehicle-invoices/${id}`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetInvoiceQueryKey = (id?: string) => {
+  return [`/api/v1/finance/vehicle-invoices/${id}`] as const;
+};
 
-
-export const getGetInvoiceQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/finance/vehicle-invoices/${id}`
-    ] as const;
-    }
-
-    
-export const getGetInvoiceQueryOptions = <TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetInvoiceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInvoice>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetInvoiceQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInvoiceQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvoice>>> = ({ signal }) =>
+    getInvoice(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInvoice>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvoice>>> = ({ signal }) => getInvoice(id, requestOptions, signal);
+export type GetInvoiceQueryResult = NonNullable<Awaited<ReturnType<typeof getInvoice>>>;
+export type GetInvoiceQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetInvoiceQueryResult = NonNullable<Awaited<ReturnType<typeof getInvoice>>>
-export type GetInvoiceQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>> & Pick<
+export function useGetInvoice<
+  TData = Awaited<ReturnType<typeof getInvoice>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvoice>>,
           TError,
           Awaited<ReturnType<typeof getInvoice>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetInvoice<
+  TData = Awaited<ReturnType<typeof getInvoice>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInvoice>>,
           TError,
           Awaited<ReturnType<typeof getInvoice>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetInvoice<
+  TData = Awaited<ReturnType<typeof getInvoice>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Chi tiết hóa đơn xe
  */
 
-export function useGetInvoice<TData = Awaited<ReturnType<typeof getInvoice>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetInvoice<
+  TData = Awaited<ReturnType<typeof getInvoice>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getInvoice>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetInvoiceQueryOptions(id, options);
 
-  const queryOptions = getGetInvoiceQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Duyệt chi hóa đơn vượt hạn mức (finance:approve)
  */
 export const approveInvoice = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<InvoiceResponse>(
-      {url: `/api/v1/finance/vehicle-invoices/${id}/approve`, method: 'POST', signal
-    },
-      options);
-    }
-  
+  return customInstance<InvoiceResponse>(
+    { url: `/api/v1/finance/vehicle-invoices/${id}/approve`, method: 'POST', signal },
+    options,
+  );
+};
 
+export const getApproveInvoiceMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveInvoice>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof approveInvoice>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['approveInvoice'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getApproveInvoiceMutationOptions = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveInvoice>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof approveInvoice>>, TError,{id: string}, TContext> => {
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveInvoice>>, { id: string }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
 
-const mutationKey = ['approveInvoice'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return approveInvoice(id, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type ApproveInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof approveInvoice>>>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveInvoice>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+export type ApproveInvoiceMutationError = ForbiddenResponse | ConflictResponse;
 
-          return  approveInvoice(id,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ApproveInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof approveInvoice>>>
-    
-    export type ApproveInvoiceMutationError = ForbiddenResponse | ConflictResponse
-
-    /**
+/**
  * @summary Duyệt chi hóa đơn vượt hạn mức (finance:approve)
  */
-export const useApproveInvoice = <TError = ForbiddenResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveInvoice>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof approveInvoice>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
+export const useApproveInvoice = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof approveInvoice>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof approveInvoice>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getApproveInvoiceMutationOptions(options);
 
-      const mutationOptions = getApproveInvoiceMutationOptions(options);
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Từ chối hóa đơn chờ duyệt (finance:approve) — PENDING → REJECTED
+ */
+export const rejectInvoice = (
+  id: string,
+  rejectInvoiceRequest: RejectInvoiceRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<InvoiceResponse>(
+    {
+      url: `/api/v1/finance/vehicle-invoices/${id}/reject`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: rejectInvoiceRequest,
+      signal,
+    },
+    options,
+  );
+};
 
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+export const getRejectInvoiceMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectInvoice>>,
+    TError,
+    { id: string; data: RejectInvoiceRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rejectInvoice>>,
+  TError,
+  { id: string; data: RejectInvoiceRequest },
+  TContext
+> => {
+  const mutationKey = ['rejectInvoice'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rejectInvoice>>,
+    { id: string; data: RejectInvoiceRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return rejectInvoice(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RejectInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof rejectInvoice>>>;
+export type RejectInvoiceMutationBody = RejectInvoiceRequest;
+export type RejectInvoiceMutationError = ForbiddenResponse | ConflictResponse;
+
+/**
+ * @summary Từ chối hóa đơn chờ duyệt (finance:approve) — PENDING → REJECTED
+ */
+export const useRejectInvoice = <TError = ForbiddenResponse | ConflictResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof rejectInvoice>>,
+      TError,
+      { id: string; data: RejectInvoiceRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof rejectInvoice>>,
+  TError,
+  { id: string; data: RejectInvoiceRequest },
+  TContext
+> => {
+  const mutationOptions = getRejectInvoiceMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * APPROVED không đồng nghĩa đã trả tiền — thực chi ghi qua
+endpoint này, nhiều lần tới hết amount; vượt → 409;
+reference trùng → 409. Hóa đơn lịch sử APPROVED không tự
+đánh dấu đã trả.
+ * @summary Ghi nhận THỰC CHI của hóa đơn APPROVED (BC-05 §8 — duyệt ≠ đã trả)
+ */
+export const payInvoice = (
+  id: string,
+  invoicePaymentRequest: InvoicePaymentRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<InvoiceResponse>(
+    {
+      url: `/api/v1/finance/vehicle-invoices/${id}/payments`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: invoicePaymentRequest,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPayInvoiceMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof payInvoice>>,
+    TError,
+    { id: string; data: InvoicePaymentRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof payInvoice>>,
+  TError,
+  { id: string; data: InvoicePaymentRequest },
+  TContext
+> => {
+  const mutationKey = ['payInvoice'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof payInvoice>>,
+    { id: string; data: InvoicePaymentRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return payInvoice(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PayInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof payInvoice>>>;
+export type PayInvoiceMutationBody = InvoicePaymentRequest;
+export type PayInvoiceMutationError = ForbiddenResponse | ConflictResponse;
+
+/**
+ * @summary Ghi nhận THỰC CHI của hóa đơn APPROVED (BC-05 §8 — duyệt ≠ đã trả)
+ */
+export const usePayInvoice = <TError = ForbiddenResponse | ConflictResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof payInvoice>>,
+      TError,
+      { id: string; data: InvoicePaymentRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof payInvoice>>,
+  TError,
+  { id: string; data: InvoicePaymentRequest },
+  TContext
+> => {
+  const mutationOptions = getPayInvoiceMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Đính kèm file hóa đơn (MinIO private bucket)
  */
 export const uploadInvoiceFile = (
-    id: string,
-    uploadInvoiceFileBody: UploadInvoiceFileBody,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  uploadInvoiceFileBody: UploadInvoiceFileBody,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      const formData = new FormData();
-formData.append(`file`, uploadInvoiceFileBody.file)
+  const formData = new FormData();
+  formData.append(`file`, uploadInvoiceFileBody.file);
 
-      return customInstance<InvoiceResponse>(
-      {url: `/api/v1/finance/vehicle-invoices/${id}/file`, method: 'POST',
-      headers: {'Content-Type': 'multipart/form-data', },
-       data: formData, signal
+  return customInstance<InvoiceResponse>(
+    {
+      url: `/api/v1/finance/vehicle-invoices/${id}/file`,
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      data: formData,
+      signal,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getUploadInvoiceFileMutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadInvoiceFile>>,
+    TError,
+    { id: string; data: UploadInvoiceFileBody },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadInvoiceFile>>,
+  TError,
+  { id: string; data: UploadInvoiceFileBody },
+  TContext
+> => {
+  const mutationKey = ['uploadInvoiceFile'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getUploadInvoiceFileMutationOptions = <TError = ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadInvoiceFile>>, TError,{id: string;data: UploadInvoiceFileBody}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof uploadInvoiceFile>>, TError,{id: string;data: UploadInvoiceFileBody}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadInvoiceFile>>,
+    { id: string; data: UploadInvoiceFileBody }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['uploadInvoiceFile'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return uploadInvoiceFile(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type UploadInvoiceFileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadInvoiceFile>>
+>;
+export type UploadInvoiceFileMutationBody = UploadInvoiceFileBody;
+export type UploadInvoiceFileMutationError = ForbiddenResponse | NotFoundResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadInvoiceFile>>, {id: string;data: UploadInvoiceFileBody}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  uploadInvoiceFile(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UploadInvoiceFileMutationResult = NonNullable<Awaited<ReturnType<typeof uploadInvoiceFile>>>
-    export type UploadInvoiceFileMutationBody = UploadInvoiceFileBody
-    export type UploadInvoiceFileMutationError = ForbiddenResponse | NotFoundResponse
-
-    /**
+/**
  * @summary Đính kèm file hóa đơn (MinIO private bucket)
  */
-export const useUploadInvoiceFile = <TError = ForbiddenResponse | NotFoundResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadInvoiceFile>>, TError,{id: string;data: UploadInvoiceFileBody}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof uploadInvoiceFile>>,
-        TError,
-        {id: string;data: UploadInvoiceFileBody},
-        TContext
-      > => {
+export const useUploadInvoiceFile = <
+  TError = ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadInvoiceFile>>,
+      TError,
+      { id: string; data: UploadInvoiceFileBody },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadInvoiceFile>>,
+  TError,
+  { id: string; data: UploadInvoiceFileBody },
+  TContext
+> => {
+  const mutationOptions = getUploadInvoiceFileMutationOptions(options);
 
-      const mutationOptions = getUploadInvoiceFileMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Presigned URL tải file hóa đơn (900s)
  */
 export const invoiceFileUrl = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<DownloadUrlResponse>(
-      {url: `/api/v1/finance/vehicle-invoices/${id}/file`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<DownloadUrlResponse>(
+    { url: `/api/v1/finance/vehicle-invoices/${id}/file`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getInvoiceFileUrlQueryKey = (id?: string) => {
+  return [`/api/v1/finance/vehicle-invoices/${id}/file`] as const;
+};
 
-
-export const getInvoiceFileUrlQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/finance/vehicle-invoices/${id}/file`
-    ] as const;
-    }
-
-    
-export const getInvoiceFileUrlQueryOptions = <TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getInvoiceFileUrlQueryOptions = <
+  TData = Awaited<ReturnType<typeof invoiceFileUrl>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getInvoiceFileUrlQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getInvoiceFileUrlQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof invoiceFileUrl>>> = ({ signal }) =>
+    invoiceFileUrl(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof invoiceFileUrl>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof invoiceFileUrl>>> = ({ signal }) => invoiceFileUrl(id, requestOptions, signal);
+export type InvoiceFileUrlQueryResult = NonNullable<Awaited<ReturnType<typeof invoiceFileUrl>>>;
+export type InvoiceFileUrlQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type InvoiceFileUrlQueryResult = NonNullable<Awaited<ReturnType<typeof invoiceFileUrl>>>
-export type InvoiceFileUrlQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>> & Pick<
+export function useInvoiceFileUrl<
+  TData = Awaited<ReturnType<typeof invoiceFileUrl>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof invoiceFileUrl>>,
           TError,
           Awaited<ReturnType<typeof invoiceFileUrl>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useInvoiceFileUrl<
+  TData = Awaited<ReturnType<typeof invoiceFileUrl>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof invoiceFileUrl>>,
           TError,
           Awaited<ReturnType<typeof invoiceFileUrl>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useInvoiceFileUrl<
+  TData = Awaited<ReturnType<typeof invoiceFileUrl>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Presigned URL tải file hóa đơn (900s)
  */
 
-export function useInvoiceFileUrl<TData = Awaited<ReturnType<typeof invoiceFileUrl>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useInvoiceFileUrl<
+  TData = Awaited<ReturnType<typeof invoiceFileUrl>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof invoiceFileUrl>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getInvoiceFileUrlQueryOptions(id, options);
 
-  const queryOptions = getInvoiceFileUrlQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
 
+/**
+ * Tổng phải thu/thực thu/công nợ + phải chi/đã duyệt/thực chi
+theo từng chân (phiếu nộp, lệ phí, tập sân, hóa đơn, chi
+khác) + chân exam fee_paid↔ledger. Chênh lệch chỉ báo cáo —
+không tự sửa.
+ * @summary Đối soát tài chính tổng (BC-05 §12)
+ */
+export const reconcileFinance = (
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<FinanceReconcileResponse>(
+    { url: `/api/v1/finance/reconcile`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getReconcileFinanceQueryKey = () => {
+  return [`/api/v1/finance/reconcile`] as const;
+};
 
+export const getReconcileFinanceQueryOptions = <
+  TData = Awaited<ReturnType<typeof reconcileFinance>>,
+  TError = ForbiddenResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileFinance>>, TError, TData>>;
+  request?: SecondParameter<typeof customInstance>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getReconcileFinanceQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof reconcileFinance>>> = ({ signal }) =>
+    reconcileFinance(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof reconcileFinance>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ReconcileFinanceQueryResult = NonNullable<Awaited<ReturnType<typeof reconcileFinance>>>;
+export type ReconcileFinanceQueryError = ForbiddenResponse;
+
+export function useReconcileFinance<
+  TData = Awaited<ReturnType<typeof reconcileFinance>>,
+  TError = ForbiddenResponse,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileFinance>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reconcileFinance>>,
+          TError,
+          Awaited<ReturnType<typeof reconcileFinance>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useReconcileFinance<
+  TData = Awaited<ReturnType<typeof reconcileFinance>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileFinance>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reconcileFinance>>,
+          TError,
+          Awaited<ReturnType<typeof reconcileFinance>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useReconcileFinance<
+  TData = Awaited<ReturnType<typeof reconcileFinance>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileFinance>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Đối soát tài chính tổng (BC-05 §12)
+ */
+
+export function useReconcileFinance<
+  TData = Awaited<ReturnType<typeof reconcileFinance>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof reconcileFinance>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getReconcileFinanceQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Danh sách đăng ký tập sân (phân trang, scoped)
+ */
+export const listYardBookings = (
+  params?: ListYardBookingsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<YardBookingListResponse>(
+    { url: `/api/v1/finance/practice-yard`, method: 'GET', params, signal },
+    options,
+  );
+};
+
+export const getListYardBookingsQueryKey = (params?: ListYardBookingsParams) => {
+  return [`/api/v1/finance/practice-yard`, ...(params ? [params] : [])] as const;
+};
+
+export const getListYardBookingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listYardBookings>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListYardBookingsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listYardBookings>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListYardBookingsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listYardBookings>>> = ({ signal }) =>
+    listYardBookings(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listYardBookings>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListYardBookingsQueryResult = NonNullable<Awaited<ReturnType<typeof listYardBookings>>>;
+export type ListYardBookingsQueryError = ForbiddenResponse;
+
+export function useListYardBookings<
+  TData = Awaited<ReturnType<typeof listYardBookings>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ListYardBookingsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listYardBookings>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listYardBookings>>,
+          TError,
+          Awaited<ReturnType<typeof listYardBookings>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListYardBookings<
+  TData = Awaited<ReturnType<typeof listYardBookings>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListYardBookingsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listYardBookings>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listYardBookings>>,
+          TError,
+          Awaited<ReturnType<typeof listYardBookings>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListYardBookings<
+  TData = Awaited<ReturnType<typeof listYardBookings>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListYardBookingsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listYardBookings>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Danh sách đăng ký tập sân (phân trang, scoped)
+ */
+
+export function useListYardBookings<
+  TData = Awaited<ReturnType<typeof listYardBookings>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ListYardBookingsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listYardBookings>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListYardBookingsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Đơn giá từ exam.config.fee_codes.yard → fees.schedule —
+thiếu → 409 CONFIGURATION_REQUIRED. Conflict HV/GV trùng giờ
+→ 409 kèm conflicts[]. Đăng ký ≠ đã thanh toán.
+ * @summary Giáo viên đăng ký giờ tập sân (ngày + ca + giờ + HV)
+ */
+export const createYardBooking = (
+  createYardBookingRequest: CreateYardBookingRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<YardBookingResponse>(
+    {
+      url: `/api/v1/finance/practice-yard`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: createYardBookingRequest,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getCreateYardBookingMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createYardBooking>>,
+    TError,
+    { data: CreateYardBookingRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createYardBooking>>,
+  TError,
+  { data: CreateYardBookingRequest },
+  TContext
+> => {
+  const mutationKey = ['createYardBooking'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createYardBooking>>,
+    { data: CreateYardBookingRequest }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createYardBooking(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateYardBookingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createYardBooking>>
+>;
+export type CreateYardBookingMutationBody = CreateYardBookingRequest;
+export type CreateYardBookingMutationError = ForbiddenResponse | ConflictResponse;
+
+/**
+ * @summary Giáo viên đăng ký giờ tập sân (ngày + ca + giờ + HV)
+ */
+export const useCreateYardBooking = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createYardBooking>>,
+      TError,
+      { data: CreateYardBookingRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createYardBooking>>,
+  TError,
+  { data: CreateYardBookingRequest },
+  TContext
+> => {
+  const mutationOptions = getCreateYardBookingMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Tổng phải thu / GV thu hộ / nộp TT / công nợ tập sân
+ */
+export const yardFeeSummary = (
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<YardFeeSummaryResponse>(
+    { url: `/api/v1/finance/practice-yard/summary`, method: 'GET', signal },
+    options,
+  );
+};
+
+export const getYardFeeSummaryQueryKey = () => {
+  return [`/api/v1/finance/practice-yard/summary`] as const;
+};
+
+export const getYardFeeSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof yardFeeSummary>>,
+  TError = ForbiddenResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof yardFeeSummary>>, TError, TData>>;
+  request?: SecondParameter<typeof customInstance>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getYardFeeSummaryQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof yardFeeSummary>>> = ({ signal }) =>
+    yardFeeSummary(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof yardFeeSummary>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type YardFeeSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof yardFeeSummary>>>;
+export type YardFeeSummaryQueryError = ForbiddenResponse;
+
+export function useYardFeeSummary<
+  TData = Awaited<ReturnType<typeof yardFeeSummary>>,
+  TError = ForbiddenResponse,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof yardFeeSummary>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof yardFeeSummary>>,
+          TError,
+          Awaited<ReturnType<typeof yardFeeSummary>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useYardFeeSummary<
+  TData = Awaited<ReturnType<typeof yardFeeSummary>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof yardFeeSummary>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof yardFeeSummary>>,
+          TError,
+          Awaited<ReturnType<typeof yardFeeSummary>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useYardFeeSummary<
+  TData = Awaited<ReturnType<typeof yardFeeSummary>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof yardFeeSummary>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Tổng phải thu / GV thu hộ / nộp TT / công nợ tập sân
+ */
+
+export function useYardFeeSummary<
+  TData = Awaited<ReturnType<typeof yardFeeSummary>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof yardFeeSummary>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getYardFeeSummaryQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Chi tiết buổi tập sân + tình trạng tiền từng HV
+ */
+export const getYardBooking = (
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<YardBookingResponse>(
+    { url: `/api/v1/finance/practice-yard/${id}`, method: 'GET', signal },
+    options,
+  );
+};
+
+export const getGetYardBookingQueryKey = (id?: string) => {
+  return [`/api/v1/finance/practice-yard/${id}`] as const;
+};
+
+export const getGetYardBookingQueryOptions = <
+  TData = Awaited<ReturnType<typeof getYardBooking>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getYardBooking>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetYardBookingQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getYardBooking>>> = ({ signal }) =>
+    getYardBooking(id, requestOptions, signal);
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getYardBooking>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetYardBookingQueryResult = NonNullable<Awaited<ReturnType<typeof getYardBooking>>>;
+export type GetYardBookingQueryError = ForbiddenResponse | NotFoundResponse;
+
+export function useGetYardBooking<
+  TData = Awaited<ReturnType<typeof getYardBooking>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getYardBooking>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getYardBooking>>,
+          TError,
+          Awaited<ReturnType<typeof getYardBooking>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetYardBooking<
+  TData = Awaited<ReturnType<typeof getYardBooking>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getYardBooking>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getYardBooking>>,
+          TError,
+          Awaited<ReturnType<typeof getYardBooking>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetYardBooking<
+  TData = Awaited<ReturnType<typeof getYardBooking>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getYardBooking>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Chi tiết buổi tập sân + tình trạng tiền từng HV
+ */
+
+export function useGetYardBooking<
+  TData = Awaited<ReturnType<typeof getYardBooking>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getYardBooking>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetYardBookingQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary GV ghi nhận thu hộ của HV (chưa phải thực thu TT)
+ */
+export const collectYardFee = (
+  id: string,
+  paymentRequest: PaymentRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<YardParticipantResponse>(
+    {
+      url: `/api/v1/finance/practice-yard/participants/${id}/collect`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: paymentRequest,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getCollectYardFeeMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof collectYardFee>>,
+    TError,
+    { id: string; data: PaymentRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof collectYardFee>>,
+  TError,
+  { id: string; data: PaymentRequest },
+  TContext
+> => {
+  const mutationKey = ['collectYardFee'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof collectYardFee>>,
+    { id: string; data: PaymentRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return collectYardFee(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CollectYardFeeMutationResult = NonNullable<Awaited<ReturnType<typeof collectYardFee>>>;
+export type CollectYardFeeMutationBody = PaymentRequest;
+export type CollectYardFeeMutationError = ForbiddenResponse | ConflictResponse;
+
+/**
+ * @summary GV ghi nhận thu hộ của HV (chưa phải thực thu TT)
+ */
+export const useCollectYardFee = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof collectYardFee>>,
+      TError,
+      { id: string; data: PaymentRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof collectYardFee>>,
+  TError,
+  { id: string; data: PaymentRequest },
+  TContext
+> => {
+  const mutationOptions = getCollectYardFeeMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary GV nộp tiền thu hộ cho trung tâm — tạo PRACTICE_FEE (thực thu)
+ */
+export const remitYardFee = (
+  id: string,
+  paymentRequest: PaymentRequest,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<YardParticipantResponse>(
+    {
+      url: `/api/v1/finance/practice-yard/participants/${id}/remit`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: paymentRequest,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getRemitYardFeeMutationOptions = <
+  TError = ForbiddenResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof remitYardFee>>,
+    TError,
+    { id: string; data: PaymentRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof remitYardFee>>,
+  TError,
+  { id: string; data: PaymentRequest },
+  TContext
+> => {
+  const mutationKey = ['remitYardFee'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof remitYardFee>>,
+    { id: string; data: PaymentRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return remitYardFee(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemitYardFeeMutationResult = NonNullable<Awaited<ReturnType<typeof remitYardFee>>>;
+export type RemitYardFeeMutationBody = PaymentRequest;
+export type RemitYardFeeMutationError = ForbiddenResponse | ConflictResponse;
+
+/**
+ * @summary GV nộp tiền thu hộ cho trung tâm — tạo PRACTICE_FEE (thực thu)
+ */
+export const useRemitYardFee = <TError = ForbiddenResponse | ConflictResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof remitYardFee>>,
+      TError,
+      { id: string; data: PaymentRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof remitYardFee>>,
+  TError,
+  { id: string; data: PaymentRequest },
+  TContext
+> => {
+  const mutationOptions = getRemitYardFeeMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Export CSV phiếu nộp hồ sơ (data:export + finance:read)
+ */
+export const exportSubmissions = (
+  params?: ExportSubmissionsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<string>(
+    { url: `/api/v1/finance/export/submissions`, method: 'GET', params, signal },
+    options,
+  );
+};
+
+export const getExportSubmissionsQueryKey = (params?: ExportSubmissionsParams) => {
+  return [`/api/v1/finance/export/submissions`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportSubmissionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSubmissions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportSubmissionsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportSubmissions>>> = ({ signal }) =>
+    exportSubmissions(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportSubmissions>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ExportSubmissionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportSubmissions>>
+>;
+export type ExportSubmissionsQueryError = ForbiddenResponse;
+
+export function useExportSubmissions<
+  TData = Awaited<ReturnType<typeof exportSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ExportSubmissionsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSubmissions>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSubmissions>>,
+          TError,
+          Awaited<ReturnType<typeof exportSubmissions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportSubmissions<
+  TData = Awaited<ReturnType<typeof exportSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSubmissions>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSubmissions>>,
+          TError,
+          Awaited<ReturnType<typeof exportSubmissions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportSubmissions<
+  TData = Awaited<ReturnType<typeof exportSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSubmissions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Export CSV phiếu nộp hồ sơ (data:export + finance:read)
+ */
+
+export function useExportSubmissions<
+  TData = Awaited<ReturnType<typeof exportSubmissions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportSubmissionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSubmissions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportSubmissionsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Export CSV sổ cái theo filter
+ */
+export const exportTransactions = (
+  params?: ExportTransactionsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<string>(
+    { url: `/api/v1/finance/export/transactions`, method: 'GET', params, signal },
+    options,
+  );
+};
+
+export const getExportTransactionsQueryKey = (params?: ExportTransactionsParams) => {
+  return [`/api/v1/finance/export/transactions`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportTransactionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportTransactionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTransactions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportTransactionsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportTransactions>>> = ({ signal }) =>
+    exportTransactions(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportTransactions>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ExportTransactionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportTransactions>>
+>;
+export type ExportTransactionsQueryError = ForbiddenResponse;
+
+export function useExportTransactions<
+  TData = Awaited<ReturnType<typeof exportTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ExportTransactionsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTransactions>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportTransactions>>,
+          TError,
+          Awaited<ReturnType<typeof exportTransactions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportTransactions<
+  TData = Awaited<ReturnType<typeof exportTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportTransactionsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof exportTransactions>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportTransactions>>,
+          TError,
+          Awaited<ReturnType<typeof exportTransactions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportTransactions<
+  TData = Awaited<ReturnType<typeof exportTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportTransactionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTransactions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Export CSV sổ cái theo filter
+ */
+
+export function useExportTransactions<
+  TData = Awaited<ReturnType<typeof exportTransactions>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportTransactionsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTransactions>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportTransactionsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Export CSV hóa đơn xe
+ */
+export const exportInvoices = (
+  params?: ExportInvoicesParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<string>(
+    { url: `/api/v1/finance/export/invoices`, method: 'GET', params, signal },
+    options,
+  );
+};
+
+export const getExportInvoicesQueryKey = (params?: ExportInvoicesParams) => {
+  return [`/api/v1/finance/export/invoices`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportInvoicesQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportInvoicesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportInvoices>>> = ({ signal }) =>
+    exportInvoices(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportInvoices>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ExportInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof exportInvoices>>>;
+export type ExportInvoicesQueryError = ForbiddenResponse;
+
+export function useExportInvoices<
+  TData = Awaited<ReturnType<typeof exportInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ExportInvoicesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof exportInvoices>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportInvoices<
+  TData = Awaited<ReturnType<typeof exportInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof exportInvoices>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportInvoices<
+  TData = Awaited<ReturnType<typeof exportInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Export CSV hóa đơn xe
+ */
+
+export function useExportInvoices<
+  TData = Awaited<ReturnType<typeof exportInvoices>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportInvoicesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportInvoicesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Export CSV lịch sử thanh toán/thực chi
+ */
+export const exportPayments = (
+  params?: ExportPaymentsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<string>(
+    { url: `/api/v1/finance/export/payments`, method: 'GET', params, signal },
+    options,
+  );
+};
+
+export const getExportPaymentsQueryKey = (params?: ExportPaymentsParams) => {
+  return [`/api/v1/finance/export/payments`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportPaymentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportPayments>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportPaymentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPayments>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportPaymentsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportPayments>>> = ({ signal }) =>
+    exportPayments(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportPayments>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ExportPaymentsQueryResult = NonNullable<Awaited<ReturnType<typeof exportPayments>>>;
+export type ExportPaymentsQueryError = ForbiddenResponse;
+
+export function useExportPayments<
+  TData = Awaited<ReturnType<typeof exportPayments>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ExportPaymentsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPayments>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportPayments>>,
+          TError,
+          Awaited<ReturnType<typeof exportPayments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportPayments<
+  TData = Awaited<ReturnType<typeof exportPayments>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportPaymentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPayments>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportPayments>>,
+          TError,
+          Awaited<ReturnType<typeof exportPayments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportPayments<
+  TData = Awaited<ReturnType<typeof exportPayments>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportPaymentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPayments>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Export CSV lịch sử thanh toán/thực chi
+ */
+
+export function useExportPayments<
+  TData = Awaited<ReturnType<typeof exportPayments>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportPaymentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportPayments>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportPaymentsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Export CSV công nợ (phiếu nộp + lệ phí + tập sân)
+ */
+export const exportDebt = (
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<string>(
+    { url: `/api/v1/finance/export/debt`, method: 'GET', signal },
+    options,
+  );
+};
+
+export const getExportDebtQueryKey = () => {
+  return [`/api/v1/finance/export/debt`] as const;
+};
+
+export const getExportDebtQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportDebt>>,
+  TError = ForbiddenResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportDebt>>, TError, TData>>;
+  request?: SecondParameter<typeof customInstance>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportDebtQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportDebt>>> = ({ signal }) =>
+    exportDebt(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportDebt>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ExportDebtQueryResult = NonNullable<Awaited<ReturnType<typeof exportDebt>>>;
+export type ExportDebtQueryError = ForbiddenResponse;
+
+export function useExportDebt<
+  TData = Awaited<ReturnType<typeof exportDebt>>,
+  TError = ForbiddenResponse,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportDebt>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportDebt>>,
+          TError,
+          Awaited<ReturnType<typeof exportDebt>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportDebt<
+  TData = Awaited<ReturnType<typeof exportDebt>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportDebt>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportDebt>>,
+          TError,
+          Awaited<ReturnType<typeof exportDebt>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportDebt<
+  TData = Awaited<ReturnType<typeof exportDebt>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportDebt>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Export CSV công nợ (phiếu nộp + lệ phí + tập sân)
+ */
+
+export function useExportDebt<
+  TData = Awaited<ReturnType<typeof exportDebt>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportDebt>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportDebtQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Export CSV dòng đối soát lệ phí
+ */
+export const exportReconcile = (
+  params?: ExportReconcileParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<string>(
+    { url: `/api/v1/finance/export/reconcile`, method: 'GET', params, signal },
+    options,
+  );
+};
+
+export const getExportReconcileQueryKey = (params?: ExportReconcileParams) => {
+  return [`/api/v1/finance/export/reconcile`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportReconcileQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportReconcile>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportReconcileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReconcile>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportReconcileQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportReconcile>>> = ({ signal }) =>
+    exportReconcile(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportReconcile>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ExportReconcileQueryResult = NonNullable<Awaited<ReturnType<typeof exportReconcile>>>;
+export type ExportReconcileQueryError = ForbiddenResponse;
+
+export function useExportReconcile<
+  TData = Awaited<ReturnType<typeof exportReconcile>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | ExportReconcileParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReconcile>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportReconcile>>,
+          TError,
+          Awaited<ReturnType<typeof exportReconcile>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportReconcile<
+  TData = Awaited<ReturnType<typeof exportReconcile>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportReconcileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReconcile>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportReconcile>>,
+          TError,
+          Awaited<ReturnType<typeof exportReconcile>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useExportReconcile<
+  TData = Awaited<ReturnType<typeof exportReconcile>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportReconcileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReconcile>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Export CSV dòng đối soát lệ phí
+ */
+
+export function useExportReconcile<
+  TData = Awaited<ReturnType<typeof exportReconcile>>,
+  TError = ForbiddenResponse,
+>(
+  params?: ExportReconcileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReconcile>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getExportReconcileQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
 
 /**
  * cash_over_threshold (hóa đơn tiền mặt ≥ alerts.config.
-cash_warn_amount, mặc định 5tr — cấu hình nghiệp vụ),
-pending_approval (vượt spending.limits), exam_fee_debt,
-submission_outstanding.
+cash_warn_amount — cấu hình nghiệp vụ), pending_approval
+(vượt spending.limits), exam_fee_debt,
+submission_outstanding, invoice_missing_no,
+invoice_missing_file, approved_unpaid (đã duyệt chưa chi —
+BC-05 §10).
  * @summary Cảnh báo tài chính (derived, không lưu bảng)
  */
 export const listFinancialAlerts = (
-    
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<FinancialAlertListResponse>(
-      {url: `/api/v1/finance/alerts`, method: 'GET', signal
-    },
-      options);
-    }
-  
-
-
+  return customInstance<FinancialAlertListResponse>(
+    { url: `/api/v1/finance/alerts`, method: 'GET', signal },
+    options,
+  );
+};
 
 export const getListFinancialAlertsQueryKey = () => {
-    return [
-    `/api/v1/finance/alerts`
-    ] as const;
-    }
+  return [`/api/v1/finance/alerts`] as const;
+};
 
-    
-export const getListFinancialAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
+export const getListFinancialAlertsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFinancialAlerts>>,
+  TError = ForbiddenResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>;
+  request?: SecondParameter<typeof customInstance>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListFinancialAlertsQueryKey();
 
-  const queryKey =  queryOptions?.queryKey ?? getListFinancialAlertsQueryKey();
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFinancialAlerts>>> = ({ signal }) =>
+    listFinancialAlerts(requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFinancialAlerts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFinancialAlerts>>> = ({ signal }) => listFinancialAlerts(requestOptions, signal);
+export type ListFinancialAlertsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFinancialAlerts>>
+>;
+export type ListFinancialAlertsQueryError = ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListFinancialAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listFinancialAlerts>>>
-export type ListFinancialAlertsQueryError = ForbiddenResponse
-
-
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>> & Pick<
+export function useListFinancialAlerts<
+  TData = Awaited<ReturnType<typeof listFinancialAlerts>>,
+  TError = ForbiddenResponse,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFinancialAlerts>>,
           TError,
           Awaited<ReturnType<typeof listFinancialAlerts>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFinancialAlerts<
+  TData = Awaited<ReturnType<typeof listFinancialAlerts>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFinancialAlerts>>,
           TError,
           Awaited<ReturnType<typeof listFinancialAlerts>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFinancialAlerts<
+  TData = Awaited<ReturnType<typeof listFinancialAlerts>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Cảnh báo tài chính (derived, không lưu bảng)
  */
 
-export function useListFinancialAlerts<TData = Awaited<ReturnType<typeof listFinancialAlerts>>, TError = ForbiddenResponse>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListFinancialAlerts<
+  TData = Awaited<ReturnType<typeof listFinancialAlerts>>,
+  TError = ForbiddenResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFinancialAlerts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFinancialAlertsQueryOptions(options);
 
-  const queryOptions = getListFinancialAlertsQueryOptions(options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Báo cáo thu/chi trong khoảng [from, to+1ngày) + breakdown
  */
 export const financeReport = (
-    params?: FinanceReportParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  params?: FinanceReportParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<FinanceReportResponse>(
-      {url: `/api/v1/finance/report`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<FinanceReportResponse>(
+    { url: `/api/v1/finance/report`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getFinanceReportQueryKey = (params?: FinanceReportParams) => {
+  return [`/api/v1/finance/report`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getFinanceReportQueryKey = (params?: FinanceReportParams,) => {
-    return [
-    `/api/v1/finance/report`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getFinanceReportQueryOptions = <TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getFinanceReportQueryOptions = <
+  TData = Awaited<ReturnType<typeof financeReport>>,
+  TError = ForbiddenResponse,
+>(
+  params?: FinanceReportParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getFinanceReportQueryKey(params);
 
-  const queryKey =  queryOptions?.queryKey ?? getFinanceReportQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof financeReport>>> = ({ signal }) =>
+    financeReport(params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof financeReport>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof financeReport>>> = ({ signal }) => financeReport(params, requestOptions, signal);
+export type FinanceReportQueryResult = NonNullable<Awaited<ReturnType<typeof financeReport>>>;
+export type FinanceReportQueryError = ForbiddenResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type FinanceReportQueryResult = NonNullable<Awaited<ReturnType<typeof financeReport>>>
-export type FinanceReportQueryError = ForbiddenResponse
-
-
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
- params: undefined |  FinanceReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>> & Pick<
+export function useFinanceReport<
+  TData = Awaited<ReturnType<typeof financeReport>>,
+  TError = ForbiddenResponse,
+>(
+  params: undefined | FinanceReportParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof financeReport>>,
           TError,
           Awaited<ReturnType<typeof financeReport>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
- params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useFinanceReport<
+  TData = Awaited<ReturnType<typeof financeReport>>,
+  TError = ForbiddenResponse,
+>(
+  params?: FinanceReportParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof financeReport>>,
           TError,
           Awaited<ReturnType<typeof financeReport>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
- params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useFinanceReport<
+  TData = Awaited<ReturnType<typeof financeReport>>,
+  TError = ForbiddenResponse,
+>(
+  params?: FinanceReportParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Báo cáo thu/chi trong khoảng [from, to+1ngày) + breakdown
  */
 
-export function useFinanceReport<TData = Awaited<ReturnType<typeof financeReport>>, TError = ForbiddenResponse>(
- params?: FinanceReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useFinanceReport<
+  TData = Awaited<ReturnType<typeof financeReport>>,
+  TError = ForbiddenResponse,
+>(
+  params?: FinanceReportParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof financeReport>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getFinanceReportQueryOptions(params, options);
 
-  const queryOptions = getFinanceReportQueryOptions(params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
-

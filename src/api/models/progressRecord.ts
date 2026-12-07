@@ -21,6 +21,8 @@ export interface ProgressRecord {
   content?: string;
   hours?: number;
   km?: number;
+  night_hours?: number;
+  auto_hours?: number;
   result?: string;
   source?: ProgressRecordSource;
   recorded_at?: string;

@@ -13,11 +13,19 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import type { UploadDocumentBodyCategory } from './uploadDocumentBodyCategory';
 
-export type UploadDocumentBody = {
-  file: Blob;
-  category: UploadDocumentBodyCategory;
-  title: string;
-  course_id?: string;
-};
+/**
+ * Client chỉ gửi mã phí + số lượng — BE tra fees.schedule và
+snapshot đơn giá; KHÔNG tin đơn giá/tổng từ client (BC-05 §4).
+ */
+export interface SubmissionFeeItemInput {
+  /** @maxLength 50 */
+  fee_code: string;
+  /**
+   * 0 = theo đầu hồ sơ (per-head)
+   * @minimum 0
+   */
+  quantity?: number;
+  /** @maxLength 300 */
+  note?: string;
+}

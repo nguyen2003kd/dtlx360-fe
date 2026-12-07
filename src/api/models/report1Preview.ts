@@ -13,12 +13,20 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { Report1CourseInfo } from './report1CourseInfo';
+import type { Report1PreviewCenter } from './report1PreviewCenter';
+import type { TrainingPlan } from './trainingPlan';
 import type { Report1PreviewStatus } from './report1PreviewStatus';
+import type { Report1QuotaLine } from './report1QuotaLine';
 import type { Report1Entry } from './report1Entry';
 
 export interface Report1Preview {
   course_id?: string;
   course_code?: string;
+  course?: Report1CourseInfo;
+  /** Thông tin trung tâm từ `center.info` (mẫu 01 header). */
+  center?: Report1PreviewCenter;
+  training_plan?: TrainingPlan;
   /** @nullable */
   status?: Report1PreviewStatus;
   /** @nullable */
@@ -26,5 +34,9 @@ export interface Report1Preview {
   total_students?: number;
   complete_count?: number;
   incomplete_count?: number;
+  /** Đối chiếu lưu lượng từng NĐT (khi đã chốt). */
+  quota_check?: Report1QuotaLine[];
+  /** true khi tổng hồ sơ vượt `target_students`. */
+  exceeds_target?: boolean;
   students?: Report1Entry[];
 }

@@ -23,4 +23,7 @@ export const FinancialAlertType = {
   pending_approval: 'pending_approval',
   exam_fee_debt: 'exam_fee_debt',
   submission_outstanding: 'submission_outstanding',
+  invoice_missing_no: 'invoice_missing_no',
+  invoice_missing_file: 'invoice_missing_file',
+  approved_unpaid: 'approved_unpaid',
 } as const;

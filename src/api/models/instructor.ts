@@ -18,11 +18,14 @@ import type { InstructorEmploymentType } from './instructorEmploymentType';
 import type { InstructorStatus } from './instructorStatus';
 import type { InstructorDocuments } from './instructorDocuments';
 import type { HistoryEntry } from './historyEntry';
+import type { InstructorCompliance } from './instructorCompliance';
 
 export interface Instructor {
   id?: string;
+  /** Mã giáo viên do Sở cấp. */
   code?: string;
   full_name?: string;
+  /** Lý thuyết / Thực hành / LT+TH ([D] tr.19). */
   instructor_type?: InstructorInstructorType;
   /** @nullable */
   license_class?: string | null;
@@ -40,6 +43,11 @@ export interface Instructor {
   hired_at?: string | null;
   documents?: InstructorDocuments;
   history?: HistoryEntry[];
+  /** JSONB tuân thủ (BC-02, migration 000008):
+`standard_checklist` map[hạng mục]bool — checklist hồ
+sơ chuẩn của giáo viên. Migration chưa apply DEV.
+ */
+  compliance?: InstructorCompliance;
   created_at?: string;
   updated_at?: string;
 }

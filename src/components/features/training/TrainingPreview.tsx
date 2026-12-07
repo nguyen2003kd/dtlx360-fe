@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -37,24 +37,144 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { EmptyState } from '@/components/shared/Feedback';
+import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { cn } from '@/utils/utils';
 import { useTrainingSnapshot, useTrainingActions, useTrainingQuery } from './use-training';
 import {
   AccountsPage,
-  QualityPage,
   ReportOnePage,
   RelatedLinks,
   BatchWorkflowPage,
   CertificatePage,
 } from './OperationsViews';
-import AlertsPage from '@/components/features/admin/AlertsPage';
-import InvestorsPage from '@/components/features/admin/InvestorsPage';
-import InstructorsPage from '@/components/features/admin/InstructorsPage';
-import SettingsPage from '@/components/features/admin/SettingsPage';
-import UsersPage from '@/components/features/admin/UsersPage';
-import VehiclesPage from '@/components/features/admin/VehiclesPage';
+// Real (API-backed) pages are code-split per module so the admin shell
+// doesn't ship every screen in one chunk (BC-07 §14 — bundle 538 kB
+// trước tách). Mock/demo pages stay static: demo needs them upfront.
+const AlertsPage = lazy(() => import('@/components/features/admin/AlertsPage'));
+const AllocationPage = lazy(() => import('@/components/features/admin/AllocationPage'));
+const CoursesPage = lazy(() => import('@/components/features/admin/CoursesPage'));
+const InvestorsPage = lazy(() => import('@/components/features/admin/InvestorsPage'));
+const InstructorsPage = lazy(() => import('@/components/features/admin/InstructorsPage'));
+const SettingsPage = lazy(() => import('@/components/features/admin/SettingsPage'));
+const StudentsPage = lazy(() => import('@/components/features/admin/StudentsPage'));
+const SchedulesPage = lazy(() => import('@/components/features/admin/SchedulesPage'));
+const UsersPage = lazy(() => import('@/components/features/admin/UsersPage'));
+const VehiclesPage = lazy(() => import('@/components/features/admin/VehiclesPage'));
+const AuditLogPage = lazy(() =>
+  import('../admin/OperationsPages').then((m) => ({ default: m.AuditLogPage })),
+);
+const InspectionsPage = lazy(() =>
+  import('../admin/OperationsPages').then((m) => ({ default: m.InspectionsPage })),
+);
+const ViolationsPage = lazy(() =>
+  import('../admin/OperationsPages').then((m) => ({ default: m.ViolationsPage })),
+);
+const ExamSessionsPage = lazy(() =>
+  import('@/components/features/admin/ExamsPages').then((m) => ({
+    default: m.ExamSessionsPage,
+  })),
+);
+const CertificatesPage = lazy(() =>
+  import('@/components/features/admin/GraduationPages').then((m) => ({
+    default: m.CertificatesPage,
+  })),
+);
+const GraduationEligibilityPage = lazy(() =>
+  import('@/components/features/admin/GraduationPages').then((m) => ({
+    default: m.GraduationEligibilityPage,
+  })),
+);
+const GraduationResultsPage = lazy(() =>
+  import('@/components/features/admin/GraduationPages').then((m) => ({
+    default: m.GraduationResultsPage,
+  })),
+);
+const Report2Page = lazy(() =>
+  import('@/components/features/admin/GraduationPages').then((m) => ({
+    default: m.Report2Page,
+  })),
+);
+const WorkflowPage = lazy(() =>
+  import('@/components/features/admin/WorkflowPage').then((m) => ({
+    default: m.WorkflowPage,
+  })),
+);
+const InvoicesPage = lazy(() =>
+  import('@/components/features/admin/BillingPages').then((m) => ({
+    default: m.InvoicesPage,
+  })),
+);
+const SubmissionsPage = lazy(() =>
+  import('@/components/features/admin/BillingPages').then((m) => ({
+    default: m.SubmissionsPage,
+  })),
+);
+const YardBookingsPage = lazy(() =>
+  import('@/components/features/admin/BillingPages').then((m) => ({
+    default: m.YardBookingsPage,
+  })),
+);
+const FinanceAlertsPage = lazy(() =>
+  import('@/components/features/admin/FinancePages').then((m) => ({
+    default: m.FinanceAlertsPage,
+  })),
+);
+const FinanceOverviewPage = lazy(() =>
+  import('@/components/features/admin/FinancePages').then((m) => ({
+    default: m.FinanceOverviewPage,
+  })),
+);
+const OverviewPage = lazy(() =>
+  import('@/components/features/admin/FinancePages').then((m) => ({
+    default: m.OverviewPage,
+  })),
+);
+const ReconcilePage = lazy(() =>
+  import('@/components/features/admin/FinancePages').then((m) => ({
+    default: m.ReconcilePage,
+  })),
+);
+const TransactionsPage = lazy(() =>
+  import('@/components/features/admin/FinancePages').then((m) => ({
+    default: m.TransactionsPage,
+  })),
+);
+const DocumentsPage = lazy(() =>
+  import('@/components/features/admin/DocumentsPages').then((m) => ({
+    default: m.DocumentsPage,
+  })),
+);
+const EvaluationsPage = lazy(() =>
+  import('@/components/features/admin/DocumentsPages').then((m) => ({
+    default: m.EvaluationsPage,
+  })),
+);
+const QualityDashboardPage = lazy(() =>
+  import('@/components/features/admin/DocumentsPages').then((m) => ({
+    default: m.QualityDashboardPage,
+  })),
+);
+const RegulationsPage = lazy(() =>
+  import('@/components/features/admin/DocumentsPages').then((m) => ({
+    default: m.RegulationsPage,
+  })),
+);
+const MyGroupPage = lazy(() =>
+  import('@/components/features/admin/PortalPages').then((m) => ({
+    default: m.MyGroupPage,
+  })),
+);
+const MyLearningPage = lazy(() =>
+  import('@/components/features/admin/PortalPages').then((m) => ({
+    default: m.MyLearningPage,
+  })),
+);
+const MyTeachingPage = lazy(() =>
+  import('@/components/features/admin/PortalPages').then((m) => ({
+    default: m.MyTeachingPage,
+  })),
+);
 import { toast } from 'sonner';
 import { MODULES, NAV_GROUPS, PAGE_MODULE_KEYS } from './modules';
 import {
@@ -105,6 +225,10 @@ const navIcons: Record<string, LucideIcon> = {
   'graduation-results': FileCheck,
   candidates: ListChecks,
   submissions: Receipt,
+  finance: Wallet,
+  transactions: BookOpen,
+  reconcile: FileCheck,
+  'finance-alerts': AlertTriangle,
   documents: FolderOpen,
   regulations: FileText,
   evaluations: ClipboardCheck,
@@ -646,7 +770,9 @@ function Graduation() {
 }
 function Settings() {
   const demoMode = useDemoMode();
-  const canManage = useAuthStore((s) => demoMode || hasPermission(s.session?.user, 'setting:manage'));
+  const canManage = useAuthStore(
+    (s) => demoMode || hasPermission(s.session?.user, 'setting:manage'),
+  );
   const { settings } = useTrainingSnapshot();
   const mutation = useTrainingActions();
   const [value, setValue] = useState(settings);
@@ -768,17 +894,17 @@ function Roadmap() {
       <h1>Phạm vi cần hoàn thiện</h1>
       <div className={panel}>
         <p className="mb-4 text-sm text-muted-foreground">
-          Giao diện demo có dữ liệu liên kết. Không phải hệ thống đã nghiệm thu.
+          Trạng thái sau Business Correction 07 — toàn bộ trang vận hành trong chế độ thật đã chạy
+          trên API (không còn mock dữ liệu nghiệp vụ). Các mục dưới đây chờ xác nhận nghiệp vụ hoặc
+          cấu hình — không phải lỗi triển khai.
         </p>
         {[
-          'BE: đăng nhập, phân quyền thực tế và các cổng riêng theo vai trò; giới hạn dữ liệu theo chủ sở hữu',
-          'Báo cáo 1/2: mẫu chính thức, lập theo lô, in, Excel và gửi Sở',
-          'Import Excel học trực tuyến, C08, số báo danh; đối chiếu QR CCCD và định danh; upload/download tệp',
-          'Kiểm chứng chốt phân bổ trên BE, đồng thời và giới hạn toàn trung tâm; xếp lịch cabin/DAT tự động; cập nhật tiến độ liên hệ thống',
-          'Thi lại, bảo lưu từng phần, bảng phí và xét tốt nghiệp chính thức',
-          'Chứng chỉ: cấp số, in thẻ và xuất hồ sơ học chính thức',
-          'Phiếu nộp hồ sơ theo lô, công nợ, sổ thu chi, duyệt chi, lương và ngân sách',
-          'Kiểm chứng toàn bộ nghiệp vụ, quy định và tham số với khách hàng; kết nối API có phân trang, audit backend',
+          'Gate nghiệp vụ G1–G4 chưa xác nhận: định mức/hệ số lưu lượng, template file import chính thức (LMS/BA GPS/C08), biểu phí đầy đủ và ngưỡng chất lượng — hệ thống hiển thị "chưa cấu hình" thay vì giả lập giá trị.',
+          'Đơn giá tập sân (practice_yard.unit_price) chưa cấu hình trên DEV — đăng ký giờ tập sân trả CONFIGURATION_REQUIRED đúng thiết kế.',
+          'Reversal/hoàn tiền và payments table — chờ quy tắc nghiệp vụ được phê duyệt (BRP-C3/C10).',
+          'Biểu mẫu chính thức Báo cáo 1/2, chứng chỉ, thẻ học viên do Sở ban hành — chờ mẫu để render đúng.',
+          'Tích hợp ngoài phạm vi hiện tại: VNeID/eKYC thật, BA GPS trực tuyến, cổng thanh toán — chưa có hợp đồng/quyết định kỹ thuật.',
+          'Xem chi tiết: docs/RELEASE_BLOCKERS.md, docs/BUSINESS_CONFIRMATION_CHECKLIST.md.',
         ].map((x) => (
           <p key={x} className="border-b py-3 text-sm last:border-none">
             {x}
@@ -791,7 +917,7 @@ function Roadmap() {
 export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean }) {
   const path: PageLink = (page) => adminPagePath(page, demoMode);
   const navigate = useNavigate();
-  const { page = 'overview' } = useParams();
+  const { page: routePage = 'overview' } = useParams();
   const [resetOpen, setResetOpen] = useState(false);
   const query = useTrainingQuery();
   const mutation = useTrainingActions();
@@ -810,6 +936,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
   const user = useAuthStore((s) => s.session?.user);
   const { records, settings } = useTrainingSnapshot();
   const alertCount = getAlerts(records, localDate(), settings.warningDays).length;
+  const page = routePage;
   const module = MODULES.find((m) => m.key === (PAGE_MODULE_KEYS[page] || page));
   // Mock-backed screens still respect the backend permission set —
   // a page the role cannot access renders the forbidden view.
@@ -817,24 +944,102 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
   // Phase-2 API-backed screens replace the mock views outside demo mode.
   const REAL_PAGES: ReadonlySet<string> = demoMode
     ? new Set()
-    : new Set(['alerts', 'settings', 'accounts', 'investors', 'vehicles', 'teachers']);
+    : new Set([
+        'alerts',
+        'settings',
+        'accounts',
+        'investors',
+        'vehicles',
+        'teachers',
+        'courses',
+        'allocation',
+        'students',
+        'report1',
+        'workflow',
+        'cabins',
+        'dat',
+        'graduation',
+        'graduation-sessions',
+        'graduation-results',
+        'report2',
+        'certificates',
+        'exams',
+        'candidates',
+        'overview',
+        'finance',
+        'submissions',
+        'expenses',
+        'transactions',
+        'reconcile',
+        'finance-alerts',
+        'yard-bookings',
+        'documents',
+        'regulations',
+        'evaluations',
+        'quality',
+        'my-group',
+        'my-teaching',
+        'my-learning',
+        // BC-07 §3 — feature completion.
+        'inspections',
+        'violations',
+        'audit',
+      ]);
   const pageIsReal = REAL_PAGES.has(page);
   const views: Record<string, React.ReactNode> = {
-    overview: <Overview path={path} />,
+    overview: pageIsReal ? <OverviewPage path={path} /> : <Overview path={path} />,
     alerts: pageIsReal ? <AlertsPage /> : <Alerts path={path} />,
-    allocation: <Allocation />,
-    workflow: <Workflow path={path} />,
-    graduation: <Graduation />,
+    allocation: pageIsReal ? <AllocationPage /> : <Allocation />,
+    workflow: pageIsReal ? <WorkflowPage path={path} /> : <Workflow path={path} />,
+    graduation: pageIsReal ? <GraduationEligibilityPage /> : <Graduation />,
     settings: pageIsReal ? <SettingsPage /> : <Settings />,
-    audit: <Audit />,
+    audit: pageIsReal ? <AuditLogPage /> : <Audit />,
+    // inspections/violations: khi pageIsReal dùng trang API; demo
+    // mode rơi về RecordPage mock qua nhánh `module && !pageIsReal`.
+    inspections: <InspectionsPage />,
+    violations: <ViolationsPage />,
     roadmap: <Roadmap />,
-    quality: <QualityPage path={path} />,
+    quality: pageIsReal ? <QualityDashboardPage /> : <EmptyState title="Trang API thật" />,
+    documents: <DocumentsPage />,
+    regulations: <RegulationsPage />,
+    evaluations: <EvaluationsPage />,
+    'my-group': pageIsReal ? <MyGroupPage /> : <EmptyState title="Trang API thật" />,
+    'my-teaching': pageIsReal ? <MyTeachingPage /> : <EmptyState title="Trang API thật" />,
+    'my-learning': pageIsReal ? <MyLearningPage /> : <EmptyState title="Trang API thật" />,
     // API-backed module pages — reached only when pageIsReal (non-demo),
     // otherwise the mock module dispatch below handles them.
     accounts: <UsersPage />,
     investors: <InvestorsPage />,
     vehicles: <VehiclesPage />,
     teachers: <InstructorsPage />,
+    courses: <CoursesPage />,
+    students: <StudentsPage />,
+    report1: pageIsReal ? <CoursesPage /> : <EmptyState title="Trang API thật" />,
+    cabins: <SchedulesPage type="CABIN" />,
+    dat: <SchedulesPage type="DAT" />,
+    'graduation-sessions': <ExamSessionsPage type="GRADUATION" />,
+    'graduation-results': <GraduationResultsPage />,
+    report2: pageIsReal ? <Report2Page /> : <EmptyState title="Trang API thật" />,
+    certificates: <CertificatesPage />,
+    exams: <ExamSessionsPage type="OFFICIAL_EXAM" />,
+    candidates: <ExamSessionsPage type="OFFICIAL_EXAM" />,
+    // Trang chỉ có bản API thật — demo không có dữ liệu mock tương
+    // ứng nên hiển thị placeholder thay vì gọi API thật.
+    finance: pageIsReal ? (
+      <FinanceOverviewPage path={path} />
+    ) : (
+      <EmptyState title="Trang API thật" />
+    ),
+    submissions: <SubmissionsPage />,
+    expenses: <InvoicesPage />,
+    transactions: pageIsReal ? <TransactionsPage /> : <EmptyState title="Trang API thật" />,
+    reconcile: pageIsReal ? <ReconcilePage /> : <EmptyState title="Trang API thật" />,
+    'finance-alerts': pageIsReal ? (
+      <FinanceAlertsPage path={path} />
+    ) : (
+      <EmptyState title="Trang API thật" />
+    ),
+    'yard-bookings': <YardBookingsPage />,
   };
   const current = NAV_GROUPS.find((g) => g.items.some((i) => i[0] === page));
   const title =
@@ -877,7 +1082,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
         group={current?.title || 'Quản trị'}
         preview={demoMode}
         identity={{
-          name: demoMode ? 'Khách xem thử' : user?.name || 'Tài khoản',
+          name: demoMode ? 'Khách xem thử' : displayName || 'Tài khoản',
           role: demoMode ? 'Môi trường demo' : roleLabel || 'Người dùng',
         }}
         actions={
@@ -916,15 +1121,15 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           <div className="ops-demo-note">
             <Info size={16} />
             <span>
-              <strong>Dữ liệu nghiệp vụ thử nghiệm.</strong> Phân hệ này chưa kết nối API. Chỉ nhập dữ
-              liệu giả lập; dữ liệu mất khi tải lại hoặc đăng xuất.
+              <strong>Dữ liệu nghiệp vụ thử nghiệm.</strong> Phân hệ này chưa kết nối API. Chỉ nhập
+              dữ liệu giả lập; dữ liệu mất khi tải lại hoặc đăng xuất.
             </span>
           </div>
         )}
         {page === 'profile' ? (
           <ProfilePage />
         ) : pageIsReal && pageAllowed ? (
-          views[page]
+          <Suspense fallback={<Loading />}>{views[page]}</Suspense>
         ) : query.isPending ? (
           <p role="status" className="p-6 text-sm">
             Đang tải dữ liệu...
@@ -978,7 +1183,9 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
                 <RecordPage key={page} module={module} />
               )
             ) : (
-              views[page] || <EmptyState title="Không tìm thấy phân hệ" />
+              <Suspense fallback={<Loading />}>
+                {views[page] || <EmptyState title="Không tìm thấy phân hệ" />}
+              </Suspense>
             )}
           </>
         )}

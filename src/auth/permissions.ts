@@ -13,15 +13,14 @@ export function resolvePermissions(user?: AuthUser): ReadonlySet<string> {
   ]);
 }
 
-export function hasPermission(user: AuthUser | ReadonlySet<string> | undefined, ...anyOf: string[]): boolean {
+export function hasPermission(
+  user: AuthUser | ReadonlySet<string> | undefined,
+  ...anyOf: string[]
+): boolean {
   const permissions = user instanceof Set ? user : resolvePermissions(user as AuthUser | undefined);
   return anyOf.some((permission) => permissions.has(permission));
 }
 
-const scopedRoles = new Set(['INVESTOR', 'TEACHER', 'STUDENT']);
-
-// Page-to-capability mapping, not role grants. Real data scope is enforced by BE.
-// Prototype pages with no confirmed API are intentionally unavailable outside demo.
 const pagePermissions: Record<string, readonly string[]> = {
   overview: ['dashboard:read'],
   workflow: ['course:read', 'enrollment:read'],
@@ -30,11 +29,14 @@ const pagePermissions: Record<string, readonly string[]> = {
   vehicles: ['vehicle:read'],
   inspections: ['vehicle:read'],
   teachers: ['instructor:read'],
-  allocation: ['quota:read'],
+  allocation: ['quota:read', 'course:read'],
   courses: ['course:read'],
-  report1: ['report:read'],
+  // Trang render CoursesPage — truy vấn cần course:read (report:read
+  // chỉ mở tab báo cáo bên trong, không đủ để tải trang).
+  report1: ['course:read'],
   students: ['student:read'],
   submissions: ['finance:read'],
+  violations: ['student:read'],
   cabins: ['schedule:read'],
   dat: ['schedule:read'],
   graduation: ['exam:read'],
@@ -44,35 +46,71 @@ const pagePermissions: Record<string, readonly string[]> = {
   certificates: ['exam:read'],
   exams: ['exam:read'],
   candidates: ['exam:read'],
-  'yard-bookings': ['schedule:read'],
+  'yard-bookings': ['finance:read', 'yard:book'],
+  finance: ['finance:read', 'dashboard:read'],
   expenses: ['finance:read'],
+  transactions: ['finance:read'],
+  reconcile: ['finance:read'],
+  'finance-alerts': ['alert:read'],
   documents: ['document:read'],
-  regulations: ['setting:read'],
+  regulations: ['document:read'],
+  evaluations: ['enrollment:write'],
   quality: ['quality:read'],
+  'my-group': ['investor:read'],
+  'my-teaching': ['schedule:read'],
+  'my-learning': ['enrollment:read'],
   accounts: ['user:read', 'user:manage'],
   settings: ['setting:read'],
   audit: ['audit:read'],
 };
 
+const portalHome: Readonly<Record<string, string>> = {
+  INVESTOR: 'my-group',
+  TEACHER: 'my-teaching',
+  STUDENT: 'my-learning',
+};
+const portalRoles: Readonly<Record<string, string>> = {
+  'my-group': 'INVESTOR',
+  'my-teaching': 'TEACHER',
+  'my-learning': 'STUDENT',
+};
+// Scoped users use only confirmed self-service views. Generic admin CRUD is
+// not a substitute for scoped portal authorization; backend remains authoritative.
+const scopedPages: Readonly<Record<string, readonly string[]>> = {
+  INVESTOR: ['my-group'],
+  TEACHER: ['my-teaching', 'documents', 'regulations'],
+  STUDENT: ['my-learning', 'documents'],
+};
+const aggregatePages = new Set(['overview', 'finance', 'quality']);
+const allOfPages = new Set(['workflow', 'allocation', 'finance']);
 export function canAccessPage(user: AuthUser | undefined, page: string): boolean {
-  if (!user) return false;
+  if (!user?.role || !Object.hasOwn(backendRolePermissions, user.role)) return false;
   if (page === 'profile') return true;
-  if (!user.role || scopedRoles.has(user.role)) return false;
-  // Aggregate-only OWNER must not enter prototype record-detail views.
-  if (user.role === 'OWNER' && page !== 'overview') return false;
+  if (Object.hasOwn(portalRoles, page) && portalRoles[page] !== user.role) return false;
+  if (user.role === 'OWNER' && !aggregatePages.has(page)) return false;
+  if (Object.hasOwn(scopedPages, user.role)) {
+    if (!user.linkedEntityId || !scopedPages[user.role].includes(page)) return false;
+  }
   const required = Object.hasOwn(pagePermissions, page) ? pagePermissions[page] : undefined;
   if (!required) return false;
-  if (page === 'workflow') return required.every((p) => hasPermission(user, p));
-  return hasPermission(user, ...required);
+  return allOfPages.has(page)
+    ? required.every((p) => hasPermission(user, p))
+    : hasPermission(user, ...required);
 }
-
 export function defaultAdminPage(user?: AuthUser): string {
+  const portal =
+    user?.role && Object.hasOwn(portalHome, user.role) ? portalHome[user.role] : undefined;
+  if (portal) return canAccessPage(user, portal) ? portal : 'profile';
   return (
     ['overview', ...Object.keys(pagePermissions), 'profile'].find((p) => canAccessPage(user, p)) ??
     'profile'
   );
 }
-
+export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly string[]>> =
+  backendRolePermissions;
+export function hasAnyPermission(perms: ReadonlySet<string>, required: readonly string[]): boolean {
+  return required.some((p) => perms.has(p));
+}
 // Generic mock record writes are deliberately narrower than BE operation-level permissions.
 // Do not use this table for authorizing real API requests.
 const entityWrites: Record<string, { page: string; allOf: string[] }> = {

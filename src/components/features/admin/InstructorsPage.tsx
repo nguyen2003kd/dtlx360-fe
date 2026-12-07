@@ -39,6 +39,7 @@ import { DocumentsPanel } from './DocumentsPanel';
 const INSTRUCTOR_TYPE_LABELS: Record<string, string> = {
   THEORY: 'Lý thuyết',
   PRACTICE: 'Thực hành',
+  BOTH: 'Lý thuyết + Thực hành',
 };
 const EMPLOYMENT_LABELS: Record<string, string> = {
   OFFICIAL: 'Chính thức',
@@ -223,7 +224,11 @@ function InstructorFormDialog({
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Mã giáo viên" required={isNew} error={errors.code?.message}>
+          <Field
+            label="Mã giáo viên (Sở cấp)"
+            required={isNew}
+            error={errors.code?.message}
+          >
             <Input disabled={!isNew} placeholder="GV-001" {...register('code')} />
           </Field>
           <Field label="Họ tên" required error={errors.full_name?.message}>
@@ -400,6 +405,65 @@ function InstructorHistory({ history }: { history: Instructor['history'] }) {
   );
 }
 
+/** Checklist hồ sơ chuẩn GV — danh mục ĐỀ XUẤT (chưa được tài liệu
+ * nghiệp vụ chuẩn hoá theo hạng); lưu vào compliance JSONB. */
+const CHECKLIST_ITEMS: Array<[string, string]> = [
+  ['hop_dong', 'Hợp đồng lao động / thỉnh giảng'],
+  ['chung_chi_gv', 'Chứng chỉ giáo viên (còn hạn)'],
+  ['gplx', 'GPLX đúng hạng'],
+  ['ly_lich', 'Lý lịch tư pháp'],
+  ['suc_khoe', 'Giấy khám sức khoẻ'],
+];
+
+function ChecklistTab({ instructor }: { instructor: Instructor }) {
+  const update = useUpdateInstructor();
+  const canManage = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'instructor:manage',
+  );
+  const current = (instructor.compliance?.standard_checklist ?? {}) as Record<string, boolean>;
+  const [value, setValue] = useState<Record<string, boolean>>({ ...current });
+  const dirty = CHECKLIST_ITEMS.some(([k]) => value[k] !== !!current[k]);
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Checklist tiêu chuẩn giáo viên (lưu trong <code>instructors.compliance</code> — migration
+        000008, scratch DB). Danh mục đề xuất — chưa chuẩn hoá theo tài liệu.
+      </p>
+      {CHECKLIST_ITEMS.map(([key, label]) => (
+        <label key={key} className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={!!value[key]}
+            disabled={!canManage || update.isPending}
+            onChange={(e) => setValue((v) => ({ ...v, [key]: e.target.checked }))}
+          />
+          {label}
+        </label>
+      ))}
+      {canManage && (
+        <Button
+          disabled={!dirty || update.isPending}
+          onClick={() =>
+            update.mutate(
+              { id: instructor.id ?? '', data: { standard_checklist: value } },
+              {
+                onSuccess: () => {
+                  void queryClient.invalidateQueries({ queryKey: ['/api/v1/instructors'] });
+                  toast.success('Đã lưu checklist giáo viên');
+                },
+                onError: (err) => toast.error(getErrorMessage(err)),
+              },
+            )
+          }
+        >
+          {update.isPending ? 'Đang lưu...' : 'Lưu checklist'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function InstructorDetailDialog({
   instructorId,
   onClose,
@@ -407,11 +471,12 @@ function InstructorDetailDialog({
   instructorId: string;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<'info' | 'history' | 'documents'>('info');
+  const [tab, setTab] = useState<'info' | 'history' | 'documents' | 'checklist'>('info');
   const detail = useGetInstructor(instructorId);
   const t = detail.data?.data;
   const tabs = [
     ['info', 'Thông tin'],
+    ['checklist', 'Checklist hồ sơ'],
     ['history', 'Lịch sử vào/ra'],
     ['documents', 'Hồ sơ'],
   ] as const;
@@ -464,6 +529,7 @@ function InstructorDetailDialog({
           <DetailRow label="Ngày vào làm">{fmtDate(t.hired_at)}</DetailRow>
         </div>
       )}
+      {t && tab === 'checklist' && <ChecklistTab instructor={t} />}
       {t && tab === 'history' && <InstructorHistory history={t.history} />}
       {t && tab === 'documents' && t.id && (
         <InstructorDocuments instructorId={t.id} documents={t.documents} />

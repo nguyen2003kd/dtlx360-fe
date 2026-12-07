@@ -13,12 +13,15 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { DomainStatusState } from './domainStatusState';
 
 export interface DomainStatus {
+  state?: DomainStatusState;
   required_hours?: number;
   required_km?: number;
   actual_hours?: number;
   actual_km?: number;
+  /** Remaining = required − actual (floor 0). */
   missing_hours?: number;
   missing_km?: number;
   met?: boolean;

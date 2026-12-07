@@ -30,10 +30,10 @@ describe('backend-derived UI permission policy', () => {
     expect(resolvePermissions(user).has('made:up')).toBe(false);
   });
 
-  it('keeps readonly roles from generic record edits', () => {
+  it('allows confirmed backend grants while keeping read-only roles from generic record edits', () => {
     const director = account('DIRECTOR');
     expect(canAccessPage(director, 'students')).toBe(true);
-    expect(canWriteEntity(director, 'students')).toBe(false);
+    expect(canWriteEntity(director, 'students')).toBe(true);
     expect(canWriteEntity(director, 'courses')).toBe(true);
     expect(canWriteEntity(account('ACCOUNTANT'), 'students')).toBe(false);
   });
@@ -46,14 +46,25 @@ describe('backend-derived UI permission policy', () => {
     expect(canWriteEntity(account('DIRECTOR'), 'constructor')).toBe(false);
   });
 
-  it('limits aggregate-only and scoped roles until real scoped views exist', () => {
+  it('limits aggregate-only and scoped roles to verified views', () => {
     expect(canAccessPage(account('OWNER', ['student:read', 'student:manage']), 'students')).toBe(
       false,
     );
     expect(canAccessPage(account('OWNER'), 'overview')).toBe(true);
-    for (const role of ['INVESTOR', 'TEACHER', 'STUDENT']) {
+    expect(canAccessPage(account('OWNER'), 'finance')).toBe(true);
+    expect(canAccessPage(account('OWNER'), 'transactions')).toBe(false);
+    expect(resolvePermissions(account('TEACHER')).has('yard:book')).toBe(true);
+    expect(resolvePermissions(account('STUDENT')).has('yard:book')).toBe(false);
+    const portals = { INVESTOR: 'my-group', TEACHER: 'my-teaching', STUDENT: 'my-learning' };
+    for (const role of Object.keys(portals) as (keyof typeof portals)[]) {
       const user = account(role, ['dashboard:read', 'user:manage']);
       expect(defaultAdminPage(user)).toBe('profile');
+      const linked = { ...user, linkedEntityId: 'linked-fixture' };
+      expect(defaultAdminPage(linked)).toBe(portals[role]);
+      expect(canAccessPage(linked, 'accounts')).toBe(false);
+      for (const other of Object.values(portals).filter((p) => p !== portals[role])) {
+        expect(canAccessPage(linked, other)).toBe(false);
+      }
       expect(canAccessPage(user, 'accounts')).toBe(false);
       expect(canAccessPage(user, 'profile')).toBe(true);
     }

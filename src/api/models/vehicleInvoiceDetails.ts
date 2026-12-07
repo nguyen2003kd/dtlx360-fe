@@ -14,6 +14,8 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 import type { VehicleInvoiceDetailsKind } from './vehicleInvoiceDetailsKind';
+import type { VehicleInvoiceDetailsPayer } from './vehicleInvoiceDetailsPayer';
+import type { PaymentEntry } from './paymentEntry';
 
 export interface VehicleInvoiceDetails {
   kind?: VehicleInvoiceDetailsKind;
@@ -24,4 +26,13 @@ export interface VehicleInvoiceDetails {
   description?: string;
   /** MinIO object key */
   file_key?: string;
+  /** số lít nhiên liệu — chỉ áp cho FUEL */
+  liters?: number;
+  /** người chi — Trung tâm | NĐT | GV ứng trước */
+  payer?: VehicleInvoiceDetailsPayer;
+  /** thuế theo chứng từ (đã gồm trong amount) */
+  tax_amount?: number;
+  /** lịch sử THỰC CHI — APPROVED ≠ đã trả (BC-05 §8) */
+  payments?: PaymentEntry[];
+  reject_reason?: string;
 }

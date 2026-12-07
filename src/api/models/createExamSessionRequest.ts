@@ -19,10 +19,17 @@ export interface CreateExamSessionRequest {
   session_type: ExamSessionType;
   /** @maxLength 50 */
   code: string;
+  /** @maxLength 200 */
+  name?: string;
   exam_date?: string;
+  exam_date_2?: string;
+  /** @maxLength 10 */
+  exam_time?: string;
+  /** Ngày đăng ký với Phòng CSGT — metadata, không chặn đăng ký. */
   reg_date?: string;
   /** @maxLength 200 */
   location?: string;
+  license_classes?: string[];
   /** Bắt buộc với GRADUATION (nguồn danh sách xét). */
   course_id?: string;
 }

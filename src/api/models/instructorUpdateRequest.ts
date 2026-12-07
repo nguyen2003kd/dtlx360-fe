@@ -16,6 +16,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 import type { InstructorUpdateRequestInstructorType } from './instructorUpdateRequestInstructorType';
 import type { InstructorUpdateRequestEmploymentType } from './instructorUpdateRequestEmploymentType';
 import type { InstructorUpdateRequestStatus } from './instructorUpdateRequestStatus';
+import type { InstructorUpdateRequestStandardChecklist } from './instructorUpdateRequestStandardChecklist';
 
 export interface InstructorUpdateRequest {
   /** @maxLength 150 */
@@ -45,4 +46,8 @@ export interface InstructorUpdateRequest {
    * @maxLength 500
    */
   history_note?: string;
+  /** Thay thế toàn bộ `compliance.standard_checklist` —
+checklist hồ sơ chuẩn giáo viên (BC-02).
+ */
+  standard_checklist?: InstructorUpdateRequestStandardChecklist;
 }

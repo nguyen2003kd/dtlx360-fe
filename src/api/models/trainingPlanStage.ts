@@ -19,6 +19,16 @@ export interface TrainingPlanStage {
   type: TrainingPlanStageType;
   /** @minimum 0 */
   hours?: number;
+  /**
+   * Giờ DAT ban đêm (DAT stage).
+   * @minimum 0
+   */
+  night_hours?: number;
+  /**
+   * Giờ DAT số tự động (DAT stage).
+   * @minimum 0
+   */
+  auto_hours?: number;
   /** @minimum 0 */
   km?: number;
   start_at?: string;

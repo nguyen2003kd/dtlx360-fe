@@ -21,4 +21,6 @@ export type CreateInvoiceRequestPaymentMethod = typeof CreateInvoiceRequestPayme
 export const CreateInvoiceRequestPaymentMethod = {
   CASH: 'CASH',
   TRANSFER: 'TRANSFER',
+  CARD: 'CARD',
+  EWALLET: 'EWALLET',
 } as const;

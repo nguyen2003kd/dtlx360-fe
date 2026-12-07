@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, Lock, LockOpen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, KeyRound, Lock, LockOpen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -21,6 +21,7 @@ import {
   useCreateUser,
   useDeleteUser,
   useListUsers,
+  useResetUserPassword,
   useUpdateUser,
 } from '@/api/endpoints/users/users';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
@@ -373,6 +374,79 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
   );
 }
 
+/**
+ * Đặt lại mật khẩu — POST /users/{id}/reset-password (user:manage).
+ * Mật khẩu tạm chỉ tồn tại trong state của dialog — không lưu
+ * LocalStorage; BE đặt must_change_pwd + thu hồi refresh token.
+ */
+function ResetPasswordDialog({ user, onClose }: { user: User; onClose: () => void }) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const reset = useResetUserPassword();
+
+  const submit = () => {
+    if (!user.id || reset.isPending) return;
+    if (password.length < 8) {
+      setError('Mật khẩu tạm tối thiểu 8 ký tự.');
+      return;
+    }
+    reset.mutate(
+      { id: user.id, data: { new_password: password } },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: ['/api/v1/users'] });
+          toast.success(
+            `Đã đặt lại mật khẩu cho ${user.username} — người dùng phải đổi ở lần đăng nhập kế tiếp.`,
+          );
+          setPassword('');
+          onClose();
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+      },
+    );
+  };
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Đặt lại mật khẩu — ${user.username ?? ''}`}
+      description="Mật khẩu tạm sẽ thay thế mật khẩu hiện tại; phiên đăng nhập (refresh token) của tài khoản bị thu hồi và người dùng bắt buộc đổi mật khẩu mới ở lần đăng nhập kế tiếp."
+    >
+      <div className="space-y-4">
+        <Field
+          label="Mật khẩu tạm"
+          required
+          error={error ?? undefined}
+          hint="Tối thiểu 8 ký tự. Không dùng lại mật khẩu cũ của người dùng."
+        >
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError(null);
+            }}
+            disabled={reset.isPending}
+          />
+        </Field>
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          Xác nhận: tôi hiểu tài khoản này sẽ bị đăng xuất khỏi các phiên hiện tại.
+        </div>
+        <div className="ops-dialog-actions">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button onClick={submit} disabled={reset.isPending || password.length < 8}>
+            {reset.isPending ? 'Đang đặt lại...' : 'Đặt lại mật khẩu'}
+          </Button>
+        </div>
+      </div>
+    </FormDialog>
+  );
+}
+
 export default function UsersPage() {
   const list = useServerList<{ role?: UserRole; is_active?: boolean }>({
     perPage: 10,
@@ -383,6 +457,7 @@ export default function UsersPage() {
   const [viewing, setViewing] = useState<User | null>(null);
   const [deleting, setDeleting] = useState<User | null>(null);
   const [toggling, setToggling] = useState<User | null>(null);
+  const [resetting, setResetting] = useState<User | null>(null);
   const me = useAuthStore((s) => s.session?.user);
   const del = useDeleteUser();
   const update = useUpdateUser();
@@ -451,6 +526,16 @@ export default function UsersPage() {
                 onClick={() => setFormUser(u)}
               >
                 <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Đặt lại mật khẩu"
+                aria-label="Đặt lại mật khẩu"
+                disabled={self || !u.is_active}
+                onClick={() => setResetting(u)}
+              >
+                <KeyRound className="h-4 w-4" />
               </Button>
               <Button
                 variant="ghost"
@@ -555,6 +640,8 @@ export default function UsersPage() {
       />
 
       {formUser !== null && <UserFormDialog user={formUser} onClose={() => setFormUser(null)} />}
+
+      {resetting && <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />}
 
       <FormDialog
         open={!!viewing}

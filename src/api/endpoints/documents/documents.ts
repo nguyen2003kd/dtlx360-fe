@@ -30,12 +30,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DeleteDocument200,
+  DocumentDownloadResponse,
+  DocumentListResponse,
   DocumentResponse,
-  DownloadUrlResponse,
+  DocumentUpdateRequest,
+  DocumentUploadRequest,
   ForbiddenResponse,
+  ListDocumentsParams,
   NotFoundResponse,
   UnauthorizedResponse,
-  UploadDocumentBody,
   ValidationErrorResponse,
 } from '../../models';
 
@@ -44,25 +48,144 @@ import { customInstance } from '../../mutator/custom-instance';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Form fields: `file` (bắt buộc), `category` (bắt buộc —
-`LESSON_PLAN` | `TEMPLATE` | `ATTACHMENT`), `title` (bắt buộc),
-`course_id` (tùy chọn, UUID). Upload MinIO private bucket +
-audit `DOCUMENT_UPLOAD` trong 1 transaction. Perm:
-`document:write`. _Trạng thái: đã triển khai (cần MinIO)._
+ * BC-06 §4. Data Scope: scoped roles chỉ thấy tài liệu dùng chung (course_id=NULL) hoặc gắn khóa trong phạm vi của họ. Perm: `document:read`.
+ * @summary Danh sách tài liệu đào tạo (giáo án, giáo trình, mẫu biểu, văn bản quy định, đính kèm, khác)
+ */
+export const listDocuments = (
+  params?: ListDocumentsParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<DocumentListResponse>(
+    { url: `/api/v1/documents`, method: 'GET', params, signal },
+    options,
+  );
+};
 
- * @summary Upload tài liệu chung (multipart)
+export const getListDocumentsQueryKey = (params?: ListDocumentsParams) => {
+  return [`/api/v1/documents`, ...(params ? [params] : [])] as const;
+};
+
+export const getListDocumentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listDocuments>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListDocumentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListDocumentsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listDocuments>>> = ({ signal }) =>
+    listDocuments(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listDocuments>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listDocuments>>>;
+export type ListDocumentsQueryError = UnauthorizedResponse | ForbiddenResponse;
+
+export function useListDocuments<
+  TData = Awaited<ReturnType<typeof listDocuments>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params: undefined | ListDocumentsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listDocuments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListDocuments<
+  TData = Awaited<ReturnType<typeof listDocuments>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListDocumentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listDocuments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListDocuments<
+  TData = Awaited<ReturnType<typeof listDocuments>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListDocumentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Danh sách tài liệu đào tạo (giáo án, giáo trình, mẫu biểu, văn bản quy định, đính kèm, khác)
+ */
+
+export function useListDocuments<
+  TData = Awaited<ReturnType<typeof listDocuments>>,
+  TError = UnauthorizedResponse | ForbiddenResponse,
+>(
+  params?: ListDocumentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListDocumentsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Multipart: file + category + title + optional course_id + optional meta (JSON DocMeta). Server kiểm tra extension/size/ magic-bytes (không tin MIME client), object key do server sinh `category/uuid/filename`. REGULATION mặc định legal_status=UNVERIFIED. Perm: `document:write`.
+ * @summary Upload tài liệu vào private bucket
  */
 export const uploadDocument = (
-  uploadDocumentBody: UploadDocumentBody,
+  documentUploadRequest: DocumentUploadRequest,
   options?: SecondParameter<typeof customInstance>,
   signal?: AbortSignal,
 ) => {
   const formData = new FormData();
-  formData.append(`file`, uploadDocumentBody.file);
-  formData.append(`category`, uploadDocumentBody.category);
-  formData.append(`title`, uploadDocumentBody.title);
-  if (uploadDocumentBody.course_id !== undefined) {
-    formData.append(`course_id`, uploadDocumentBody.course_id);
+  formData.append(`file`, documentUploadRequest.file);
+  formData.append(`category`, documentUploadRequest.category);
+  formData.append(`title`, documentUploadRequest.title);
+  if (documentUploadRequest.course_id !== undefined) {
+    formData.append(`course_id`, documentUploadRequest.course_id);
+  }
+  if (documentUploadRequest.meta !== undefined) {
+    formData.append(`meta`, documentUploadRequest.meta);
   }
 
   return customInstance<DocumentResponse>(
@@ -78,20 +201,20 @@ export const uploadDocument = (
 };
 
 export const getUploadDocumentMutationOptions = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+  TError = ValidationErrorResponse | ForbiddenResponse,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof uploadDocument>>,
     TError,
-    { data: UploadDocumentBody },
+    { data: DocumentUploadRequest },
     TContext
   >;
   request?: SecondParameter<typeof customInstance>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof uploadDocument>>,
   TError,
-  { data: UploadDocumentBody },
+  { data: DocumentUploadRequest },
   TContext
 > => {
   const mutationKey = ['uploadDocument'];
@@ -103,7 +226,7 @@ export const getUploadDocumentMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof uploadDocument>>,
-    { data: UploadDocumentBody }
+    { data: DocumentUploadRequest }
   > = (props) => {
     const { data } = props ?? {};
 
@@ -114,22 +237,21 @@ export const getUploadDocumentMutationOptions = <
 };
 
 export type UploadDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadDocument>>>;
-export type UploadDocumentMutationBody = UploadDocumentBody;
-export type UploadDocumentMutationError =
-  ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse;
+export type UploadDocumentMutationBody = DocumentUploadRequest;
+export type UploadDocumentMutationError = ValidationErrorResponse | ForbiddenResponse;
 
 /**
- * @summary Upload tài liệu chung (multipart)
+ * @summary Upload tài liệu vào private bucket
  */
 export const useUploadDocument = <
-  TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse,
+  TError = ValidationErrorResponse | ForbiddenResponse,
   TContext = unknown,
 >(
   options?: {
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof uploadDocument>>,
       TError,
-      { data: UploadDocumentBody },
+      { data: DocumentUploadRequest },
       TContext
     >;
     request?: SecondParameter<typeof customInstance>;
@@ -138,7 +260,7 @@ export const useUploadDocument = <
 ): UseMutationResult<
   Awaited<ReturnType<typeof uploadDocument>>,
   TError,
-  { data: UploadDocumentBody },
+  { data: DocumentUploadRequest },
   TContext
 > => {
   const mutationOptions = getUploadDocumentMutationOptions(options);
@@ -146,15 +268,298 @@ export const useUploadDocument = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * Perm: `document:read`. _Trạng thái: đã triển khai (cần MinIO)._
- * @summary Presigned URL tải tài liệu (ghi audit DOCUMENT_DOWNLOAD)
+ * @summary Chi tiết tài liệu (scope-checked)
+ */
+export const getDocument = (
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<DocumentResponse>(
+    { url: `/api/v1/documents/${id}`, method: 'GET', signal },
+    options,
+  );
+};
+
+export const getGetDocumentQueryKey = (id?: string) => {
+  return [`/api/v1/documents/${id}`] as const;
+};
+
+export const getGetDocumentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDocument>>,
+  TError = NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDocumentQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocument>>> = ({ signal }) =>
+    getDocument(id, requestOptions, signal);
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDocument>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getDocument>>>;
+export type GetDocumentQueryError = NotFoundResponse;
+
+export function useGetDocument<
+  TData = Awaited<ReturnType<typeof getDocument>>,
+  TError = NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetDocument<
+  TData = Awaited<ReturnType<typeof getDocument>>,
+  TError = NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetDocument<
+  TData = Awaited<ReturnType<typeof getDocument>>,
+  TError = NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Chi tiết tài liệu (scope-checked)
+ */
+
+export function useGetDocument<
+  TData = Awaited<ReturnType<typeof getDocument>>,
+  TError = NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetDocumentQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Cập nhật metadata tài liệu (không đổi file)
+ */
+export const updateDocument = (
+  id: string,
+  documentUpdateRequest: DocumentUpdateRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<DocumentResponse>(
+    {
+      url: `/api/v1/documents/${id}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      data: documentUpdateRequest,
+    },
+    options,
+  );
+};
+
+export const getUpdateDocumentMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateDocument>>,
+    TError,
+    { id: string; data: DocumentUpdateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateDocument>>,
+  TError,
+  { id: string; data: DocumentUpdateRequest },
+  TContext
+> => {
+  const mutationKey = ['updateDocument'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateDocument>>,
+    { id: string; data: DocumentUpdateRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateDocument(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof updateDocument>>>;
+export type UpdateDocumentMutationBody = DocumentUpdateRequest;
+export type UpdateDocumentMutationError =
+  ValidationErrorResponse | ForbiddenResponse | NotFoundResponse;
+
+/**
+ * @summary Cập nhật metadata tài liệu (không đổi file)
+ */
+export const useUpdateDocument = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateDocument>>,
+      TError,
+      { id: string; data: DocumentUpdateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateDocument>>,
+  TError,
+  { id: string; data: DocumentUpdateRequest },
+  TContext
+> => {
+  const mutationOptions = getUpdateDocumentMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Xóa mềm tài liệu (audit DOCUMENT_DELETE)
+ */
+export const deleteDocument = (id: string, options?: SecondParameter<typeof customInstance>) => {
+  return customInstance<DeleteDocument200>(
+    { url: `/api/v1/documents/${id}`, method: 'DELETE' },
+    options,
+  );
+};
+
+export const getDeleteDocumentMutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDocument>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteDocument>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['deleteDocument'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteDocument>>, { id: string }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
+
+    return deleteDocument(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDocument>>>;
+
+export type DeleteDocumentMutationError = ForbiddenResponse | NotFoundResponse;
+
+/**
+ * @summary Xóa mềm tài liệu (audit DOCUMENT_DELETE)
+ */
+export const useDeleteDocument = <
+  TError = ForbiddenResponse | NotFoundResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteDocument>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteDocument>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getDeleteDocumentMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * Kiểm tra `document:read` + DataScope trước khi cấp URL — doc ngoài phạm vi trả 404 (không lộ sự tồn tại). URL ngắn hạn (900s), không public vĩnh viễn, không log credential; mọi lần cấp đều audit DOCUMENT_DOWNLOAD.
+ * @summary Cấp presigned URL tải tài liệu (scope + audit)
  */
 export const downloadDocument = (
   id: string,
   options?: SecondParameter<typeof customInstance>,
   signal?: AbortSignal,
 ) => {
-  return customInstance<DownloadUrlResponse>(
+  return customInstance<DocumentDownloadResponse>(
     { url: `/api/v1/documents/${id}/download`, method: 'GET', signal },
     options,
   );
@@ -166,7 +571,7 @@ export const getDownloadDocumentQueryKey = (id?: string) => {
 
 export const getDownloadDocumentQueryOptions = <
   TData = Awaited<ReturnType<typeof downloadDocument>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TError = NotFoundResponse,
 >(
   id: string,
   options?: {
@@ -189,12 +594,11 @@ export const getDownloadDocumentQueryOptions = <
 };
 
 export type DownloadDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadDocument>>>;
-export type DownloadDocumentQueryError =
-  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse;
+export type DownloadDocumentQueryError = NotFoundResponse;
 
 export function useDownloadDocument<
   TData = Awaited<ReturnType<typeof downloadDocument>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TError = NotFoundResponse,
 >(
   id: string,
   options: {
@@ -213,7 +617,7 @@ export function useDownloadDocument<
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useDownloadDocument<
   TData = Awaited<ReturnType<typeof downloadDocument>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TError = NotFoundResponse,
 >(
   id: string,
   options?: {
@@ -232,7 +636,7 @@ export function useDownloadDocument<
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 export function useDownloadDocument<
   TData = Awaited<ReturnType<typeof downloadDocument>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TError = NotFoundResponse,
 >(
   id: string,
   options?: {
@@ -242,12 +646,12 @@ export function useDownloadDocument<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
- * @summary Presigned URL tải tài liệu (ghi audit DOCUMENT_DOWNLOAD)
+ * @summary Cấp presigned URL tải tài liệu (scope + audit)
  */
 
 export function useDownloadDocument<
   TData = Awaited<ReturnType<typeof downloadDocument>>,
-  TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+  TError = NotFoundResponse,
 >(
   id: string,
   options?: {

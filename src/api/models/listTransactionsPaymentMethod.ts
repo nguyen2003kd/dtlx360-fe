@@ -21,4 +21,6 @@ export type ListTransactionsPaymentMethod = typeof ListTransactionsPaymentMethod
 export const ListTransactionsPaymentMethod = {
   CASH: 'CASH',
   TRANSFER: 'TRANSFER',
+  CARD: 'CARD',
+  EWALLET: 'EWALLET',
 } as const;

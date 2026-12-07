@@ -46,6 +46,26 @@ const KEY_META: Record<SettingKey, { title: string; description: string }> = {
     title: 'Ngưỡng cảnh báo',
     description: 'Số ngày cảnh báo giấy tờ xe/chứng chỉ GV, chu kỳ khám SK, ngưỡng tiền mặt.',
   },
+  'quota.config': {
+    title: 'Hệ số lưu lượng',
+    description:
+      'Số HV trên mỗi GV thực hành theo hạng + lưu lượng Sở + đối chiếu CSVC — chỉ cấu trúc, chưa wire vào công thức phân bổ (chờ G1).',
+  },
+  'exam.config': {
+    title: 'Cấu hình sát hạch',
+    description:
+      'Điểm đạt từng phần thi + mapping biểu phí — chỉ cấu trúc, không đổi cách tính điểm/thu phí hiện hành (chờ G3).',
+  },
+  'documents.rules': {
+    title: 'Quy tắc hồ sơ giấy tờ',
+    description:
+      'doc_type bắt buộc + loại không tính bản giấy — trống = chưa cấu hình (rules_configured=false).',
+  },
+  'quality.targets': {
+    title: 'Chỉ tiêu chất lượng',
+    description:
+      'Mục tiêu đạt SH lần đầu, mục tiêu hài lòng, ngưỡng điểm "hài lòng" — trống = chưa xác nhận.',
+  },
 };
 
 function num(v: unknown, fallback = 0): number {
@@ -77,6 +97,22 @@ function CenterInfoForm({ initial, onSave, pending, canManage }: FormProps) {
         <Field label="Tên trung tâm" required>
           <Input value={String(v.name ?? '')} onChange={f('name')} disabled={!canManage} />
         </Field>
+        <Field label="Đơn vị chủ quản">
+          <Input
+            value={String(v.parent_org ?? '')}
+            onChange={f('parent_org')}
+            placeholder="Chưa cấu hình"
+            disabled={!canManage}
+          />
+        </Field>
+        <Field label="Mã cơ sở đào tạo">
+          <Input
+            value={String(v.facility_code ?? '')}
+            onChange={f('facility_code')}
+            placeholder="Chưa cấu hình"
+            disabled={!canManage}
+          />
+        </Field>
         <Field label="Số GPHĐ đào tạo">
           <Input
             value={String(v.license_no ?? '')}
@@ -100,6 +136,38 @@ function CenterInfoForm({ initial, onSave, pending, canManage }: FormProps) {
         <Field label="Địa chỉ">
           <Input value={String(v.address ?? '')} onChange={f('address')} disabled={!canManage} />
         </Field>
+        <Field label="Nơi gửi Báo cáo 1">
+          <Input
+            value={String(v.report1_destination ?? '')}
+            onChange={f('report1_destination')}
+            placeholder="Chưa cấu hình"
+            disabled={!canManage}
+          />
+        </Field>
+        <Field label="Nơi đăng ký sát hạch">
+          <Input
+            value={String(v.exam_registration_place ?? '')}
+            onChange={f('exam_registration_place')}
+            placeholder="Chưa cấu hình"
+            disabled={!canManage}
+          />
+        </Field>
+        <Field label="Nơi sát hạch">
+          <Input
+            value={String(v.exam_place ?? '')}
+            onChange={f('exam_place')}
+            placeholder="Chưa cấu hình"
+            disabled={!canManage}
+          />
+        </Field>
+        <Field label="Logo (file key)" hint="Object key trong kho tài liệu — upload qua phân hệ tài liệu.">
+          <Input
+            value={String(v.logo_file_key ?? '')}
+            onChange={f('logo_file_key')}
+            placeholder="Chưa cấu hình"
+            disabled={!canManage}
+          />
+        </Field>
       </div>
       <FormFooter err={err} pending={pending} canManage={canManage} />
     </form>
@@ -108,22 +176,57 @@ function CenterInfoForm({ initial, onSave, pending, canManage }: FormProps) {
 
 interface ProgramRow {
   cls: string;
-  theory_hours: number;
-  cabin_hours: number;
-  dat_km: number;
-  passing_score: number;
+  theory_hours: string | number;
+  cabin_hours: string | number;
+  dat_km: string | number;
+  passing_score: string | number;
+  // Optional [D] tr.11 structure — '' = chưa cấu hình (không gửi key).
+  duration_months: string | number;
+  total_hours: string | number;
+  practice_hours: string | number;
+  dat_night_hours: string | number;
+  dat_auto_hours: string | number;
+}
+
+const OPT_PROGRAM_FIELDS: Array<[keyof ProgramRow, string]> = [
+  ['duration_months', 'Thời lượng (tháng)'],
+  ['total_hours', 'Tổng giờ'],
+  ['practice_hours', 'Giờ thực hành'],
+  ['dat_night_hours', 'Giờ DAT ban đêm'],
+  ['dat_auto_hours', 'Giờ DAT số tự động'],
+];
+
+function blankProgramRow(): ProgramRow {
+  return {
+    cls: '',
+    theory_hours: 0,
+    cabin_hours: 0,
+    dat_km: 0,
+    passing_score: 0,
+    duration_months: '',
+    total_hours: '',
+    practice_hours: '',
+    dat_night_hours: '',
+    dat_auto_hours: '',
+  };
 }
 
 function TrainingProgramsForm({ initial, onSave, pending, canManage }: FormProps) {
   const [rows, setRows] = useState<ProgramRow[]>(() =>
     Object.entries(initial).map(([cls, raw]) => {
       const p = (raw ?? {}) as JsonMap;
+      const opt = (k: string) => (p[k] === undefined || p[k] === null ? '' : num(p[k]));
       return {
         cls,
         theory_hours: num(p.theory_hours),
         cabin_hours: num(p.cabin_hours),
         dat_km: num(p.dat_km),
         passing_score: num(p.passing_score),
+        duration_months: opt('duration_months'),
+        total_hours: opt('total_hours'),
+        practice_hours: opt('practice_hours'),
+        dat_night_hours: opt('dat_night_hours'),
+        dat_auto_hours: opt('dat_auto_hours'),
       };
     }),
   );
@@ -141,102 +244,114 @@ function TrainingProgramsForm({ initial, onSave, pending, canManage }: FormProps
           return;
         }
         const value = Object.fromEntries(
-          filled.map((r) => [
-            r.cls.trim().toUpperCase(),
-            {
+          filled.map((r) => {
+            const prog: JsonMap = {
               theory_hours: num(r.theory_hours),
               cabin_hours: num(r.cabin_hours),
               dat_km: num(r.dat_km),
               passing_score: num(r.passing_score),
-            },
-          ]),
+            };
+            for (const [k] of OPT_PROGRAM_FIELDS) {
+              if (r[k] !== '') prog[k] = num(r[k]);
+            }
+            return [r.cls.trim().toUpperCase(), prog];
+          }),
         );
         setErr('');
         onSave(value);
       }}
     >
       {rows.map((r, i) => (
-        <div
-          key={i}
-          className="grid grid-cols-2 items-end gap-3 rounded-md border p-3 sm:grid-cols-6"
-        >
-          <Field label="Hạng" required>
-            <Select
-              value={r.cls}
-              onChange={(e) => patch(i, 'cls', e.target.value)}
-              disabled={!canManage}
-            >
-              <option value="">-- Hạng --</option>
-              {LICENSE_CLASSES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Giờ lý thuyết">
-            <Input
-              type="number"
-              min={0}
-              step="any"
-              value={r.theory_hours}
-              disabled={!canManage}
-              onChange={(e) => patch(i, 'theory_hours', e.target.value)}
-            />
-          </Field>
-          <Field label="Giờ cabin">
-            <Input
-              type="number"
-              min={0}
-              step="any"
-              value={r.cabin_hours}
-              disabled={!canManage}
-              onChange={(e) => patch(i, 'cabin_hours', e.target.value)}
-            />
-          </Field>
-          <Field label="Km DAT">
-            <Input
-              type="number"
-              min={0}
-              step="any"
-              value={r.dat_km}
-              disabled={!canManage}
-              onChange={(e) => patch(i, 'dat_km', e.target.value)}
-            />
-          </Field>
-          <Field label="Điểm đạt">
-            <Input
-              type="number"
-              min={0}
-              step="any"
-              value={r.passing_score}
-              disabled={!canManage}
-              onChange={(e) => patch(i, 'passing_score', e.target.value)}
-            />
-          </Field>
-          {canManage && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="ops-row-action justify-self-end"
-              aria-label="Xoá hạng"
-              onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          )}
+        <div key={i} className="space-y-3 rounded-md border p-3">
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-6">
+            <Field label="Hạng" required>
+              <Select
+                value={r.cls}
+                onChange={(e) => patch(i, 'cls', e.target.value)}
+                disabled={!canManage}
+              >
+                <option value="">-- Hạng --</option>
+                {LICENSE_CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Giờ lý thuyết">
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={r.theory_hours}
+                disabled={!canManage}
+                onChange={(e) => patch(i, 'theory_hours', e.target.value)}
+              />
+            </Field>
+            <Field label="Giờ cabin">
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={r.cabin_hours}
+                disabled={!canManage}
+                onChange={(e) => patch(i, 'cabin_hours', e.target.value)}
+              />
+            </Field>
+            <Field label="Km DAT">
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={r.dat_km}
+                disabled={!canManage}
+                onChange={(e) => patch(i, 'dat_km', e.target.value)}
+              />
+            </Field>
+            <Field label="Điểm đạt">
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={r.passing_score}
+                disabled={!canManage}
+                onChange={(e) => patch(i, 'passing_score', e.target.value)}
+              />
+            </Field>
+            {canManage && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ops-row-action justify-self-end"
+                aria-label="Xoá hạng"
+                onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-5">
+            {OPT_PROGRAM_FIELDS.map(([k, label]) => (
+              <Field key={k} label={label} hint="Để trống = chưa cấu hình">
+                <Input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={r[k]}
+                  placeholder="Chưa cấu hình"
+                  disabled={!canManage}
+                  onChange={(e) => patch(i, k, e.target.value)}
+                />
+              </Field>
+            ))}
+          </div>
         </div>
       ))}
       {canManage && (
         <Button
           type="button"
           variant="outline"
-          onClick={() =>
-            setRows((rs) => [
-              ...rs,
-              { cls: '', theory_hours: 0, cabin_hours: 0, dat_km: 0, passing_score: 0 },
-            ])
-          }
+          onClick={() => setRows((rs) => [...rs, blankProgramRow()])}
         >
           <Plus className="h-4 w-4" /> Thêm hạng
         </Button>
@@ -448,6 +563,9 @@ function AlertsConfigForm({ initial, onSave, pending, canManage }: FormProps) {
           'cert_expiry_warn_days',
           'health_check_months',
           'cash_warn_amount',
+          'bc1_submit_before_days',
+          'deferment_months',
+          'deferment_warn_days',
         ];
         if (fields.some((k) => num(v[k]) < 0)) {
           setErr('Các ngưỡng phải >= 0.');
@@ -495,6 +613,511 @@ function AlertsConfigForm({ initial, onSave, pending, canManage }: FormProps) {
             value={num(v.cash_warn_amount)}
             onChange={f('cash_warn_amount')}
             disabled={!canManage}
+          />
+        </Field>
+        <Field label="Gửi BC1 trước khai giảng (ngày)" hint="0 = chưa cấu hình">
+          <Input
+            type="number"
+            min={0}
+            value={num(v.bc1_submit_before_days)}
+            onChange={f('bc1_submit_before_days')}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field label="Thời hạn bảo lưu (tháng)" hint="0 = chưa cấu hình">
+          <Input
+            type="number"
+            min={0}
+            value={num(v.deferment_months)}
+            onChange={f('deferment_months')}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field label="Cảnh báo hết bảo lưu trước (ngày)" hint="0 = chưa cấu hình">
+          <Input
+            type="number"
+            min={0}
+            value={num(v.deferment_warn_days)}
+            onChange={f('deferment_warn_days')}
+            disabled={!canManage}
+          />
+        </Field>
+      </div>
+      <FormFooter err={err} pending={pending} canManage={canManage} />
+    </form>
+  );
+}
+
+interface CoeffRow {
+  cls: string;
+  coef: string | number;
+}
+
+interface KvRow {
+  key: string;
+  value: string;
+}
+
+function QuotaConfigForm({ initial, onSave, pending, canManage }: FormProps) {
+  const coef = (initial.coefficients ?? {}) as JsonMap;
+  const evidence = (initial.facility_evidence ?? {}) as JsonMap;
+  const [rows, setRows] = useState<CoeffRow[]>(() =>
+    Object.entries(coef).map(([cls, raw]) => ({ cls, coef: num(raw) })),
+  );
+  const [kvRows, setKvRows] = useState<KvRow[]>(() =>
+    Object.entries(evidence).map(([key, raw]) => ({ key, value: String(raw ?? '') })),
+  );
+  const [deptMax, setDeptMax] = useState<string | number>(
+    initial.dept_max_quota === undefined || initial.dept_max_quota === null
+      ? ''
+      : num(initial.dept_max_quota),
+  );
+  const [err, setErr] = useState('');
+  const patch = (i: number, k: keyof CoeffRow, val: string | number) =>
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: val } : r)));
+  const patchKv = (i: number, k: keyof KvRow, val: string) =>
+    setKvRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: val } : r)));
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const filled = rows.filter((r) => r.cls.trim());
+        if (filled.some((r) => num(r.coef) <= 0)) {
+          setErr('Hệ số phải > 0.');
+          return;
+        }
+        if (deptMax !== '' && num(deptMax) < 0) {
+          setErr('Lưu lượng Sở phải >= 0.');
+          return;
+        }
+        const value: JsonMap = {
+          coefficients: Object.fromEntries(
+            filled.map((r) => [r.cls.trim().toUpperCase(), num(r.coef)]),
+          ),
+        };
+        if (deptMax !== '') value.dept_max_quota = num(deptMax);
+        const ev = Object.fromEntries(
+          kvRows.filter((r) => r.key.trim()).map((r) => [r.key.trim(), r.value]),
+        );
+        if (Object.keys(ev).length) value.facility_evidence = ev;
+        setErr('');
+        onSave(value);
+      }}
+    >
+      <p className="text-xs text-muted-foreground">
+        Hệ số học viên trên mỗi giáo viên <strong>thực hành</strong> theo hạng — chưa ảnh hưởng công
+        thức phân bổ hiện hành (chờ Gate G1).
+      </p>
+      {rows.map((r, i) => (
+        <div key={i} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+          <Field label="Hạng đào tạo" required>
+            <Select
+              value={r.cls}
+              onChange={(e) => patch(i, 'cls', e.target.value)}
+              disabled={!canManage}
+            >
+              <option value="">-- Hạng --</option>
+              {LICENSE_CLASSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Hệ số HV/GV thực hành">
+            <Input
+              type="number"
+              min={0}
+              step="any"
+              value={r.coef}
+              onChange={(e) => patch(i, 'coef', e.target.value)}
+              disabled={!canManage}
+            />
+          </Field>
+          {canManage && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ops-row-action justify-self-end"
+              aria-label="Xoá hệ số"
+              onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+            >
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          )}
+        </div>
+      ))}
+      {canManage && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setRows((rs) => [...rs, { cls: '', coef: '' }])}
+        >
+          <Plus className="h-4 w-4" /> Thêm hệ số
+        </Button>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Lưu lượng tối đa theo Sở (HV)"
+          hint="Để trống = chưa khai báo — đối chiếu phân bổ nội bộ"
+        >
+          <Input
+            type="number"
+            min={0}
+            step="any"
+            value={deptMax}
+            placeholder="Chưa cấu hình"
+            onChange={(e) => setDeptMax(e.target.value)}
+            disabled={!canManage}
+          />
+        </Field>
+      </div>
+      <fieldset className="space-y-2 rounded-md border p-3">
+        <legend className="px-1 text-xs font-medium text-muted-foreground">
+          Dữ liệu đối chiếu CSVC (tuỳ ý)
+        </legend>
+        {kvRows.map((r, i) => (
+          <div key={i} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+            <Field label="Chỉ số">
+              <Input
+                value={r.key}
+                placeholder="vd: yard_area_m2"
+                onChange={(e) => patchKv(i, 'key', e.target.value)}
+                disabled={!canManage}
+              />
+            </Field>
+            <Field label="Giá trị">
+              <Input
+                value={r.value}
+                onChange={(e) => patchKv(i, 'value', e.target.value)}
+                disabled={!canManage}
+              />
+            </Field>
+            {canManage && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ops-row-action justify-self-end"
+                aria-label="Xoá chỉ số"
+                onClick={() => setKvRows((rs) => rs.filter((_, j) => j !== i))}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            )}
+          </div>
+        ))}
+        {canManage && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setKvRows((rs) => [...rs, { key: '', value: '' }])}
+          >
+            <Plus className="h-4 w-4" /> Thêm chỉ số
+          </Button>
+        )}
+      </fieldset>
+      <FormFooter err={err} pending={pending} canManage={canManage} />
+    </form>
+  );
+}
+
+interface ScoreRow {
+  part: string;
+  score: string | number;
+}
+
+interface FeeCodeRow {
+  purpose: string;
+  code: string;
+}
+
+function ExamConfigForm({ initial, onSave, pending, canManage }: FormProps) {
+  const scores = (initial.passing_scores ?? {}) as JsonMap;
+  const fees = (initial.fee_codes ?? {}) as JsonMap;
+  const [scoreRows, setScoreRows] = useState<ScoreRow[]>(() =>
+    Object.entries(scores).map(([part, raw]) => ({ part, score: num(raw) })),
+  );
+  const [feeRows, setFeeRows] = useState<FeeCodeRow[]>(() =>
+    Object.entries(fees).map(([purpose, raw]) => ({ purpose, code: String(raw ?? '') })),
+  );
+  const [err, setErr] = useState('');
+  const patchScore = (i: number, k: keyof ScoreRow, val: string | number) =>
+    setScoreRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: val } : r)));
+  const patchFee = (i: number, k: keyof FeeCodeRow, val: string) =>
+    setFeeRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: val } : r)));
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const filledScores = scoreRows.filter((r) => r.part.trim());
+        if (filledScores.some((r) => num(r.score) < 0 || num(r.score) > 100)) {
+          setErr('Điểm đạt phải trong khoảng 0–100.');
+          return;
+        }
+        const filledFees = feeRows.filter((r) => r.purpose.trim() || r.code.trim());
+        if (filledFees.some((r) => !r.purpose.trim() || !r.code.trim())) {
+          setErr('Mục đích và mã phí không được để trống.');
+          return;
+        }
+        setErr('');
+        onSave({
+          passing_scores: Object.fromEntries(
+            filledScores.map((r) => [r.part.trim(), num(r.score)]),
+          ),
+          fee_codes: Object.fromEntries(
+            filledFees.map((r) => [r.purpose.trim(), r.code.trim().toUpperCase()]),
+          ),
+        });
+      }}
+    >
+      <p className="text-xs text-muted-foreground">
+        Cấu trúc điểm đạt từng phần thi + trỏ mã phí trong <code>fees.schedule</code> — không đổi
+        cách tính điểm/thu phí hiện hành (chờ Gate G3).
+      </p>
+      <fieldset className="space-y-2 rounded-md border p-3">
+        <legend className="px-1 text-xs font-medium text-muted-foreground">
+          Điểm đạt theo phần thi
+        </legend>
+        {scoreRows.map((r, i) => (
+          <div key={i} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+            <Field label="Phần thi" required>
+              <Input
+                value={r.part}
+                placeholder="LT / H / Đ"
+                onChange={(e) => patchScore(i, 'part', e.target.value)}
+                disabled={!canManage}
+              />
+            </Field>
+            <Field label="Điểm đạt">
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                value={r.score}
+                onChange={(e) => patchScore(i, 'score', e.target.value)}
+                disabled={!canManage}
+              />
+            </Field>
+            {canManage && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ops-row-action justify-self-end"
+                aria-label="Xoá phần thi"
+                onClick={() => setScoreRows((rs) => rs.filter((_, j) => j !== i))}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            )}
+          </div>
+        ))}
+        {canManage && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setScoreRows((rs) => [...rs, { part: '', score: '' }])}
+          >
+            <Plus className="h-4 w-4" /> Thêm phần thi
+          </Button>
+        )}
+      </fieldset>
+      <fieldset className="space-y-2 rounded-md border p-3">
+        <legend className="px-1 text-xs font-medium text-muted-foreground">
+          Mapping mã phí (trỏ fees.schedule)
+        </legend>
+        {feeRows.map((r, i) => (
+          <div key={i} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+            <Field label="Mục đích" required>
+              <Input
+                value={r.purpose}
+                placeholder="exam_LH / absent / yard"
+                onChange={(e) => patchFee(i, 'purpose', e.target.value)}
+                disabled={!canManage}
+              />
+            </Field>
+            <Field label="Mã phí" required>
+              <Input
+                value={r.code}
+                placeholder="EXAM_LH"
+                onChange={(e) => patchFee(i, 'code', e.target.value)}
+                disabled={!canManage}
+              />
+            </Field>
+            {canManage && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ops-row-action justify-self-end"
+                aria-label="Xoá mapping"
+                onClick={() => setFeeRows((rs) => rs.filter((_, j) => j !== i))}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            )}
+          </div>
+        ))}
+        {canManage && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setFeeRows((rs) => [...rs, { purpose: '', code: '' }])}
+          >
+            <Plus className="h-4 w-4" /> Thêm mapping
+          </Button>
+        )}
+      </fieldset>
+      <FormFooter err={err} pending={pending} canManage={canManage} />
+    </form>
+  );
+}
+
+// documents.rules — required[] + paper_not_allowed[] là danh sách
+// doc_type (`[a-zA-Z0-9_-]{1,50}`); trống cả hai = quy tắc chưa cấu
+// hình → dossier-status báo rules_configured=false.
+function DocumentsRulesForm({ initial, onSave, pending, canManage }: FormProps) {
+  const join = (v: unknown) => (Array.isArray(v) ? v.map(String).join(', ') : '');
+  const [required, setRequired] = useState(() => join(initial.required));
+  const [paperNot, setPaperNot] = useState(() => join(initial.paper_not_allowed));
+  const [err, setErr] = useState('');
+  const parseList = (v: string) =>
+    v
+      .split(/[\n,]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const req = parseList(required);
+        const notAllowed = parseList(paperNot);
+        const bad = [...req, ...notAllowed].find((x) => !/^[a-zA-Z0-9_-]{1,50}$/.test(x));
+        if (bad) {
+          setErr(`doc_type không hợp lệ: "${bad}" — chỉ chữ cái/số/_/-, tối đa 50 ký tự.`);
+          return;
+        }
+        setErr('');
+        onSave({ required: req, paper_not_allowed: notAllowed });
+      }}
+    >
+      <Field
+        label="doc_type bắt buộc (mỗi dòng một mã, hoặc ngăn bằng dấu phẩy)"
+        hint="VD: cccd, ho_chieu, sot_ho_so, giay_kham_sk — bỏ trống nếu chưa xác nhận."
+      >
+        <Input
+          value={required}
+          onChange={(e) => setRequired(e.target.value)}
+          disabled={!canManage}
+          placeholder="cccd, giay_kham_sk"
+        />
+      </Field>
+      <Field
+        label="doc_type không tính bản giấy"
+        hint="Những loại bắt buộc phải có file đính kèm, bản giấy không đủ."
+      >
+        <Input
+          value={paperNot}
+          onChange={(e) => setPaperNot(e.target.value)}
+          disabled={!canManage}
+        />
+      </Field>
+      <FormFooter err={err} pending={pending} canManage={canManage} />
+    </form>
+  );
+}
+
+// quality.targets — mục tiêu chất lượng (tỷ lệ 0–1 + ngưỡng 1–5);
+// trường trống = chưa xác nhận → dashboard hiển thị thay vì tự
+// đặt ngưỡng. Lưu toàn bộ payload kể cả field rỗng bỏ qua.
+function QualityTargetsForm({ initial, onSave, pending, canManage }: FormProps) {
+  const [first, setFirst] = useState(
+    initial.first_attempt_pass_target === undefined
+      ? ''
+      : String(Number(initial.first_attempt_pass_target) * 100),
+  );
+  const [sat, setSat] = useState(
+    initial.satisfaction_target === undefined
+      ? ''
+      : String(Number(initial.satisfaction_target) * 100),
+  );
+  const [th, setTh] = useState(
+    initial.satisfied_threshold === undefined
+      ? ''
+      : String(initial.satisfied_threshold),
+  );
+  const [err, setErr] = useState('');
+  const pct = (v: string): number | undefined =>
+    v.trim() === '' ? undefined : Number(v) / 100;
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = pct(first);
+        const s = pct(sat);
+        const t = th.trim() === '' ? undefined : Number(th);
+        if ((first.trim() && (f === undefined || f <= 0 || f > 1)) ||
+          (sat.trim() && (s === undefined || s <= 0 || s > 1))) {
+          setErr('Mục tiêu phải trong khoảng (0, 100]%.');
+          return;
+        }
+        if (t !== undefined && (!Number.isInteger(t) || t < 1 || t > 5)) {
+          setErr('Ngưỡng hài lòng phải là số nguyên 1–5.');
+          return;
+        }
+        setErr('');
+        onSave(
+          stripEmpty({
+            first_attempt_pass_target: f,
+            satisfaction_target: s,
+            satisfied_threshold: t,
+          }),
+        );
+      }}
+    >
+      <p className="text-xs text-muted-foreground">
+        Để trống một trường = chưa xác nhận — Quality Dashboard sẽ hiển thị "chưa cấu hình"
+        thay vì tự suy diễn ngưỡng. Tài liệu gốc đề xuất 75% (đạt SH lần đầu) và 90% (hài
+        lòng).
+      </p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Mục tiêu đạt SH lần đầu (%)">
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step="0.1"
+            value={first}
+            onChange={(e) => setFirst(e.target.value)}
+            disabled={!canManage}
+            placeholder="75"
+          />
+        </Field>
+        <Field label="Mục tiêu hài lòng (%)">
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step="0.1"
+            value={sat}
+            onChange={(e) => setSat(e.target.value)}
+            disabled={!canManage}
+            placeholder="90"
+          />
+        </Field>
+        <Field label="Ngưỡng điểm hài lòng (1–5)" hint="vd 4 = điểm ≥4 tính là hài lòng">
+          <Input
+            type="number"
+            min={1}
+            max={5}
+            step="1"
+            value={th}
+            onChange={(e) => setTh(e.target.value)}
+            disabled={!canManage}
+            placeholder="4"
           />
         </Field>
       </div>
@@ -550,6 +1173,10 @@ const FORM_BY_KEY: Record<SettingKey, (p: FormProps) => React.ReactNode> = {
   'fees.schedule': (p) => <FeeScheduleForm {...p} />,
   'spending.limits': (p) => <SpendingLimitsForm {...p} />,
   'alerts.config': (p) => <AlertsConfigForm {...p} />,
+  'quota.config': (p) => <QuotaConfigForm {...p} />,
+  'exam.config': (p) => <ExamConfigForm {...p} />,
+  'documents.rules': (p) => <DocumentsRulesForm {...p} />,
+  'quality.targets': (p) => <QualityTargetsForm {...p} />,
 };
 
 function SettingCard({ settingKey, configured }: { settingKey: SettingKey; configured: boolean }) {
@@ -640,7 +1267,7 @@ export default function SettingsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Cài đặt hệ thống</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            5 nhóm cấu hình typed (settings JSONB) — lưu qua PUT /api/v1/settings/&#123;key&#125;.
+            7 nhóm cấu hình typed (settings JSONB) — lưu qua PUT /api/v1/settings/&#123;key&#125;.
           </p>
         </div>
       </header>

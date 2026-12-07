@@ -23,7 +23,15 @@ export interface Report2Entry {
   graduated?: boolean;
   /** Hồ sơ còn thiếu (quy tắc Báo cáo 1). */
   missing?: string[];
+  /** Giấy khám SK hết hạn tại thời điểm lập báo cáo (BC-05.5 —
+kiểm tra lại sức khỏe); chặn eligible.
+ */
+  health_expired?: boolean;
+  /** eKYC chưa có dữ liệu — chỉ cờ rà soát định danh trên BC2,
+KHÔNG phải điều kiện loại (spec §4).
+ */
+  ekyc_missing?: boolean;
   sent?: boolean;
-  /** graduated && !sent — đủ điều kiện đưa vào BC2. */
+  /** graduated && !sent && !health_expired — đủ điều kiện đưa vào BC2. */
   eligible?: boolean;
 }

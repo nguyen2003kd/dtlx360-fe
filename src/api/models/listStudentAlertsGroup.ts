@@ -24,4 +24,8 @@ export const ListStudentAlertsGroup = {
   c08_violations: 'c08_violations',
   ekyc_unverified: 'ekyc_unverified',
   progress_below_standard: 'progress_below_standard',
+  cccd_address_changed: 'cccd_address_changed',
+  exam_absent: 'exam_absent',
+  retention_expiring: 'retention_expiring',
+  retention_expired: 'retention_expired',
 } as const;

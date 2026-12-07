@@ -13,9 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useQuery
-} from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -25,21 +23,14 @@ import type {
   QueryKey,
   UndefinedInitialDataOptions,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
-import type {
-  EligibilityPreviewResponse,
-  ForbiddenResponse,
-  NotFoundResponse
-} from '../../models';
+import type { EligibilityPreviewResponse, ForbiddenResponse, NotFoundResponse } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
 
 /**
  * Chỉ áp dụng cho GRADUATION. Đánh giá từng enrollment theo
@@ -52,91 +43,270 @@ _Đã triển khai._
  * @summary Preview điều kiện xét tốt nghiệp của khóa
  */
 export const graduationEligibilityPreview = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<EligibilityPreviewResponse>(
-      {url: `/api/v1/exam-sessions/${id}/eligibility-preview`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<EligibilityPreviewResponse>(
+    { url: `/api/v1/exam-sessions/${id}/eligibility-preview`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGraduationEligibilityPreviewQueryKey = (id?: string) => {
+  return [`/api/v1/exam-sessions/${id}/eligibility-preview`] as const;
+};
 
-
-export const getGraduationEligibilityPreviewQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/exam-sessions/${id}/eligibility-preview`
-    ] as const;
-    }
-
-    
-export const getGraduationEligibilityPreviewQueryOptions = <TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGraduationEligibilityPreviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGraduationEligibilityPreviewQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGraduationEligibilityPreviewQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof graduationEligibilityPreview>>> = ({
+    signal,
+  }) => graduationEligibilityPreview(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof graduationEligibilityPreview>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof graduationEligibilityPreview>>> = ({ signal }) => graduationEligibilityPreview(id, requestOptions, signal);
+export type GraduationEligibilityPreviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof graduationEligibilityPreview>>
+>;
+export type GraduationEligibilityPreviewQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GraduationEligibilityPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof graduationEligibilityPreview>>>
-export type GraduationEligibilityPreviewQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>> & Pick<
+export function useGraduationEligibilityPreview<
+  TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof graduationEligibilityPreview>>,
           TError,
           Awaited<ReturnType<typeof graduationEligibilityPreview>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGraduationEligibilityPreview<
+  TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof graduationEligibilityPreview>>,
           TError,
           Awaited<ReturnType<typeof graduationEligibilityPreview>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGraduationEligibilityPreview<
+  TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Preview điều kiện xét tốt nghiệp của khóa
  */
 
-export function useGraduationEligibilityPreview<TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGraduationEligibilityPreview<
+  TData = Awaited<ReturnType<typeof graduationEligibilityPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof graduationEligibilityPreview>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGraduationEligibilityPreviewQueryOptions(id, options);
 
-  const queryOptions = getGraduationEligibilityPreviewQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
 
+/**
+ * Nguồn cho trang "Điều kiện tốt nghiệp" — cùng shared evaluator
+với EligibilityPreview của kỳ (5 chỉ số từ program_snapshot của
+khóa + hồ sơ giấy tờ + sức khỏe). Trạng thái:
+ELIGIBLE/INELIGIBLE/UNDETERMINED kèm reasons. Perm: `exam:read`.
+_Đã triển khai (BC-05.1)._
 
+ * @summary Đánh giá điều kiện xét tốt nghiệp cho toàn bộ enrollment của khóa
+ */
+export const courseGraduationEligibility = (
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<EligibilityPreviewResponse>(
+    { url: `/api/v1/courses/${id}/graduation-eligibility`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getCourseGraduationEligibilityQueryKey = (id?: string) => {
+  return [`/api/v1/courses/${id}/graduation-eligibility`] as const;
+};
 
+export const getCourseGraduationEligibilityQueryOptions = <
+  TData = Awaited<ReturnType<typeof courseGraduationEligibility>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof courseGraduationEligibility>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getCourseGraduationEligibilityQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof courseGraduationEligibility>>> = ({
+    signal,
+  }) => courseGraduationEligibility(id, requestOptions, signal);
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof courseGraduationEligibility>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type CourseGraduationEligibilityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof courseGraduationEligibility>>
+>;
+export type CourseGraduationEligibilityQueryError = ForbiddenResponse | NotFoundResponse;
+
+export function useCourseGraduationEligibility<
+  TData = Awaited<ReturnType<typeof courseGraduationEligibility>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof courseGraduationEligibility>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof courseGraduationEligibility>>,
+          TError,
+          Awaited<ReturnType<typeof courseGraduationEligibility>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useCourseGraduationEligibility<
+  TData = Awaited<ReturnType<typeof courseGraduationEligibility>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof courseGraduationEligibility>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof courseGraduationEligibility>>,
+          TError,
+          Awaited<ReturnType<typeof courseGraduationEligibility>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useCourseGraduationEligibility<
+  TData = Awaited<ReturnType<typeof courseGraduationEligibility>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof courseGraduationEligibility>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Đánh giá điều kiện xét tốt nghiệp cho toàn bộ enrollment của khóa
+ */
+
+export function useCourseGraduationEligibility<
+  TData = Awaited<ReturnType<typeof courseGraduationEligibility>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof courseGraduationEligibility>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getCourseGraduationEligibilityQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}

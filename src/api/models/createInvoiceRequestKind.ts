@@ -21,4 +21,7 @@ export type CreateInvoiceRequestKind = typeof CreateInvoiceRequestKind[keyof typ
 export const CreateInvoiceRequestKind = {
   FUEL: 'FUEL',
   REPAIR: 'REPAIR',
+  MAINTENANCE: 'MAINTENANCE',
+  PARTS: 'PARTS',
+  OTHER: 'OTHER',
 } as const;

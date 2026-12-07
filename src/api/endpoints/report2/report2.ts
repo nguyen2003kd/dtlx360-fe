@@ -13,10 +13,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -29,10 +26,11 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
+  UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
+  CertPreview200,
   CertificateListResponse,
   CertificateResponse,
   ConflictResponse,
@@ -40,16 +38,15 @@ import type {
   IssueCertificateRequest,
   ListCertificatesParams,
   NotFoundResponse,
+  PrintCertificate200,
+  PrintCertificateBody,
   Report2PreviewResponse,
-  ValidationErrorResponse
+  ValidationErrorResponse,
 } from '../../models';
 
 import { customInstance } from '../../mutator/custom-instance';
 
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
 
 /**
  * Học viên đã đạt tốt nghiệp (PASS trong kỳ GRADUATION) chưa
@@ -59,93 +56,121 @@ thái đã gửi. Chỉ đọc. Perm: `report:read`. _Đã triển khai._
  * @summary Preview Báo cáo 2 của khóa
  */
 export const previewReport2 = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<Report2PreviewResponse>(
-      {url: `/api/v1/courses/${id}/report2`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<Report2PreviewResponse>(
+    { url: `/api/v1/courses/${id}/report2`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getPreviewReport2QueryKey = (id?: string) => {
+  return [`/api/v1/courses/${id}/report2`] as const;
+};
 
-
-export const getPreviewReport2QueryKey = (id?: string,) => {
-    return [
-    `/api/v1/courses/${id}/report2`
-    ] as const;
-    }
-
-    
-export const getPreviewReport2QueryOptions = <TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getPreviewReport2QueryOptions = <
+  TData = Awaited<ReturnType<typeof previewReport2>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getPreviewReport2QueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getPreviewReport2QueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof previewReport2>>> = ({ signal }) =>
+    previewReport2(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof previewReport2>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewReport2>>> = ({ signal }) => previewReport2(id, requestOptions, signal);
+export type PreviewReport2QueryResult = NonNullable<Awaited<ReturnType<typeof previewReport2>>>;
+export type PreviewReport2QueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type PreviewReport2QueryResult = NonNullable<Awaited<ReturnType<typeof previewReport2>>>
-export type PreviewReport2QueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>> & Pick<
+export function usePreviewReport2<
+  TData = Awaited<ReturnType<typeof previewReport2>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewReport2>>,
           TError,
           Awaited<ReturnType<typeof previewReport2>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function usePreviewReport2<
+  TData = Awaited<ReturnType<typeof previewReport2>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof previewReport2>>,
           TError,
           Awaited<ReturnType<typeof previewReport2>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function usePreviewReport2<
+  TData = Awaited<ReturnType<typeof previewReport2>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Preview Báo cáo 2 của khóa
  */
 
-export function usePreviewReport2<TData = Awaited<ReturnType<typeof previewReport2>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function usePreviewReport2<
+  TData = Awaited<ReturnType<typeof previewReport2>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewReport2>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPreviewReport2QueryOptions(id, options);
 
-  const queryOptions = getPreviewReport2QueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Đặt `report2_sent=true` cho toàn bộ enrollment eligible trong
@@ -156,256 +181,328 @@ giả lập gửi cơ quan. Perm: `enrollment:write` +
  * @summary Ghi nhận nộp Báo cáo 2
  */
 export const submitReport2 = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<Report2PreviewResponse>(
-      {url: `/api/v1/courses/${id}/report2/submit`, method: 'POST', signal
-    },
-      options);
-    }
-  
+  return customInstance<Report2PreviewResponse>(
+    { url: `/api/v1/courses/${id}/report2/submit`, method: 'POST', signal },
+    options,
+  );
+};
 
+export const getSubmitReport2MutationOptions = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitReport2>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitReport2>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ['submitReport2'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getSubmitReport2MutationOptions = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext> => {
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitReport2>>, { id: string }> = (
+    props,
+  ) => {
+    const { id } = props ?? {};
 
-const mutationKey = ['submitReport2'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return submitReport2(id, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type SubmitReport2MutationResult = NonNullable<Awaited<ReturnType<typeof submitReport2>>>;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitReport2>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+export type SubmitReport2MutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-          return  submitReport2(id,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SubmitReport2MutationResult = NonNullable<Awaited<ReturnType<typeof submitReport2>>>
-    
-    export type SubmitReport2MutationError = ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Ghi nhận nộp Báo cáo 2
  */
-export const useSubmitReport2 = <TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitReport2>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof submitReport2>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
+export const useSubmitReport2 = <
+  TError = ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof submitReport2>>,
+      TError,
+      { id: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof submitReport2>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationOptions = getSubmitReport2MutationOptions(options);
 
-      const mutationOptions = getSubmitReport2MutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * `?issued=true|false`. Perm: `exam:read`. _Đã triển khai._
  * @summary Danh sách học viên đã/chưa có chứng chỉ theo khóa
  */
 export const listCertificates = (
-    id: string,
-    params?: ListCertificatesParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  params?: ListCertificatesParams,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<CertificateListResponse>(
-      {url: `/api/v1/courses/${id}/certificates`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
+  return customInstance<CertificateListResponse>(
+    { url: `/api/v1/courses/${id}/certificates`, method: 'GET', params, signal },
+    options,
+  );
+};
 
+export const getListCertificatesQueryKey = (id?: string, params?: ListCertificatesParams) => {
+  return [`/api/v1/courses/${id}/certificates`, ...(params ? [params] : [])] as const;
+};
 
-
-export const getListCertificatesQueryKey = (id?: string,
-    params?: ListCertificatesParams,) => {
-    return [
-    `/api/v1/courses/${id}/certificates`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListCertificatesQueryOptions = <TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(id: string,
-    params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListCertificatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCertificates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListCertificatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListCertificatesQueryKey(id, params);
 
-  const queryKey =  queryOptions?.queryKey ?? getListCertificatesQueryKey(id,params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listCertificates>>> = ({ signal }) =>
+    listCertificates(id, params, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCertificates>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCertificates>>> = ({ signal }) => listCertificates(id,params, requestOptions, signal);
+export type ListCertificatesQueryResult = NonNullable<Awaited<ReturnType<typeof listCertificates>>>;
+export type ListCertificatesQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListCertificatesQueryResult = NonNullable<Awaited<ReturnType<typeof listCertificates>>>
-export type ListCertificatesQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params: undefined |  ListCertificatesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>> & Pick<
+export function useListCertificates<
+  TData = Awaited<ReturnType<typeof listCertificates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params: undefined | ListCertificatesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCertificates>>,
           TError,
           Awaited<ReturnType<typeof listCertificates>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListCertificates<
+  TData = Awaited<ReturnType<typeof listCertificates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListCertificatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCertificates>>,
           TError,
           Awaited<ReturnType<typeof listCertificates>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListCertificates<
+  TData = Awaited<ReturnType<typeof listCertificates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListCertificatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Danh sách học viên đã/chưa có chứng chỉ theo khóa
  */
 
-export function useListCertificates<TData = Awaited<ReturnType<typeof listCertificates>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string,
-    params?: ListCertificatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useListCertificates<
+  TData = Awaited<ReturnType<typeof listCertificates>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  params?: ListCertificatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listCertificates>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListCertificatesQueryOptions(id, params, options);
 
-  const queryOptions = getListCertificatesQueryOptions(id,params,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * @summary Xem thông tin chứng chỉ của học viên
  */
 export const getCertificate = (
-    id: string,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
 ) => {
-      
-      
-      return customInstance<CertificateResponse>(
-      {url: `/api/v1/enrollments/${id}/cert`, method: 'GET', signal
-    },
-      options);
-    }
-  
+  return customInstance<CertificateResponse>(
+    { url: `/api/v1/enrollments/${id}/cert`, method: 'GET', signal },
+    options,
+  );
+};
 
+export const getGetCertificateQueryKey = (id?: string) => {
+  return [`/api/v1/enrollments/${id}/cert`] as const;
+};
 
-
-export const getGetCertificateQueryKey = (id?: string,) => {
-    return [
-    `/api/v1/enrollments/${id}/cert`
-    ] as const;
-    }
-
-    
-export const getGetCertificateQueryOptions = <TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetCertificateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCertificate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
 ) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetCertificateQueryKey(id);
 
-  const queryKey =  queryOptions?.queryKey ?? getGetCertificateQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCertificate>>> = ({ signal }) =>
+    getCertificate(id, requestOptions, signal);
 
-  
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCertificate>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCertificate>>> = ({ signal }) => getCertificate(id, requestOptions, signal);
+export type GetCertificateQueryResult = NonNullable<Awaited<ReturnType<typeof getCertificate>>>;
+export type GetCertificateQueryError = ForbiddenResponse | NotFoundResponse;
 
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetCertificateQueryResult = NonNullable<Awaited<ReturnType<typeof getCertificate>>>
-export type GetCertificateQueryError = ForbiddenResponse | NotFoundResponse
-
-
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>> & Pick<
+export function useGetCertificate<
+  TData = Awaited<ReturnType<typeof getCertificate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>> &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCertificate>>,
           TError,
           Awaited<ReturnType<typeof getCertificate>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>> & Pick<
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCertificate<
+  TData = Awaited<ReturnType<typeof getCertificate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>> &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCertificate>>,
           TError,
           Awaited<ReturnType<typeof getCertificate>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetCertificate<
+  TData = Awaited<ReturnType<typeof getCertificate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
  * @summary Xem thông tin chứng chỉ của học viên
  */
 
-export function useGetCertificate<TData = Awaited<ReturnType<typeof getCertificate>>, TError = ForbiddenResponse | NotFoundResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+export function useGetCertificate<
+  TData = Awaited<ReturnType<typeof getCertificate>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCertificate>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetCertificateQueryOptions(id, options);
 
-  const queryOptions = getGetCertificateQueryOptions(id,options)
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
+  query.queryKey = queryOptions.queryKey;
 
   return query;
 }
-
-
-
 
 /**
  * Yêu cầu bằng chứng đã đạt tốt nghiệp; `cert_no` do người dùng
@@ -417,64 +514,313 @@ _Đã triển khai._
  * @summary Ghi nhận số chứng chỉ sơ cấp đã cấp
  */
 export const issueCertificate = (
-    id: string,
-    issueCertificateRequest: IssueCertificateRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<CertificateResponse>(
-      {url: `/api/v1/enrollments/${id}/cert`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: issueCertificateRequest
+  id: string,
+  issueCertificateRequest: IssueCertificateRequest,
+  options?: SecondParameter<typeof customInstance>,
+) => {
+  return customInstance<CertificateResponse>(
+    {
+      url: `/api/v1/enrollments/${id}/cert`,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      data: issueCertificateRequest,
     },
-      options);
-    }
-  
+    options,
+  );
+};
 
+export const getIssueCertificateMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof issueCertificate>>,
+    TError,
+    { id: string; data: IssueCertificateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof issueCertificate>>,
+  TError,
+  { id: string; data: IssueCertificateRequest },
+  TContext
+> => {
+  const mutationKey = ['issueCertificate'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
 
-export const getIssueCertificateMutationOptions = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueCertificate>>, TError,{id: string;data: IssueCertificateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof issueCertificate>>, TError,{id: string;data: IssueCertificateRequest}, TContext> => {
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof issueCertificate>>,
+    { id: string; data: IssueCertificateRequest }
+  > = (props) => {
+    const { id, data } = props ?? {};
 
-const mutationKey = ['issueCertificate'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+    return issueCertificate(id, data, requestOptions);
+  };
 
-      
+  return { mutationFn, ...mutationOptions };
+};
 
+export type IssueCertificateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof issueCertificate>>
+>;
+export type IssueCertificateMutationBody = IssueCertificateRequest;
+export type IssueCertificateMutationError =
+  ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse;
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof issueCertificate>>, {id: string;data: IssueCertificateRequest}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  issueCertificate(id,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type IssueCertificateMutationResult = NonNullable<Awaited<ReturnType<typeof issueCertificate>>>
-    export type IssueCertificateMutationBody = IssueCertificateRequest
-    export type IssueCertificateMutationError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse
-
-    /**
+/**
  * @summary Ghi nhận số chứng chỉ sơ cấp đã cấp
  */
-export const useIssueCertificate = <TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueCertificate>>, TError,{id: string;data: IssueCertificateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof issueCertificate>>,
-        TError,
-        {id: string;data: IssueCertificateRequest},
-        TContext
-      > => {
+export const useIssueCertificate = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof issueCertificate>>,
+      TError,
+      { id: string; data: IssueCertificateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof issueCertificate>>,
+  TError,
+  { id: string; data: IssueCertificateRequest },
+  TContext
+> => {
+  const mutationOptions = getIssueCertificateMutationOptions(options);
 
-      const mutationOptions = getIssueCertificateMutationOptions(options);
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * Trả về đầy đủ dữ liệu cần để in giấy xác nhận hoàn thành khóa
+học / chứng chỉ / thẻ học viên đi đường trường. Đọc-only —
+KHÔNG cấp số chứng chỉ. Biểu mẫu pháp lý chưa có phôi chính
+thức → NOT VERIFIED. Perm: `exam:read`. _Đã triển khai (BC-05.6)._
 
-      return useMutation(mutationOptions, queryClient);
-    }
-    
+ * @summary Preview dữ liệu in chứng chỉ/thẻ học viên (không cấp số)
+ */
+export const certPreview = (
+  id: string,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<CertPreview200>(
+    { url: `/api/v1/enrollments/${id}/cert/preview`, method: 'GET', signal },
+    options,
+  );
+};
+
+export const getCertPreviewQueryKey = (id?: string) => {
+  return [`/api/v1/enrollments/${id}/cert/preview`] as const;
+};
+
+export const getCertPreviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof certPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getCertPreviewQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof certPreview>>> = ({ signal }) =>
+    certPreview(id, requestOptions, signal);
+
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof certPreview>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type CertPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof certPreview>>>;
+export type CertPreviewQueryError = ForbiddenResponse | NotFoundResponse;
+
+export function useCertPreview<
+  TData = Awaited<ReturnType<typeof certPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof certPreview>>,
+          TError,
+          Awaited<ReturnType<typeof certPreview>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useCertPreview<
+  TData = Awaited<ReturnType<typeof certPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof certPreview>>,
+          TError,
+          Awaited<ReturnType<typeof certPreview>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useCertPreview<
+  TData = Awaited<ReturnType<typeof certPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Preview dữ liệu in chứng chỉ/thẻ học viên (không cấp số)
+ */
+
+export function useCertPreview<
+  TData = Awaited<ReturnType<typeof certPreview>>,
+  TError = ForbiddenResponse | NotFoundResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof certPreview>>, TError, TData>>;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getCertPreviewQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Quy tắc cấp số khi in theo hướng dẫn sử dụng:
+- Lần in đầu tiên: `cert_no` bắt buộc trong body — phát hành
+  (ghi `meta.cert_no` của enrollment) rồi trả dữ liệu in.
+- In lại: sử dụng lại số đã cấp, `reprint=true` — KHÔNG sinh
+  số mới; `cert_no` khác số đã cấp → 409.
+- Chưa đạt tốt nghiệp → 409. Concurrent issuance: advisory
+  lock per `cert_no` + unique-check → 409 nếu trùng. Perm:
+  `exam:manage`. _Đã triển khai._
+
+ * @summary In chứng chỉ — cấp số LẦN ĐẦU hoặc in lại số cũ (BC-05.6)
+ */
+export const printCertificate = (
+  id: string,
+  printCertificateBody: PrintCertificateBody,
+  options?: SecondParameter<typeof customInstance>,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PrintCertificate200>(
+    {
+      url: `/api/v1/enrollments/${id}/cert/print`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: printCertificateBody,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPrintCertificateMutationOptions = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof printCertificate>>,
+    TError,
+    { id: string; data: PrintCertificateBody },
+    TContext
+  >;
+  request?: SecondParameter<typeof customInstance>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof printCertificate>>,
+  TError,
+  { id: string; data: PrintCertificateBody },
+  TContext
+> => {
+  const mutationKey = ['printCertificate'];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof printCertificate>>,
+    { id: string; data: PrintCertificateBody }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return printCertificate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PrintCertificateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof printCertificate>>
+>;
+export type PrintCertificateMutationBody = PrintCertificateBody;
+export type PrintCertificateMutationError =
+  ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse;
+
+/**
+ * @summary In chứng chỉ — cấp số LẦN ĐẦU hoặc in lại số cũ (BC-05.6)
+ */
+export const usePrintCertificate = <
+  TError = ValidationErrorResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof printCertificate>>,
+      TError,
+      { id: string; data: PrintCertificateBody },
+      TContext
+    >;
+    request?: SecondParameter<typeof customInstance>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof printCertificate>>,
+  TError,
+  { id: string; data: PrintCertificateBody },
+  TContext
+> => {
+  const mutationOptions = getPrintCertificateMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};

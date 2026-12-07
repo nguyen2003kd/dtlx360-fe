@@ -13,12 +13,14 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
+import type { PaymentEntryPaymentMethod } from './paymentEntryPaymentMethod';
 
 export interface PaymentEntry {
   amount?: number;
-  payment_method?: string;
+  payment_method?: PaymentEntryPaymentMethod;
   paid_by?: string;
   reference?: string;
   paid_at?: string;
   actor_id?: string;
+  note?: string;
 }

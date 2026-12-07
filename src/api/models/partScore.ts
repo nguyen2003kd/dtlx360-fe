@@ -13,12 +13,17 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
  * OpenAPI spec version: 1.0.0
  */
-import type { ExamResultStatus } from './examResultStatus';
+import type { ExamPartResult } from './examPartResult';
 
 /**
- * Điểm/kết quả một phần thi — key phần thi là tên nội bộ.
+ * Điểm/kết quả một phần thi — key phần thi theo catalog
+(`exam.config.parts` hoặc mặc định LT/SH/DT/MP). Khóa bắt đầu
+bằng "_" là reserved (metadata nội bộ, vd `_absent`).
+
  */
 export interface PartScore {
   score?: number;
-  result?: ExamResultStatus;
+  result?: ExamPartResult;
+  /** Lý do/ghi chú (vd vắng thi). */
+  note?: string;
 }

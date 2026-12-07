@@ -15,6 +15,8 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  */
 
 /**
+ * FILED = đã ghi nhận gửi Sở (thủ công, không kết nối Sở).
+
  * @nullable
  */
 export type CourseReport1Status = typeof CourseReport1Status[keyof typeof CourseReport1Status] | null;
@@ -24,4 +26,5 @@ export type CourseReport1Status = typeof CourseReport1Status[keyof typeof Course
 export const CourseReport1Status = {
   SUBMITTED: 'SUBMITTED',
   APPROVED: 'APPROVED',
+  FILED: 'FILED',
 } as const;
