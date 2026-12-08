@@ -221,16 +221,13 @@ function InstructorFormDialog({
     <FormDialog
       open={instructor !== null}
       onOpenChange={(open) => !open && onClose()}
+      pending={pending}
       title={isNew ? 'Thêm giáo viên' : `Sửa giáo viên ${editing?.code ?? ''}`}
       description="Lịch sử vào/ra do Backend tự ghi khi đổi trạng thái/xe phân công."
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field
-            label="Mã giáo viên (Sở cấp)"
-            required={isNew}
-            error={errors.code?.message}
-          >
+          <Field label="Mã giáo viên (Sở cấp)" required={isNew} error={errors.code?.message}>
             <Input disabled={!isNew} placeholder="GV-001" {...register('code')} />
           </Field>
           <Field label="Họ tên" required error={errors.full_name?.message}>
@@ -312,10 +309,10 @@ function InstructorFormDialog({
           </p>
         )}
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? 'Đang lưu...' : isNew ? 'Tạo giáo viên' : 'Lưu thay đổi'}
           </Button>
         </div>
@@ -849,6 +846,8 @@ export default function InstructorsPage() {
       )}
 
       <ConfirmDialog
+        confirmLabel="Xóa giáo viên"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá giáo viên ${deleting?.code ?? ''}?`}

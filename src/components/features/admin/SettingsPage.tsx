@@ -273,7 +273,7 @@ function TrainingProgramsForm({ initial, onSave, pending, canManage }: FormProps
     >
       {rows.map((r, i) => (
         <div key={i} className="space-y-3 rounded-md border p-3">
-          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-6">
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Field label="Hạng" required>
               <Select
                 value={r.cls}
@@ -340,7 +340,7 @@ function TrainingProgramsForm({ initial, onSave, pending, canManage }: FormProps
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-5">
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {OPT_PROGRAM_FIELDS.map(([k, label]) => (
               <Field key={k} label={label} hint="Để trống = chưa cấu hình">
                 <Input
@@ -1153,7 +1153,7 @@ function ExamConfigForm({ initial, onSave, pending, canManage }: FormProps) {
             {g.rows.map((p, pi) => (
               <div
                 key={pi}
-                className="grid grid-cols-2 items-end gap-2 sm:grid-cols-6"
+                className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
               >
                 <Field label="Mã phần" required>
                   <Input

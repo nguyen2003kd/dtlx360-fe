@@ -20,6 +20,7 @@ export interface ServerListOptions<F extends Record<string, unknown>> {
   order?: SortOrder;
   filters?: F;
   debounceMs?: number;
+  preferenceKey?: string;
 }
 
 /** Query params object for the generated list hooks — pure for tests. */
@@ -56,7 +57,22 @@ export function useServerList<F extends Record<string, unknown> = Record<string,
   options?: ServerListOptions<F>,
 ) {
   const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(options?.perPage ?? 10);
+  const key =
+    'dtlx360:server-page-size:v4:' +
+    (options?.preferenceKey ??
+      (typeof window === 'undefined' ? 'ssr' : window.location.pathname) +
+        ':' +
+        (options?.sort ?? 'default') +
+        ':' +
+        Object.keys(options?.filters ?? {}).join('|'));
+  const [perPage, setPerPage] = useState(() => {
+    try {
+      const value = Number(localStorage.getItem(key));
+      return [10, 20, 50, 100].includes(value) ? value : (options?.perPage ?? 10);
+    } catch {
+      return options?.perPage ?? 10;
+    }
+  });
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<string | undefined>(options?.sort);
@@ -96,6 +112,13 @@ export function useServerList<F extends Record<string, unknown> = Record<string,
   function setPageSize(n: number) {
     setPerPage(n);
     setPage(1);
+    if ([10, 20, 50, 100].includes(n)) {
+      try {
+        localStorage.setItem(key, String(n));
+      } catch {
+        /* no storage */
+      }
+    }
   }
 
   return {
@@ -106,5 +129,11 @@ export function useServerList<F extends Record<string, unknown> = Record<string,
     setSearchInput,
     toggleSort,
     setFilter,
+    resetFilters: () => {
+      setFilters(options?.filters ?? ({} as F));
+      setSearchInput('');
+      setSearch('');
+      setPage(1);
+    },
   };
 }

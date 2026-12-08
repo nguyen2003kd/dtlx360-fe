@@ -27,16 +27,14 @@ import {
 } from '@/api/endpoints/report2/report2';
 import {
   downloadEnrollmentDocument,
+  downloadEnrollmentDossier,
   useGetEnrollmentDossierStatus,
   useListEnrollments,
-} from '@/api/endpoints/enrollments/enrollments';
-import {
-  downloadCourseDossiersZip,
   useUpdateEnrollmentGplx,
-  type GplxIssuanceInfo,
-} from '@/api/v4-extensions';
+} from '@/api/endpoints/enrollments/enrollments';
+import { downloadCourseDossiersZip } from '@/api/v4-extensions';
+import type { GplxIssuanceInfo } from '@/api/models';
 import { fmtDate } from './format';
-import { customInstance } from '@/api/mutator/custom-instance';
 import {
   downloadStudentCardPng,
   printPages,
@@ -266,7 +264,7 @@ export function Report2Page() {
       </header>
       <div className={panel}>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72">{picker}</div>
+          <div className="w-full sm:w-72">{picker}</div>
           {d && canMarkReport2 && eligibleIds.length > 0 && (
             <Button
               variant="outline"
@@ -425,7 +423,10 @@ export function Report2Page() {
                     </td>
                     <td className="p-3 font-mono text-xs">{e.cert_no || '—'}</td>
                     <td className="p-3">
-                      <StatusBadge label={e.graduated ? 'Đã TN' : 'Chưa'} tone={e.graduated ? 'good' : 'muted'} />
+                      <StatusBadge
+                        label={e.graduated ? 'Đã TN' : 'Chưa'}
+                        tone={e.graduated ? 'good' : 'muted'}
+                      />
                     </td>
                     <td className="p-3">
                       {e.health_expired ? (
@@ -445,7 +446,10 @@ export function Report2Page() {
                       {(e.missing ?? []).length ? (e.missing ?? []).join(', ') : '—'}
                     </td>
                     <td className="p-3">
-                      <StatusBadge label={e.sent ? 'Đã gửi' : 'Chưa gửi'} tone={e.sent ? 'warn' : 'muted'} />
+                      <StatusBadge
+                        label={e.sent ? 'Đã gửi' : 'Chưa gửi'}
+                        tone={e.sent ? 'warn' : 'muted'}
+                      />
                     </td>
                     <td className="p-3">
                       <StatusBadge
@@ -468,6 +472,8 @@ export function Report2Page() {
         ))}
       {!courseId && <EmptyState title="Chọn khoá để xem Báo cáo 2" />}
       <ConfirmDialog
+        confirmLabel="Ghi nhận đã lập BC2"
+        tone="success"
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Ghi nhận đã lập Báo cáo 2?"
@@ -498,13 +504,7 @@ export function Report2Page() {
 
 // ============================ Chứng chỉ & thẻ HV =======================
 
-function CertPrintDialog({
-  cert,
-  onClose,
-}: {
-  cert: CertificateView | null;
-  onClose: () => void;
-}) {
+function CertPrintDialog({ cert, onClose }: { cert: CertificateView | null; onClose: () => void }) {
   const eid = cert?.enrollment_id ?? '';
   const preview = useCertPreview(eid, { query: { enabled: !!eid } });
   const print = usePrintCertificate();
@@ -887,11 +887,7 @@ function DossierDialog({
     if (!eid) return;
     setBusyKey('all');
     try {
-      const blob = await customInstance<Blob>({
-        url: `/api/v1/enrollments/${eid}/dossier/download`,
-        method: 'GET',
-        responseType: 'blob',
-      });
+      const blob = await downloadEnrollmentDossier(eid);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -916,16 +912,17 @@ function DossierDialog({
     >
       {q.isPending ? (
         <Loading label="Đang tải hồ sơ..." />
+      ) : q.isError ? (
+        <p role="alert" className="text-sm text-destructive">{getErrorMessage(q.error)}</p>
       ) : (
         <div className="space-y-3">
           <table className="w-full text-left text-sm">
             <thead className="bg-muted">
               <tr>
-                {['Giấy tờ', 'File', 'Bản giấy', ''].map((c) => (
-                  <th key={c} className="whitespace-nowrap p-2">
-                    {c}
-                  </th>
-                ))}
+                <th>Giấy tờ</th>
+                <th>File</th>
+                <th>Bản giấy</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -950,7 +947,8 @@ function DossierDialog({
                   <td className="p-2 text-right">
                     {i.has_file && i.doc_type && (
                       <Button
-                        variant="ghost"
+                        variant="outline"
+                        size="sm"
                         onClick={() => downloadOne(i.doc_type as string)}
                         disabled={busyKey === i.doc_type}
                       >
@@ -1220,7 +1218,7 @@ export function CertificatesPage() {
       </header>
       <div className={panel}>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72">{picker}</div>
+          <div className="w-full sm:w-72">{picker}</div>
           <div className="flex flex-wrap gap-1 border-b">
             {(
               [
@@ -1252,7 +1250,7 @@ export function CertificatesPage() {
             </Button>
           )}
           {tab === 'certs' && (
-            <Field label="Trạng thái cấp">
+            <Field label="Trạng thái cấp" className="w-44">
               <Select value={issued} onChange={(e) => setIssued(e.target.value)}>
                 <option value="">Tất cả</option>
                 <option value="yes">Đã cấp số</option>

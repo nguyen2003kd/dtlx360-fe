@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
+import { Checkbox, Switch, Dropdown } from '@/components/ui/premium-controls';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
@@ -21,6 +22,7 @@ import {
   useCreateUser,
   useDeleteUser,
   useListUsers,
+  useGetUser,
   useResetUserPassword,
   useUpdateUser,
 } from '@/api/endpoints/users/users';
@@ -261,6 +263,7 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
     <FormDialog
       open={user !== null}
       onOpenChange={(open) => !open && onClose()}
+      pending={pending}
       title={isNew ? 'Tạo tài khoản' : `Sửa tài khoản ${editing?.username ?? ''}`}
       description={
         isNew
@@ -335,19 +338,17 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
                 <div key={prefix} className="mb-2">
                   <p className="mb-1 text-xs font-semibold text-muted-foreground">{label}</p>
                   {codes.map((code) => (
-                    <label key={code} className="flex items-center gap-2 py-0.5 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={extra.includes(code)}
-                        onChange={(e) =>
-                          setValue(
-                            'extra_permissions',
-                            e.target.checked ? [...extra, code] : extra.filter((c) => c !== code),
-                          )
-                        }
-                      />
-                      <code className="text-xs">{code}</code>
-                    </label>
+                    <Checkbox
+                      key={code}
+                      label={code}
+                      checked={extra.includes(code)}
+                      onChange={(e) =>
+                        setValue(
+                          'extra_permissions',
+                          e.target.checked ? [...extra, code] : extra.filter((c) => c !== code),
+                        )
+                      }
+                    />
                   ))}
                 </div>
               );
@@ -356,10 +357,10 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
         </fieldset>
 
         {!isNew && (
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" {...register('is_active')} />
-            Tài khoản đang hoạt động (bỏ chọn = vô hiệu hoá, thu hồi phiên đăng nhập)
-          </label>
+          <Switch
+            label="Tài khoản đang hoạt động (bỏ chọn = vô hiệu hoá, thu hồi phiên đăng nhập)"
+            {...register('is_active')}
+          />
         )}
 
         {errors.root?.message && (
@@ -368,10 +369,10 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
           </p>
         )}
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? 'Đang lưu...' : isNew ? 'Tạo tài khoản' : 'Lưu thay đổi'}
           </Button>
         </div>
@@ -416,6 +417,7 @@ function ResetPasswordDialog({ user, onClose }: { user: User; onClose: () => voi
     <FormDialog
       open
       onOpenChange={(open) => !open && onClose()}
+      pending={reset.isPending}
       title={`Đặt lại mật khẩu — ${user.username ?? ''}`}
       description="Mật khẩu tạm sẽ thay thế mật khẩu hiện tại; phiên đăng nhập (refresh token) của tài khoản bị thu hồi và người dùng bắt buộc đổi mật khẩu mới ở lần đăng nhập kế tiếp."
     >
@@ -441,10 +443,15 @@ function ResetPasswordDialog({ user, onClose }: { user: User; onClose: () => voi
           Xác nhận: tôi hiểu tài khoản này sẽ bị đăng xuất khỏi các phiên hiện tại.
         </div>
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={reset.isPending}>
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={reset.isPending || password.length < 8}>
+          <Button
+            variant="warning"
+            onClick={submit}
+            loading={reset.isPending}
+            disabled={reset.isPending || password.length < 8}
+          >
             {reset.isPending ? 'Đang đặt lại...' : 'Đặt lại mật khẩu'}
           </Button>
         </div>
@@ -461,6 +468,8 @@ export default function UsersPage() {
   const query = useListUsers(list.params);
   const [formUser, setFormUser] = useState<User | 'new' | null>(null);
   const [viewing, setViewing] = useState<User | null>(null);
+  const userDetail = useGetUser(viewing?.id ?? '', { query: { enabled: !!viewing?.id } });
+  const detailUser = userDetail.data?.data;
   const [deleting, setDeleting] = useState<User | null>(null);
   const [toggling, setToggling] = useState<User | null>(null);
   const [resetting, setResetting] = useState<User | null>(null);
@@ -513,7 +522,7 @@ export default function UsersPage() {
       cell: (u) => {
         const self = u.id === me?.id;
         return (
-          <div className="flex gap-1">
+          <div className="ui-row-actions">
             <Button
               variant="ghost"
               className="ops-row-action"
@@ -533,40 +542,32 @@ export default function UsersPage() {
               >
                 <Pencil className="h-4 w-4" />
               </Button>
-              <Button
-                variant="ghost"
-                className="ops-row-action"
-                title="Đặt lại mật khẩu"
-                aria-label="Đặt lại mật khẩu"
-                disabled={!u.is_active}
-                onClick={() => setResetting(u)}
-              >
-                <KeyRound className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                className="ops-row-action"
-                title={u.is_active ? 'Khoá tài khoản' : 'Mở khoá'}
-                aria-label={u.is_active ? 'Khoá tài khoản' : 'Mở khoá'}
-                disabled={self}
-                onClick={() => setToggling(u)}
-              >
-                {u.is_active ? (
-                  <Lock className="h-4 w-4" />
-                ) : (
-                  <LockOpen className="h-4 w-4 text-emerald-600" />
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                className="ops-row-action"
-                title="Xoá"
-                aria-label="Xoá"
-                disabled={self}
-                onClick={() => setDeleting(u)}
-              >
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
+              <Dropdown
+                compact
+                label={`Thao tác tài khoản ${u.username ?? ''}`}
+                items={[
+                  {
+                    label: 'Đặt lại mật khẩu',
+                    icon: <KeyRound size={16} />,
+                    disabled: self || !u.is_active,
+                    onSelect: () => setResetting(u),
+                  },
+                  {
+                    label: u.is_active ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
+                    icon: u.is_active ? <Lock size={16} /> : <LockOpen size={16} />,
+                    danger: u.is_active,
+                    disabled: self,
+                    onSelect: () => setToggling(u),
+                  },
+                  {
+                    label: 'Xóa tài khoản',
+                    icon: <Trash2 size={16} />,
+                    danger: true,
+                    disabled: self,
+                    onSelect: () => setDeleting(u),
+                  },
+                ]}
+              />
             </Can>
           </div>
         );
@@ -594,6 +595,30 @@ export default function UsersPage() {
         data={query.data?.data}
         meta={query.data?.meta}
         columns={columns}
+        preferenceKey="accounts"
+        onResetFilters={list.resetFilters}
+        filterKey={JSON.stringify(list.filters)}
+        contextActions={(u) => (
+          <>
+            <Button variant="outline" onClick={() => setViewing(u)}>
+              <Eye size={16} />
+              Xem chi tiết
+            </Button>
+            <Can permission="user:manage">
+              <Button variant="outline" onClick={() => setFormUser(u)}>
+                <Pencil size={16} />
+                Chỉnh sửa
+              </Button>
+              <Button
+                variant={u.is_active ? 'warning' : 'success'}
+                disabled={u.id === me?.id}
+                onClick={() => setToggling(u)}
+              >
+                {u.is_active ? 'Khóa tài khoản' : 'Mở khóa'}
+              </Button>
+            </Can>
+          </>
+        )}
         rowKey={(u) => u.id ?? u.username ?? ''}
         isPending={query.isPending}
         isError={query.isError}
@@ -653,40 +678,44 @@ export default function UsersPage() {
         open={!!viewing}
         onOpenChange={(open) => !open && setViewing(null)}
         title={`Tài khoản ${viewing?.username ?? ''}`}
-        description="Thông tin chi tiết tài khoản và phạm vi phân quyền."
+        description="Thông tin tài khoản hiện tại từ Backend."
       >
-        {viewing && (
+        {viewing && userDetail.isPending && <p role="status" className="text-sm">Đang tải tài khoản...</p>}
+        {viewing && userDetail.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(userDetail.error)}</p>}
+        {detailUser && (
           <div>
-            <DetailRow label="Tên đăng nhập">{viewing.username}</DetailRow>
-            <DetailRow label="Họ tên">{viewing.full_name || '—'}</DetailRow>
-            <DetailRow label="Điện thoại">{viewing.phone || '—'}</DetailRow>
+            <DetailRow label="Tên đăng nhập">{detailUser.username}</DetailRow>
+            <DetailRow label="Họ tên">{detailUser.full_name || '—'}</DetailRow>
+            <DetailRow label="Điện thoại">{detailUser.phone || '—'}</DetailRow>
             <DetailRow label="Vai trò">
-              {viewing.role ? `${ROLE_LABELS[viewing.role]} (${viewing.role})` : '—'}
+              {detailUser.role ? `${ROLE_LABELS[detailUser.role]} (${detailUser.role})` : '—'}
             </DetailRow>
-            <DetailRow label="Hồ sơ liên kết">{viewing.linked_entity_id || '—'}</DetailRow>
+            <DetailRow label="Hồ sơ liên kết">{detailUser.linked_entity_id || '—'}</DetailRow>
             <DetailRow label="Quyền mở rộng">
-              {viewing.extra_permissions?.length
-                ? viewing.extra_permissions.join(', ')
+              {detailUser.extra_permissions?.length
+                ? detailUser.extra_permissions.join(', ')
                 : 'Không có'}
             </DetailRow>
             <DetailRow label="Trạng thái">
-              {viewing.is_active ? (
+              {detailUser.is_active ? (
                 <StatusBadge label="Hoạt động" tone="good" />
               ) : (
                 <StatusBadge label="Đã khoá" tone="bad" />
               )}
             </DetailRow>
             <DetailRow label="Đổi mật khẩu">
-              {viewing.must_change_pwd ? 'Phải đổi ở lần đăng nhập đầu' : 'Đã đổi'}
+              {detailUser.must_change_pwd ? 'Phải đổi ở lần đăng nhập đầu' : 'Đã đổi'}
             </DetailRow>
-            <DetailRow label="Đăng nhập cuối">{fmtDateTime(viewing.last_login_at)}</DetailRow>
-            <DetailRow label="Tạo lúc">{fmtDateTime(viewing.created_at)}</DetailRow>
-            <DetailRow label="Cập nhật lúc">{fmtDateTime(viewing.updated_at)}</DetailRow>
+            <DetailRow label="Đăng nhập cuối">{fmtDateTime(detailUser.last_login_at)}</DetailRow>
+            <DetailRow label="Tạo lúc">{fmtDateTime(detailUser.created_at)}</DetailRow>
+            <DetailRow label="Cập nhật lúc">{fmtDateTime(detailUser.updated_at)}</DetailRow>
           </div>
         )}
       </FormDialog>
 
       <ConfirmDialog
+        confirmLabel="Xóa tài khoản"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá tài khoản ${deleting?.username ?? ''}?`}
@@ -708,6 +737,8 @@ export default function UsersPage() {
         }}
       />
       <ConfirmDialog
+        confirmLabel={toggling?.is_active ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+        tone={toggling?.is_active ? 'destructive' : 'success'}
         open={!!toggling}
         onOpenChange={(open) => !open && setToggling(null)}
         title={

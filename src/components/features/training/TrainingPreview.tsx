@@ -1,23 +1,16 @@
 import { lazy, Suspense, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Users,
-  GraduationCap,
   BookOpen,
-  LayoutDashboard,
-  Workflow as WorkflowIcon,
   CarFront,
-  ClipboardCheck,
   UserRoundCheck,
   ChartNoAxesColumnIncreasing,
   CalendarDays,
   FileText,
-  Settings2,
   History,
-  ListChecks,
-  Wallet,
-  Building2,
   ArrowUpRight,
   Info,
   CircleCheck,
@@ -26,23 +19,29 @@ import {
   LogOut,
   UserRound,
   ShieldCheck,
+  Landmark,
+  Building2,
+  GraduationCap,
   FolderOpen,
-  FileCheck,
-  FileSpreadsheet,
-  BadgeCheck,
-  CalendarClock,
-  Receipt,
+  Wallet,
+  Headset,
+  UsersRound,
+  Handshake,
   type LucideIcon,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import {
+  aggregateBlockedFor,
+  canAccessPage,
+  canAccessUserPage,
+  defaultAdminPage,
   hasPermission,
-  isPageAccessibleForRole,
-  PORTAL_HOME,
+  PAGE_ROLE_EXCLUDE,
+  unavailableHtmlPage,
   resolvePermissions,
   ROLE_LABELS,
 } from '@/auth/permissions';
@@ -228,56 +227,16 @@ import {
 } from './domain';
 import RecordPage from './RecordPage';
 import { AdminShell } from '@/components/layout/AdminShell';
+import { adminNavigationIcons as navIcons } from '@/components/layout/admin-navigation';
 import { adminPagePath, appRoutes } from '@/configs/app-routes';
+import { htmlMenuForRole, permittedHtmlNavigation } from '@/configs/html-fidelity';
 import { useLogout } from '@/hooks/use-auth';
 import { useAuthStore } from '@/stores/auth';
 import { usePreviewStore } from './preview-store';
 import { UserRole } from '@/api/models';
 type PageLink = (page: string) => string;
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
-const navIcons: Record<string, LucideIcon> = {
-  overview: LayoutDashboard,
-  workflow: WorkflowIcon,
-  alerts: AlertTriangle,
-  investors: Building2,
-  vehicles: CarFront,
-  inspections: ClipboardCheck,
-  teachers: UserRoundCheck,
-  allocation: ChartNoAxesColumnIncreasing,
-  courses: BookOpen,
-  students: Users,
-  cabins: CalendarDays,
-  dat: CarFront,
-  graduation: GraduationCap,
-  exams: ListChecks,
-  expenses: Wallet,
-  settings: Settings2,
-  audit: History,
-  roadmap: FileText,
-  accounts: ShieldCheck,
-  report1: FileSpreadsheet,
-  report2: FileSpreadsheet,
-  certificates: BadgeCheck,
-  'graduation-sessions': CalendarClock,
-  'graduation-results': FileCheck,
-  candidates: ListChecks,
-  submissions: Receipt,
-  finance: Wallet,
-  vouchers: Receipt,
-  payroll: Users,
-  budgets: ChartNoAxesColumnIncreasing,
-  'finance-reports': FileSpreadsheet,
-  'data-hub': FileSpreadsheet,
-  transactions: BookOpen,
-  reconcile: FileCheck,
-  'finance-alerts': AlertTriangle,
-  documents: FolderOpen,
-  regulations: FileText,
-  evaluations: ClipboardCheck,
-  quality: ChartNoAxesColumnIncreasing,
-  violations: AlertTriangle,
-  'yard-bookings': CalendarDays,
-};
+
 function Overview({ path }: { path: PageLink }) {
   const { records, settings, audit } = useTrainingSnapshot();
   const alerts = getAlerts(records, localDate(), settings.warningDays);
@@ -341,24 +300,30 @@ function Overview({ path }: { path: PageLink }) {
   ];
   return (
     <div className="ops-dashboard">
-      <div className="ops-page-heading">
+      <header className="ops-command-hero">
         <div>
+          <span className="ops-command-hero-eyebrow">
+            <i /> BÀN ĐIỀU HÀNH TRUNG TÂM
+          </span>
           <h1>Tổng quan điều hành</h1>
-          <p>Theo dõi hồ sơ, nguồn lực và tiến độ đào tạo của trung tâm.</p>
+          <p>
+            Giám sát toàn diện hồ sơ học viên, năng lực nguồn lực, điểm lưu lượng và tiến độ đào
+            tạo theo thời gian thực.
+          </p>
         </div>
-        <div className="ops-heading-actions">
+        <div className="ops-command-hero-actions">
           <span className="ops-date">
             <CalendarDays size={15} />
             {new Date().toLocaleDateString('vi-VN')}
           </span>
-          <Button asChild>
+          <Button asChild className="ops-hero-cta">
             <Link to={path('students')}>
               <Plus size={16} />
               Hồ sơ học viên
             </Link>
           </Button>
         </div>
-      </div>
+      </header>
       <div className="ops-kpi-grid">
         {cards.map((c) => (
           <Link to={path(c.page)} key={c.page} className="ops-kpi">
@@ -683,26 +648,46 @@ function Allocation() {
 }
 function Workflow({ path }: { path: PageLink }) {
   const records = useTrainingSnapshot().records;
+  const total = records.students.length;
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Quy trình khoá học</h1>
-      <p className="text-sm text-muted-foreground">
-        Theo dõi theo bước được ghi nhận trong hồ sơ. Chưa tự động chuyển trạng thái từ hệ thống sát
-        hạch.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {STAGES.map((stage, i) => (
-          <div key={stage} className={panel}>
-            <span className="text-xs font-semibold text-primary">BƯỚC {i + 1}</span>
-            <h2 className="mt-2 font-medium">{stage}</h2>
-            <p className="mt-2 text-2xl font-semibold">
-              {records.students.filter((s) => s.values.stage === stage).length}
-            </p>
-            <Link to={path('students')} className="mt-2 block text-sm text-primary">
-              Xem hồ sơ học viên
-            </Link>
-          </div>
-        ))}
+    <div className="space-y-5">
+      <header className="ops-page-heading">
+        <div>
+          <span className="ops-eyebrow">PIPELINE 09 BƯỚC</span>
+          <h1>Quy trình khoá học</h1>
+          <p>
+            Theo dõi phân bổ học viên theo từng mốc nghiệp vụ. Chưa tự động đồng bộ trực tiếp từ hệ
+            thống sát hạch.
+          </p>
+        </div>
+      </header>
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+        {STAGES.map((stage, i) => {
+          const count = records.students.filter((s) => s.values.stage === stage).length;
+          const pct = total ? Math.round((count / total) * 100) : 0;
+          return (
+            <div key={stage} className={cn(panel, 'transition-all hover:-translate-y-0.5 hover:border-emerald-700/40')}>
+              <div className="flex items-center justify-between">
+                <span className="ops-stage-index px-2">BƯỚC {String(i + 1).padStart(2, '0')}</span>
+                <span className="font-mono text-xs text-muted-foreground">{pct}%</span>
+              </div>
+              <h2 className="mt-3 text-base font-bold">{stage}</h2>
+              <p className="mt-2 font-display text-3xl font-extrabold tracking-tight">{count}</p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#14634d] to-[#2cb68c]"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <Link
+                to={path('students')}
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+              >
+                Xem hồ sơ học viên <ArrowRight size={13} />
+              </Link>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -951,26 +936,44 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     query: { enabled: alertQueriesOn },
   });
   const resourceAlerts = useGetResourceAlerts({ query: { enabled: alertQueriesOn } });
-  const finAlerts = useListFinancialAlerts({ query: { enabled: alertQueriesOn } });
+  const finAlerts = useListFinancialAlerts({ query: { enabled: alertQueriesOn && hasPermission(permissions, 'finance:read') } });
   const dossierAlertCount =
     Object.values(studentAlerts.data?.data?.summary ?? {}).reduce((a, n) => a + n, 0) +
     Object.values(resourceAlerts.data?.data?.counts ?? {}).reduce((a, n) => a + n, 0);
   const financeAlertCount = (finAlerts.data?.data ?? []).length;
+  // BC-06 portals — vai trò NĐT/GV/HV đáp xuống trang chủ portal của mình
+  // thay vì overview tổng hợp (vốn 403/không phù hợp scope).
+  // Portal pages chỉ hiển thị cho đúng vai trò — không chỉ theo permission.
+  const PORTAL_ROLE: Record<string, string> = {
+    'my-center': 'OWNER',
+    'my-group': 'INVESTOR',
+    'my-teaching': 'TEACHER',
+    'my-learning': 'STUDENT',
+  };
+  // [BUG-07 + A03 §9] OWNER = scope AggregateOnly — mọi endpoint
+  // tài chính row-level trả 403 trừ khi OWNER giữ quyền mở rộng
+  // tương ứng (aggregateBlockedFor); số liệu tổng hợp vẫn xem ở
+  // 'finance'.
+  // Demo: vai trò hiệu lực = demoRole (menu lọc theo quyền vai trò
+  // đó — §2.2); thật: user đăng nhập.
   const effectiveRole = demoMode ? demoRole : user?.role;
   const effectivePerms = demoMode
     ? resolvePermissions(demoRole ?? undefined, [])
     : permissions;
   const pageAccessible = (id: string) =>
-    isPageAccessibleForRole(effectiveRole ?? undefined, effectivePerms, id);
-  const page =
-    routePage === 'overview' && effectiveRole && PORTAL_HOME[effectiveRole]
-      ? PORTAL_HOME[effectiveRole]
-      : routePage;
+    !demoMode ? canAccessUserPage(user, id) :
+    id !== 'workspace' && canAccessPage(effectivePerms, id) &&
+    !(effectiveRole === 'OWNER' && aggregateBlockedFor(effectivePerms, id)) &&
+    (!PORTAL_ROLE[id] || PORTAL_ROLE[id] === effectiveRole) &&
+    !(effectiveRole != null && PAGE_ROLE_EXCLUDE[id]?.includes(effectiveRole));
+  const homePage = defaultAdminPage(effectiveRole);
+  const page = routePage === 'overview' ? homePage : routePage;
+  const pendingModule = !demoMode ? unavailableHtmlPage(user, page) : undefined;
   const module = MODULES.find((m) => m.key === (PAGE_MODULE_KEYS[page] || page));
   // Mock-backed screens still respect the backend permission set —
   // a page the role cannot access renders the forbidden view. Demo
   // không bypass quyền — vai trò demo đã chọn quyết định menu/trang.
-  const pageAllowed = pageAccessible(page);
+  const pageAllowed = pageAccessible(page) || !!pendingModule;
   // Phase-2 API-backed screens replace the mock views outside demo mode.
   const pageIsReal = realPages(demoMode).has(page);
   const apiOnly = (
@@ -1005,8 +1008,8 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     courses: <CoursesPage />,
     students: <StudentsPage />,
     report1: pageIsReal ? <CoursesPage mode="report1" /> : apiOnly,
-    cabins: <SchedulesPage type="CABIN" />,
-    dat: <SchedulesPage type="DAT" />,
+    cabins: <div className="space-y-6"><SchedulesPage type="CABIN" /><SchedulesPage type="DAT" /></div>,
+    dat: <div className="space-y-6"><SchedulesPage type="CABIN" /><SchedulesPage type="DAT" /></div>,
     'graduation-sessions': <ExamSessionsPage type="GRADUATION" />,
     'graduation-results': <GraduationResultsPage />,
     report2: pageIsReal ? <Report2Page /> : apiOnly,
@@ -1047,7 +1050,18 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     'yard-bookings': <YardBookingsPage />,
   };
   const current = NAV_GROUPS.find((g) => g.items.some((i) => i[0] === page));
-  const title = current?.items.find((i) => i[0] === page)?.[1] || 'Phân hệ';
+  const htmlNav =
+    !demoMode && htmlMenuForRole(user?.role)
+      ? permittedHtmlNavigation(user?.role, (route) => pageAccessible(route))
+      : undefined;
+  const activeHtml = htmlNav?.find((item) => item.routes.includes(page) || item.id === pendingModule);
+  const title =
+    activeHtml?.label ??
+    (page === 'workspace'
+      ? 'Công việc của tôi'
+      : page === 'profile'
+        ? 'Tài khoản của tôi'
+        : current?.items.find((i) => i[0] === page)?.[1] || 'Phân hệ');
   const groups = NAV_GROUPS.map((g) => ({
     title: g.title,
     items: g.items
@@ -1069,40 +1083,106 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
               : undefined,
       })),
   })).filter((g) => g.items.length > 0);
+  if (htmlNav) {
+    // Only the role's actual V4 menu belongs in the main sidebar.
+    const primary = htmlNav.map((item) => {
+      const route = item.routes.includes(page) ? page : item.routes[0] ?? 'pending-' + item.id;
+      return {
+        id: route,
+        label: item.label,
+        to: path(route),
+        icon: navIcons[item.id] || navIcons[route] || FileText,
+        count: item.id === 'alerts' && item.routes.length ? dossierAlertCount : undefined,
+      };
+    });
+    groups.splice(0, groups.length, ...(primary.length ? [{ title: 'Chức năng', items: primary }] : []));
+  }
   const displayName = user?.full_name || user?.username;
   const roleLabel = effectiveRole ? ROLE_LABELS[effectiveRole] : undefined;
   // HDSD §2.2 — bản xem thử bắt chọn vai trò trước khi vào.
   if (demoMode && !demoRole) {
+    const demoRoleIcons: Record<UserRole, LucideIcon> = {
+      SYSTEM_ADMIN: ShieldCheck,
+      OWNER: Landmark,
+      DIRECTOR: Building2,
+      TRAINING_DIRECTOR: GraduationCap,
+      DOCUMENT_STAFF: FolderOpen,
+      ACCOUNTANT: Wallet,
+      ADMIN_STAFF: Headset,
+      TECHNICIAN: CarFront,
+      TEACHER_LEADER: UsersRound,
+      INVESTOR: Handshake,
+      TEACHER: BookOpen,
+      STUDENT: UserRound,
+    };
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center gap-4 p-6">
-        <h1 className="text-xl font-semibold">Xem thử DTLX 360</h1>
-        <p className="text-center text-sm text-muted-foreground">
-          Chọn vai trò bất kỳ rồi bấm Vào — dữ liệu minh hoạ lưu trong trình
-          duyệt, không gọi máy chủ thật. Không nhập dữ liệu thật của học viên.
-        </p>
-        <div className="grid w-full gap-2 sm:grid-cols-2">
-          {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
-            <Button
-              key={r}
-              variant="outline"
-              className="justify-start"
-              onClick={() => setDemoRole(r)}
-            >
-              {ROLE_LABELS[r]}
-            </Button>
-          ))}
+      <div className="ops-role-launchpad">
+        <div className="ops-role-launchpad-inner">
+          <div>
+            <Link to={appRoutes.login} className="ops-login-back mb-0">
+              <ArrowLeft size={15} /> Quay lại trang đăng nhập
+            </Link>
+          </div>
+          <header className="ops-command-hero">
+            <div>
+              <span className="ops-command-hero-eyebrow">
+                <i /> SANDBOX · KHÔNG GIAN MÔ PHỎNG
+              </span>
+              <h1>Trải nghiệm Bàn điều hành DTLX 360</h1>
+              <p>
+                Chọn một vai trò nghiệp vụ để khám phá giao diện, menu phân quyền và luồng dữ liệu
+                minh hoạ độc lập ngay trên trình duyệt — không tác động máy chủ thật.
+              </p>
+            </div>
+            <div className="ops-preview-summary">
+              <div>
+                <strong>12</strong>
+                <span>Vai trò nghiệp vụ</span>
+              </div>
+              <div>
+                <strong>09</strong>
+                <span>Bước quy trình</span>
+              </div>
+            </div>
+          </header>
+          <div className="ops-role-launchpad-grid">
+            {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => {
+              const Icon = demoRoleIcons[r] || UserRound;
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  className="ops-role-card"
+                  onClick={() => setDemoRole(r)}
+                >
+                  <span className="ops-role-card-icon">
+                    <Icon size={21} strokeWidth={1.8} />
+                  </span>
+                  <span className="ops-role-card-body">
+                    <strong>{ROLE_LABELS[r]}</strong>
+                    <small>{r}</small>
+                  </span>
+                  <ArrowRight size={17} className="ops-role-card-arrow" />
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     );
   }
+  if (!demoMode && page === 'workspace') return <Navigate to={path(homePage)} replace />;
   return (
     <>
       <AdminShell
         groups={groups}
-        home={path('overview')}
+        showPublicLink={false}
+        preserveMenuOrder={!!htmlNav}
+        home={path(homePage)}
         title={title}
-        group={current?.title || 'Quản trị'}
+        group={activeHtml ? 'Chức năng' : current?.title || 'Quản trị'}
         preview={demoMode}
+        identity={{ name: demoMode ? 'Khách xem thử' : displayName || 'Tài khoản', role: roleLabel || 'Người dùng' }}
         actions={
           <>
             {demoMode && (
@@ -1128,24 +1208,34 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
               </Button>
             )}
             <span
-              className="hidden items-center gap-2 text-xs sm:flex"
+              className="ops-user-chip hidden sm:inline-flex"
               title={roleLabel || undefined}
             >
-              <UserRound size={16} />
-              {demoMode
-                ? `Khách xem thử${roleLabel ? ` · ${roleLabel}` : ''}`
-                : displayName
-                  ? `${displayName}${roleLabel && displayName.trim().toLowerCase() !== roleLabel.trim().toLowerCase() ? ` · ${roleLabel}` : ''}`
-                  : 'Tài khoản'}
+              <span className="ops-user-chip-avatar" aria-hidden="true">
+                {(demoMode ? 'KT' : displayName || 'TK')
+                  .trim()
+                  .split(/\s+/)
+                  .slice(-2)
+                  .map((p) => p[0]?.toUpperCase() ?? '')
+                  .join('') || 'AD'}
+              </span>
+              <span className="ops-user-chip-text">
+                {demoMode
+                  ? `Khách xem thử${roleLabel ? ` · ${roleLabel}` : ''}`
+                  : displayName
+                    ? `${displayName}${roleLabel ? ` · ${roleLabel}` : ''}`
+                    : 'Tài khoản'}
+              </span>
             </span>
             <Button
               variant="outline"
               aria-label={demoMode ? 'Thoát xem thử' : 'Đăng xuất'}
               disabled={mutation.isPending}
               onClick={async () => {
-                await reset();
-                if (demoMode) navigate(appRoutes.login, { replace: true });
-                else logout();
+                if (demoMode) {
+                  await reset();
+                  navigate(appRoutes.login, { replace: true });
+                } else await logout();
               }}
             >
               <LogOut size={16} />
@@ -1154,7 +1244,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           </>
         }
       >
-        {!pageIsReal && (
+        {demoMode && page !== 'profile' && !pageIsReal && (
           <div className="ops-demo-note">
             <Info size={16} />
             <span>
@@ -1182,18 +1272,39 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
               {roleLabel ? ` — vai trò ${roleLabel}` : ''}.
             </p>
             <Button asChild className="mt-4" variant="outline">
-              <Link to={path('overview')}>Về tổng quan</Link>
+              <Link to={path(homePage)}>Về trang chính</Link>
             </Button>
           </div>
+        ) : pendingModule ? (
+          <section className={panel}>
+            <h1 className="text-xl font-semibold">{activeHtml?.label ?? title}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Chức năng hiện chưa khả dụng đối với tài khoản của bạn.
+            </p>
+
+            {pendingModule === 'approvals' && pageAccessible('expenses') && (
+              <Button asChild className="mt-4" variant="outline"><Link to={path('expenses')}>Mở hóa đơn và duyệt chi hiện có</Link></Button>
+            )}
+            {pendingModule === 'reports' && pageAccessible('finance') && (
+              <Button asChild className="mt-4" variant="outline"><Link to={path('finance')}>Mở báo cáo tài chính hiện có</Link></Button>
+            )}
+            {pendingModule === 'imports' && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {([['vehicles', 'Nhập xe'], ['courses', 'Nhập dữ liệu đào tạo'], ['violations', 'Nhập C08']] as const)
+                  .filter(([id]) => pageAccessible(id))
+                  .map(([id, label]) => <Button asChild key={id} variant="outline"><Link to={path(id)}>{label}</Link></Button>)}
+              </div>
+            )}
+          </section>
         ) : (
           <>
-            {page === 'exams' && (
+            {demoMode && page === 'exams' && (
               <RelatedLinks
                 path={path}
                 items={[
                   { page: 'candidates', title: 'Thí sinh, lệ phí và thi lại' },
                   { page: 'yard-bookings', title: 'Giờ tập sân' },
-                ]}
+                ].filter((item) => pageAccessible(item.page))}
               />
             )}{' '}
             {page === 'graduation' && (
@@ -1202,7 +1313,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
                 items={[
                   { page: 'graduation-sessions', title: 'Kỳ xét tốt nghiệp' },
                   { page: 'graduation-results', title: 'Kết quả tốt nghiệp' },
-                ]}
+                ].filter((item) => pageAccessible(item.page))}
               />
             )}{' '}
             {module && !pageIsReal ? (

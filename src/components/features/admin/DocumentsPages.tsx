@@ -18,6 +18,7 @@ import {
   getListDocumentsQueryKey,
   useDeleteDocument,
   useListDocuments,
+  useGetDocument,
   useUpdateDocument,
   useUploadDocument,
   downloadDocument,
@@ -248,6 +249,7 @@ function UploadDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      pending={upload.isPending}
       title="Tải lên tài liệu"
       description="File đi vào private bucket; kiểm tra định dạng & nội dung phía máy chủ."
     >
@@ -292,12 +294,16 @@ function UploadDialog({
             </Select>
           </Field>
         </div>
-        <MetaFieldset meta={meta} onChange={setMeta} isRegulation={category === UploadCat.REGULATION} />
+        <MetaFieldset
+          meta={meta}
+          onChange={setMeta}
+          isRegulation={category === UploadCat.REGULATION}
+        />
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={upload.isPending}>
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={upload.isPending}>
+          <Button onClick={submit} loading={upload.isPending}>
             <Upload size={15} /> {upload.isPending ? 'Đang tải…' : 'Tải lên'}
           </Button>
         </div>
@@ -329,8 +335,7 @@ function EditDialog({
       const changed: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(patch))
         if (JSON.stringify(v) !== JSON.stringify(cur[k])) changed[k] = v;
-      for (const k of Object.keys(cur))
-        if (!(k in patch)) changed[k] = null;
+      for (const k of Object.keys(cur)) if (!(k in patch)) changed[k] = null;
       await update.mutateAsync({
         id: doc.id,
         data: {
@@ -354,6 +359,7 @@ function EditDialog({
     <FormDialog
       open={!!doc}
       onOpenChange={onOpenChange}
+      pending={update.isPending}
       title={`Chỉnh sửa — ${doc?.title ?? ''}`}
       description="PATCH theo field — trường để trống giữ nguyên giá trị cũ."
     >
@@ -374,13 +380,13 @@ function EditDialog({
         <MetaFieldset
           meta={meta}
           onChange={setMeta}
-          isRegulation={doc?.category === "REGULATION"}
+          isRegulation={doc?.category === 'REGULATION'}
         />
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={update.isPending}>
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={update.isPending}>
+          <Button onClick={submit} loading={update.isPending}>
             {update.isPending ? 'Đang lưu…' : 'Lưu thay đổi'}
           </Button>
         </div>
@@ -389,10 +395,20 @@ function EditDialog({
   );
 }
 
-function DetailDialog({ doc, onOpenChange }: { doc: Document | null; onOpenChange: (o: boolean) => void }) {
+function DetailDialog({
+  doc: selected,
+  onOpenChange,
+}: {
+  doc: Document | null;
+  onOpenChange: (o: boolean) => void;
+}) {
+  const detail = useGetDocument(selected?.id ?? '', { query: { enabled: !!selected?.id } });
+  const doc = detail.data?.data;
   const m = doc?.meta;
   return (
-    <FormDialog open={!!doc} onOpenChange={onOpenChange} title={doc?.title ?? 'Chi tiết'}>
+    <FormDialog open={!!selected} onOpenChange={onOpenChange} title={doc?.title ?? 'Chi tiết'}>
+      {detail.isPending ? <p role="status">Đang tải tài liệu...</p> : detail.isError || !doc ?
+        <p role="alert" className="text-sm text-destructive">{getErrorMessage(detail.error ?? new Error('Không có dữ liệu tài liệu.'))}</p> :
       <dl className="grid gap-x-6 gap-y-2 p-1 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-muted-foreground">Loại</dt>
@@ -474,7 +490,7 @@ function DetailDialog({ doc, onOpenChange }: { doc: Document | null; onOpenChang
             </dd>
           </div>
         )}
-      </dl>
+      </dl>}
     </FormDialog>
   );
 }
@@ -497,9 +513,9 @@ export function DocumentsPage() {
   const [deleting, setDeleting] = useState<Document | null>(null);
   const del = useDeleteDocument();
   const invalidate = () =>
-    qc.invalidateQueries({ queryKey: getListDocumentsQueryKey(list.params) }).then(() =>
-      query.refetch(),
-    );
+    qc
+      .invalidateQueries({ queryKey: getListDocumentsQueryKey(list.params) })
+      .then(() => query.refetch());
 
   const columns: ServerColumn<Document>[] = [
     {
@@ -528,11 +544,14 @@ export function DocumentsPage() {
     },
     {
       id: 'act',
-      header: '',
+      header: 'Thao tác',
       cell: (d) => (
         <span className="flex gap-1">
           <Button
             variant="ghost"
+            size="icon"
+            className="ops-row-action"
+            title={`Tải ${d.title}`}
             aria-label={`Tải ${d.title}`}
             onClick={() => d.id && openDownload(d.id)}
           >
@@ -540,18 +559,10 @@ export function DocumentsPage() {
           </Button>
           {canWrite && (
             <>
-              <Button
-                variant="ghost"
-                aria-label={`Sửa ${d.title}`}
-                onClick={() => setEditing(d)}
-              >
+              <Button variant="ghost" size="icon" className="ops-row-action" title={`Sửa ${d.title}`} aria-label={`Sửa ${d.title}`} onClick={() => setEditing(d)}>
                 <Pencil size={15} />
               </Button>
-              <Button
-                variant="ghost"
-                aria-label={`Xoá ${d.title}`}
-                onClick={() => setDeleting(d)}
-              >
+              <Button variant="ghost" size="icon" className="ops-row-action" title={`Xoá ${d.title}`} aria-label={`Xoá ${d.title}`} onClick={() => setDeleting(d)}>
                 <Trash2 size={15} />
               </Button>
             </>
@@ -647,10 +658,14 @@ export function DocumentsPage() {
         open={!!deleting}
         onOpenChange={() => setDeleting(null)}
         title="Xoá tài liệu?"
+        confirmLabel="Xóa tài liệu"
+        tone="destructive"
+        pending={del.isPending}
         description={`Tài liệu "${deleting?.title}" sẽ bị xoá mềm — file vật lý giữ nguyên theo chính sách lưu trữ.`}
         onConfirm={async () => {
           try {
-            await del.mutateAsync({ id: deleting!.id! });
+            if (!deleting?.id || del.isPending || !canWrite) return;
+            await del.mutateAsync({ id: deleting.id });
             toast.success('Đã xoá tài liệu');
             setDeleting(null);
             invalidate();
@@ -712,22 +727,21 @@ export function RegulationsPage() {
     },
     {
       id: 'act',
-      header: '',
+      header: 'Thao tác',
       cell: (d) => (
         <span className="flex gap-1">
           <Button
             variant="ghost"
+            size="icon"
+            className="ops-row-action"
+            title={`Tải ${d.title}`}
             aria-label={`Tải ${d.title}`}
             onClick={() => d.id && openDownload(d.id)}
           >
             <Download size={15} />
           </Button>
           {canWrite && (
-            <Button
-              variant="ghost"
-              aria-label={`Sửa ${d.title}`}
-              onClick={() => setEditing(d)}
-            >
+            <Button variant="ghost" size="icon" className="ops-row-action" title={`Sửa ${d.title}`} aria-label={`Sửa ${d.title}`} onClick={() => setEditing(d)}>
               <Pencil size={15} />
             </Button>
           )}
@@ -1120,14 +1134,14 @@ export function QualityDashboardPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Từ ngày">
           <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label="Đến ngày">
           <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
-        <Field label="Khóa học" className="w-56">
+        <Field label="Khóa học">
           <Select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
             <option value="">Tất cả</option>
             {courseOptions.map((c) => (
@@ -1137,7 +1151,7 @@ export function QualityDashboardPage() {
             ))}
           </Select>
         </Field>
-        <Field label="Giáo viên" className="w-56">
+        <Field label="Giáo viên">
           <Select value={instructorId} onChange={(e) => setInstructorId(e.target.value)}>
             <option value="">Tất cả</option>
             {(instructors.data?.data ?? []).map((i) => (
@@ -1207,9 +1221,7 @@ export function QualityDashboardPage() {
             />
           </div>
 
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
-            Mức độ hài lòng
-          </h2>
+          <h2 className="text-sm font-semibold uppercase text-muted-foreground">Mức độ hài lòng</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile label="HV được khảo sát" value={String(s?.surveyed ?? 0)} />
             <StatTile
@@ -1341,11 +1353,12 @@ export function EvaluationsPage() {
     { id: 'upd', header: 'Cập nhật', cell: (e) => fmtDateTime(e.updated_at) },
     {
       id: 'act',
-      header: '',
+      header: 'Thao tác',
       cell: (e) =>
         canWrite && (
           <Button
             variant="outline"
+            size="sm"
             onClick={() => {
               setScoring(e);
               setScore(e.satisfaction_score ?? 5);
@@ -1396,6 +1409,7 @@ export function EvaluationsPage() {
       <FormDialog
         open={!!scoring}
         onOpenChange={() => setScoring(null)}
+        pending={sat.isPending}
         title="Ghi nhận đánh giá của học viên"
         description="Staff ghi nhận hộ — audit ghi self_service=false. Chính sách sửa sau khi gửi chưa xác nhận."
       >
@@ -1414,7 +1428,7 @@ export function EvaluationsPage() {
             </Select>
           </Field>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setScoring(null)}>
+            <Button variant="outline" disabled={sat.isPending} onClick={() => setScoring(null)}>
               Huỷ
             </Button>
             <Button

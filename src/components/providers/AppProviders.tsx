@@ -8,7 +8,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         {children}
-        <Toaster position="bottom-right" richColors />
+        <Toaster
+          position="top-right"
+          richColors
+          closeButton
+          toastOptions={{ className: 'ui-toast' }}
+        />
       </QueryClientProvider>
     </ErrorBoundary>
   );
