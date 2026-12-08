@@ -1,5 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CarFront,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  ShieldCheck,
+  Wallet,
+  Workflow,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
@@ -67,7 +77,7 @@ export default function LoginPage() {
   } = useForm<LoginForm>({ resolver: zodResolver(schema) });
 
   const onSubmit = handleSubmit((values) => {
-    if (login.isPending) return; // chặn bấm lặp
+    if (login.isPending) return;
     login.mutate(values, {
       onError: (error) => {
         if (toApiError(error).code === 'VALIDATION_FAILED')
@@ -86,40 +96,79 @@ export default function LoginPage() {
         <Link to="/" className="ops-login-wordmark">
           <img src={appConfig.logoUrl} alt="" width={48} height={48} />
           <span>
-            DTLX360<small>QUẢN LÝ ĐÀO TẠO</small>
+            DTLX360<small>EXECUTIVE COMMAND</small>
           </span>
         </Link>
         <div className="ops-login-brand-copy">
           <span className="ops-login-gold-line" />
           <h2>
-            Quản lý đào tạo.
+            Quản trị chuẩn xác.
             <br />
-            <em>Vận hành hiệu quả.</em>
+            <em>Điều hành toàn diện.</em>
           </h2>
-          <p>Không gian dành cho bộ phận quản lý trung tâm đào tạo lái xe.</p>
+          <p>
+            Hệ điều hành quản trị trung tâm đào tạo &amp; sát hạch lái xe hợp nhất từ tiếp nhận hồ
+            sơ, phân bổ lưu lượng đến đối soát tài chính đa tầng.
+          </p>
+          <div className="ops-login-pillars">
+            <div className="ops-login-pillar">
+              <span className="ops-login-pillar-icon">
+                <Workflow size={18} />
+              </span>
+              <div>
+                <strong>Quy trình 9 bước khép kín</strong>
+                <span>Theo dõi xuyên suốt từ tiếp nhận hồ sơ đến cấp GPLX</span>
+              </div>
+            </div>
+            <div className="ops-login-pillar">
+              <span className="ops-login-pillar-icon">
+                <CarFront size={18} />
+              </span>
+              <div>
+                <strong>Nguồn lực, Cabin &amp; DAT</strong>
+                <span>Kiểm soát lưu lượng nhà đầu tư, hạn giấy tờ xe &amp; chứng chỉ GV</span>
+              </div>
+            </div>
+            <div className="ops-login-pillar">
+              <span className="ops-login-pillar-icon">
+                <Wallet size={18} />
+              </span>
+              <div>
+                <strong>Tài chính &amp; Đối soát minh bạch</strong>
+                <span>Phê duyệt đa tầng, quản lý thu hộ tập sân &amp; công nợ lệ phí</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="ops-login-foot">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck size={14} className="text-[#c8f09c]" />
+            PHÂN QUYỀN THEO VAI TRÒ (RBAC)
+          </span>
+          <span>DTLX360 · GOVERNANCE SUITE</span>
         </div>
       </aside>
       <section className="ops-login-content">
         <div className="ops-login-card">
           <Link to="/" className="ops-login-back">
-            <ArrowLeft size={16} /> Về trang học viên
+            <ArrowLeft size={15} /> Về cổng ôn thi học viên
           </Link>
           <div className="ops-login-mobile-brand">
-            <img src={appConfig.logoUrl} alt="" width={44} height={44} />
+            <img src={appConfig.logoUrl} alt="" width={42} height={42} />
             DTLX360
           </div>
           <div className="mb-7">
             <div className="ops-login-lock">
               <LockKeyhole size={23} />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">Đăng nhập quản trị</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight">Đăng nhập điều hành</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Sử dụng tài khoản quản trị được trung tâm cấp.
+              Sử dụng tài khoản nội bộ được trung tâm cấp quyền để truy cập phân hệ nghiệp vụ.
             </p>
           </div>
           <form className="space-y-5" onSubmit={onSubmit}>
             <div>
-              <label htmlFor="username" className="mb-1.5 block text-sm font-medium">
+              <label htmlFor="username" className="mb-1.5 block text-sm font-semibold">
                 Tên đăng nhập
               </label>
               <Input
@@ -137,7 +186,7 @@ export default function LoginPage() {
               )}
             </div>
             <div>
-              <label htmlFor="password" className="mb-1.5 block text-sm font-medium">
+              <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">
                 Mật khẩu
               </label>
               <div className="relative">
@@ -153,7 +202,7 @@ export default function LoginPage() {
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground"
+                  className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground"
                   aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword((v) => !v)}
@@ -172,39 +221,42 @@ export default function LoginPage() {
                 role="status"
                 className={
                   notice.tone === 'ok'
-                    ? 'rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900'
-                    : 'rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900'
+                    ? 'rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium leading-relaxed text-emerald-900'
+                    : 'rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium leading-relaxed text-amber-900'
                 }
               >
                 {notice.text}
               </p>
             )}
             {login.isError && (
-              <p role="alert" className="text-sm text-destructive">
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-destructive"
+              >
                 {loginErrorMessage(login.error)}
               </p>
             )}
             <Button
               type="submit"
-              className="w-full min-h-11"
+              className="w-full min-h-11 text-sm font-bold"
               disabled={login.isPending || !appConfig.apiBaseUrl}
             >
-              {login.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              {login.isPending ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
             </Button>
           </form>
           {canPreviewAdmin(!!appConfig.apiBaseUrl, appConfig.adminDemo) && (
-            <div className="mt-4">
+            <div className="mt-5 border-t pt-5">
               <Button
                 asChild
                 variant="outline"
-                className="w-full min-h-11 border-emerald-700 text-emerald-800 hover:bg-emerald-50"
+                className="w-full min-h-11 border-emerald-700/40 bg-emerald-50/50 font-semibold text-emerald-900 hover:bg-emerald-100/60"
               >
                 <Link to={appRoutes.demo}>
-                  Xem thử Admin <ArrowRight size={17} />
+                  Khám phá Không gian Xem thử (Demo) <ArrowRight size={16} />
                 </Link>
               </Button>
               <p className="mt-2 text-center text-xs text-muted-foreground">
-                Không cần đăng nhập · Chỉ dùng dữ liệu giả lập
+                Trải nghiệm theo từng vai trò · Dữ liệu mô phỏng độc lập
               </p>
             </div>
           )}

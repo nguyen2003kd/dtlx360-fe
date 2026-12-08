@@ -215,6 +215,7 @@ function CourseFormDialog({
     <FormDialog
       open={course !== null}
       onOpenChange={(open) => !open && onClose()}
+      pending={pending}
       title={isNew ? 'Thêm khoá học' : `Sửa khoá ${editing?.code ?? ''}`}
       description={
         isNew
@@ -277,10 +278,10 @@ function CourseFormDialog({
           </p>
         )}
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? 'Đang lưu...' : isNew ? 'Tạo khoá' : 'Lưu thay đổi'}
           </Button>
         </div>
@@ -816,7 +817,11 @@ export function QuotaTab({ course }: { course: Course }) {
               }
             />
             {canLock && (
-              <Button onClick={() => setConfirmOpen(true)} disabled={confirm.isPending}>
+              <Button
+                variant="warning"
+                onClick={() => setConfirmOpen(true)}
+                loading={confirm.isPending}
+              >
                 Chốt phân bổ
               </Button>
             )}
@@ -825,6 +830,8 @@ export function QuotaTab({ course }: { course: Course }) {
             </Button>
           </div>
           <ConfirmDialog
+            confirmLabel="Chốt phân bổ"
+            tone="warning"
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
             title="Chốt phân bổ lưu lượng?"
@@ -1043,7 +1050,7 @@ function Report1Tab({ course }: { course: Course }) {
             </Button>
           )}
           {canApprove && status === 'SUBMITTED' && (
-            <Button onClick={() => setAction('approve')} disabled={pending}>
+            <Button variant="success" onClick={() => setAction('approve')} disabled={pending}>
               Duyệt nội bộ
             </Button>
           )}
@@ -1233,6 +1240,14 @@ function Report1Tab({ course }: { course: Course }) {
       </div>
 
       <ConfirmDialog
+        confirmLabel={
+          action === 'submit'
+            ? 'Nộp Báo cáo 1'
+            : action === 'approve'
+              ? 'Duyệt nội bộ'
+              : 'Ghi nhận đã gửi Sở'
+        }
+        tone={action === 'approve' ? 'success' : 'warning'}
         open={action !== null}
         onOpenChange={(o) => !o && setAction(null)}
         title={
@@ -1401,19 +1416,27 @@ function ImportCard({
       setDownloading(false);
     }
   };
+  const busy = useRef(false);
+  const importing = preview.isPending || confirm.isPending;
 
   const onPreview = async () => {
-    if (!file) return;
+    if (!file || importing || busy.current) return;
+    busy.current = true;
+    setReport(null);
+    setConfirmed(false);
     try {
       const resp = await preview.mutateAsync({ data: { file } });
       setReport(resp.data ?? null);
       setConfirmed(false);
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      busy.current = false;
     }
   };
   const onConfirm = async () => {
-    if (!file || !report) return;
+    if (!file || !report || confirmed || importing || busy.current) return;
+    busy.current = true;
     try {
       const resp = await confirm.mutateAsync({ data: { file } });
       const r = resp.data;
@@ -1424,6 +1447,8 @@ function ImportCard({
       void queryClient.invalidateQueries({ queryKey: [`/api/v1/courses/${courseId}`] });
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -1437,15 +1462,21 @@ function ImportCard({
           type="file"
           accept=".xlsx,.xls,.csv"
           className="hidden"
+          disabled={importing}
           onChange={(e) => {
+            if (busy.current) return;
             setFile(e.target.files?.[0] ?? null);
             setReport(null);
             setConfirmed(false);
           }}
         />
-        <Button variant="outline" onClick={() => fileRef.current?.click()}>
+        <Button
+          variant={file ? 'outline' : 'default'}
+          disabled={importing}
+          onClick={() => fileRef.current?.click()}
+        >
           <Upload size={15} />
-          {file ? file.name : 'Chọn file'}
+          {file ? file.name : 'Chọn tệp'}
         </Button>
         <Button
           variant="outline"
@@ -1455,12 +1486,17 @@ function ImportCard({
         >
           Tải tệp mẫu
         </Button>
-        <Button onClick={onPreview} disabled={!file || preview.isPending}>
-          {preview.isPending ? 'Đang kiểm...' : 'Xem trước'}
+        <Button
+          variant={file && (!report || confirmed) ? 'default' : 'outline'}
+          onClick={onPreview}
+          loading={preview.isPending}
+          disabled={!file || importing}
+        >
+          {preview.isPending ? 'Đang kiểm...' : 'Kiểm tra tệp'}
         </Button>
         {report && !confirmed && (
-          <Button variant="outline" onClick={onConfirm} disabled={confirm.isPending}>
-            {confirm.isPending ? 'Đang ghi...' : 'Xác nhận ghi'}
+          <Button onClick={onConfirm} loading={confirm.isPending} disabled={importing}>
+            {confirm.isPending ? 'Đang ghi...' : 'Nhập dữ liệu'}
           </Button>
         )}
       </div>
@@ -1852,6 +1888,8 @@ export default function CoursesPage({ mode = 'courses' }: { mode?: 'courses' | '
       </FormDialog>
 
       <ConfirmDialog
+        confirmLabel="Xóa khóa học"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá khoá ${deleting?.code ?? ''}?`}

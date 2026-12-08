@@ -23,7 +23,7 @@ import {
   useDashboardQuality,
 } from '@/api/endpoints/dashboard/dashboard';
 import { useListSchedules } from '@/api/endpoints/schedules/schedules';
-import { WORKFLOW_STEP_LABELS, workflowStepLabel } from '@/lib/workflow-steps';
+import { workflowStepLabel } from '@/lib/workflow-steps';
 import { useListDocuments, downloadDocument } from '@/api/endpoints/documents/documents';
 import {
   useListEnrollments,
@@ -39,6 +39,7 @@ import {
   useListExamSessions,
   useListExamCandidates,
 } from '@/api/endpoints/examination/examination';
+import { useListStudentAlerts } from '@/api/endpoints/alerts/alerts';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import {
   useCreateYardBooking,
@@ -47,17 +48,17 @@ import {
   useListInvoices,
   useApproveInvoice,
   useRejectInvoice,
-  useListSubmissions,
 } from '@/api/endpoints/finance/finance';
 import { useListQuotaAllocations } from '@/api/endpoints/quota/quota';
 import { certPreview } from '@/api/endpoints/report2/report2';
 import { downloadStudentCardPng, printPages, studentCardPageHtml } from '@/lib/print';
 import type { GplxIssuanceInfo } from '@/api/v4-extensions';
 import { prepareDocumentFile, validateUploadFile } from './upload';
-import { SubmissionCreateDialog, YardDetailDialog } from './BillingPages';
+import { YardDetailDialog } from './BillingPages';
 import { hasPermission } from '@/auth/permissions';
 import type {
   CertPrintView,
+  CreateYardBookingRequestShift,
   Document,
   Enrollment,
   ExamCandidateView,
@@ -69,29 +70,24 @@ import type {
   QualityReport,
   Schedule,
   StudentDashboard,
-  SubmissionView,
   TeacherDashboard,
   YardBookingView,
 } from '@/api/models';
-import { fmtDate, fmtDateTime, fmtInlineMoney, fmtMoney } from './format';
-import { CATEGORY_LABELS } from './format';
+import { CATEGORY_LABELS, domainLabel, fmtDate, fmtDateTime, fmtInlineMoney, fmtMoney } from './format';
+import { DomainsTable } from './ProgressDomains';
+import { MetricCard } from './MetricCard';
+import {
+  PhonePortal,
+  PortalBanner,
+  PortalCard,
+  PortalMetric,
+  StageTimeline,
+} from './PortalPresentation';
 import { LegalStatusBadge, StatusBadge } from './common';
-
+import { ScopedStudents, ScopedSubmissions } from './PortalScopedLists';
 const SHIFT_LABELS: Record<string, string> = {
   SANG: 'Ca sáng',
   CHIEU: 'Ca chiều',
-};
-const EXAM_RESULT_LABELS: Record<string, { label: string; tone: 'good' | 'bad' | 'warn' | 'muted' }> = {
-  PASS: { label: 'Đạt', tone: 'good' },
-  FAIL: { label: 'Chưa đạt', tone: 'bad' },
-  ABSENT: { label: 'Vắng thi', tone: 'warn' },
-  PENDING: { label: 'Chờ kết quả', tone: 'muted' },
-};
-const EXAM_PART_LABELS: Record<string, string> = {
-  LT: 'Lý thuyết',
-  MP: 'Mô phỏng',
-  SH: 'Sa hình',
-  DT: 'Đường trường',
 };
 function fmtExamParts(raw?: string | null): string {
   if (!raw) return '';
@@ -105,19 +101,13 @@ function fmtExamParts(raw?: string | null): string {
 }
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-lg border bg-card p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
-    </div>
-  );
+  return <MetricCard label={label} value={value} hint={sub} />;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-semibold uppercase text-muted-foreground">{title}</h2>
+      <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
       {children}
     </section>
   );
@@ -418,11 +408,12 @@ export function MyCenterPage() {
                   { h: 'Đối tượng', c: (r: InvoiceView) => r.investor_name ?? r.paid_by ?? '—' },
                   { h: 'Số tiền', c: (r: InvoiceView) => fmtMoney(r.amount) },
                   {
-                    h: '',
+                    h: 'Thao tác',
                     c: (r: InvoiceView) => (
-                      <div className="flex gap-1">
+                      <div className="flex gap-1.5">
                         <Button
                           variant="outline"
+                          size="sm"
                           disabled={approve.isPending}
                           onClick={() =>
                             approve.mutate(
@@ -439,7 +430,7 @@ export function MyCenterPage() {
                         >
                           Duyệt
                         </Button>
-                        <Button variant="outline" onClick={() => setRejecting(r)}>
+                        <Button variant="outline" size="sm" onClick={() => setRejecting(r)}>
                           Từ chối
                         </Button>
                       </div>
@@ -611,19 +602,9 @@ export function MyGroupPage() {
   const overview = useGetInvestorOverview(invId, { query: { enabled: !!invId } });
   const vehicles = useListInvestorVehicles(invId, undefined, { query: { enabled: !!invId } });
   const instructors = useListInvestorInstructors(invId, undefined, { query: { enabled: !!invId } });
-  const enrollments = useListEnrollments({ per_page: 50 });
-  const students = useListStudents({ per_page: 100 });
-  const submissions = useListSubmissions({ per_page: 10 });
   const me = useDashboardMe();
   const dash = me.data?.data as InvestorDashboard | undefined;
   const o = overview.data?.data;
-  const [createOpen, setCreateOpen] = useState(false);
-  const studentName = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const s of students.data?.data ?? [])
-      if (s.id) m.set(s.id, `${s.code ?? ''} ${s.full_name ?? ''}`.trim());
-    return m;
-  }, [students.data]);
   const alerts = useMemo(() => vehicleAlerts(vehicles.data?.data ?? []), [vehicles.data]);
 
   if (!invId) {
@@ -631,72 +612,86 @@ export function MyGroupPage() {
   }
   return (
     <div className="space-y-5">
-      <Section title={`Nhóm của tôi — ${o?.code ?? ''} ${o?.full_name ?? ''}`}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Tile
-            label="Xe trong nhóm"
-            value={String(o?.vehicles_total ?? dash?.vehicles?.vehicles_total ?? 0)}
-            sub={`Còn hạn đăng kiểm ${o?.vehicles_permit_valid ?? '—'} · hết hạn ${o?.vehicles_permit_expired ?? '—'}`}
-          />
-          <Tile
-            label="Giáo viên"
-            value={String(o?.instructors_total ?? 0)}
-            sub={`Đang hoạt động ${o?.instructors_active ?? '—'}`}
-          />
-          <Tile
-            label="Học viên / Enrollment"
-            value={`${dash?.students ?? 0} / ${dash?.enrollments ?? 0}`}
-          />
-          <Tile
-            label="Công nợ phiếu nộp"
-            value={fmtMoney(dash?.submissions_outstanding)}
-            sub={`${dash?.submissions ?? 0} phiếu · đã thu ${fmtMoney(dash?.submissions_paid)}`}
-          />
+      <header className="ops-page-heading">
+        <div>
+          <h1>Nhóm của tôi</h1>
+          <p>
+            {o?.code ?? ''} {o?.full_name ?? ''} · chỉ thấy dữ liệu của nhóm mình
+          </p>
         </div>
-      </Section>
-
-      {alerts.length > 0 && (
-        <Section title="Cảnh báo xe">
-          <ul className="space-y-1.5">
-            {alerts.map((a, i) => (
-              <li
-                key={i}
-                role="alert"
-                className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-              >
-                Xe <b>{a.plate}</b> — {a.kind} {a.detail}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      <Section title="Chỉ tiêu theo khóa">
-        <SimpleTable
-          rowKey={(r: { course_id?: string }) => r.course_id ?? ''}
-          rows={dash?.quota ?? []}
-          cols={
-            [
-              { h: 'Khóa', c: (r: { course_code?: string }) => r.course_code },
-              {
-                h: 'Được phân bổ',
-                c: (r: { allocated_slots?: number }) => r.allocated_slots ?? 0,
-              },
-              { h: 'Đã nộp', c: (r: { submitted_slots?: number }) => r.submitted_slots ?? 0 },
-              {
-                h: 'Còn được nộp',
-                c: (r: { allocated_slots?: number; submitted_slots?: number }) =>
-                  Math.max(0, (r.allocated_slots ?? 0) - (r.submitted_slots ?? 0)),
-              },
-              {
-                h: 'Phần lẻ chuyển khóa sau',
-                c: (r: { course_id?: string }) => <QuotaRemainderCell courseId={r.course_id} />,
-              },
-            ] as never
-          }
+      </header>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile
+          label="Xe"
+          value={String(o?.vehicles_total ?? dash?.vehicles?.vehicles_total ?? '—')}
+          sub={`Còn hạn giấy phép ${o?.vehicles_permit_valid ?? '—'} · hết hạn ${o?.vehicles_permit_expired ?? '—'}`}
         />
-      </Section>
+        <Tile
+          label="Giáo viên đang dạy"
+          value={String(o?.instructors_active ?? '—')}
+          sub={`Tổng giáo viên ${o?.instructors_total ?? '—'}`}
+        />
+        <Tile
+          label="Điểm lưu lượng"
+          value={String(o?.quota_points ?? '—')}
+          sub={`Phần lẻ chuyển khóa ${o?.carryover_quota ?? '—'}`}
+        />
+        <Tile
+          label="Công nợ phiếu nộp"
+          value={fmtMoney(dash?.submissions_outstanding)}
+        />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Lưu lượng các khoá">
+          <SimpleTable
+            rowKey={(r: { course_id?: string }) => r.course_id ?? ''}
+            rows={dash?.quota ?? []}
+            cols={
+              [
+                { h: 'Khóa', c: (r: { course_code?: string }) => r.course_code },
+                {
+                  h: 'Được nộp',
+                  c: (r: { allocated_slots?: number }) => r.allocated_slots ?? 0,
+                },
+                { h: 'Đã nộp', c: (r: { submitted_slots?: number }) => r.submitted_slots ?? 0 },
+                {
+                  h: 'Còn lại',
+                  c: (r: { allocated_slots?: number; submitted_slots?: number }) =>
+                    Math.max(0, (r.allocated_slots ?? 0) - (r.submitted_slots ?? 0)),
+                },
+                { h: 'Phần lẻ chuyển khóa sau', c: (r: { course_id?: string }) => <QuotaRemainderCell courseId={r.course_id} /> },
+              ] as never
+            }
+          />
+        </Section>
 
+        <PortalCard title="Cảnh báo">
+          <div className="grid grid-cols-2 gap-3">
+            <Tile label="Xe sắp hết hạn" value={String(o?.alerts_expiring_vehicles ?? '—')} />
+            <Tile
+              label="Chứng chỉ GV sắp hết hạn"
+              value={String(o?.alerts_expiring_certs ?? '—')}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Chi tiết cảnh báo hồ sơ của nhóm cần API được phân quyền.
+          </p>
+        </PortalCard>
+      </div>
+      {alerts.length > 0 && <Section title="Cảnh báo xe"><ul className="space-y-2">{alerts.map((a,i) => <li key={i} role="alert" className="rounded border p-2 text-sm">Xe {a.plate} — {a.kind} {a.detail}</li>)}</ul></Section>}
+      <Section title="Phiếu nộp hồ sơ">
+        <p className="text-sm text-muted-foreground">
+          Số phiếu {dash?.submissions ?? '—'} · Còn phải thu{' '}
+          {fmtMoney(dash?.submissions_outstanding)}
+        </p>
+        <ScopedSubmissions key={invId} investorId={invId} quota={dash?.quota ?? []} />
+      </Section>
+      <Section title="Học viên của nhóm">
+        <p className="text-sm text-muted-foreground">
+          Học viên {dash?.students ?? '—'} · Ghi danh {dash?.enrollments ?? '—'}
+        </p>
+        <ScopedStudents key={invId} scope={{ role: 'INVESTOR', entityId: invId }} />
+      </Section>
       <Section title="Xe thuộc nhóm">
         <SimpleTable
           rowKey={(v: { id?: string }) => v.id ?? ''}
@@ -706,8 +701,16 @@ export function MyGroupPage() {
               { h: 'Biển số', c: (v: { plate_number?: string }) => v.plate_number },
               { h: 'Hạng', c: (v: { license_class?: string }) => v.license_class },
               {
-                h: 'Hạn đăng kiểm',
+                h: 'Hạn giấy phép',
                 c: (v: { permit_expires_at?: string }) => fmtDate(v.permit_expires_at),
+              },
+              {
+                h: 'Hạn đăng kiểm',
+                c: (v: { inspection_expires_at?: string }) => fmtDate(v.inspection_expires_at),
+              },
+              {
+                h: 'Hạn hợp đồng',
+                c: (v: { rental_expires_at?: string }) => fmtDate(v.rental_expires_at),
               },
               {
                 h: 'Hạn bảo hiểm',
@@ -741,77 +744,6 @@ export function MyGroupPage() {
         <MyGroupLatestExam />
       </Section>
 
-      <Section title="Học viên thuộc nhóm">
-        {enrollments.isPending ? (
-          <Loading />
-        ) : enrollments.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(enrollments.error)}
-          </p>
-        ) : (
-          <SimpleTable
-            rowKey={(e: Enrollment) => e.id ?? ''}
-            rows={enrollments.data?.data ?? []}
-            cols={
-              [
-                {
-                  h: 'Học viên',
-                  c: (e: Enrollment) => studentName.get(e.student_id ?? '') ?? '—',
-                },
-                { h: 'Khóa', c: (e: Enrollment) => e.course_id?.slice(0, 8) ?? '—' },
-                {
-                  h: 'Bước',
-                  c: (e: Enrollment) => workflowStepLabel(e.workflow_step),
-                },
-                {
-                  h: 'Chứng chỉ',
-                  c: (e: Enrollment) => e.cert_no ?? '—',
-                },
-              ] as never
-            }
-          />
-        )}
-      </Section>
-
-      <Section title="Phiếu nộp hồ sơ & công nợ">
-        <div className="flex justify-end">
-          <Button onClick={() => setCreateOpen(true)}>Lập phiếu nộp hồ sơ</Button>
-        </div>
-        {submissions.isPending ? (
-          <Loading />
-        ) : submissions.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(submissions.error)}
-          </p>
-        ) : (
-          <SimpleTable
-            rowKey={(s: SubmissionView) => s.id ?? ''}
-            rows={submissions.data?.data ?? []}
-            cols={
-              [
-                { h: 'Phiếu', c: (s: SubmissionView) => s.id?.slice(0, 8) },
-                { h: 'Trạng thái', c: (s: SubmissionView) => s.approval_status ?? '—' },
-                {
-                  h: 'Tổng / Đã thu',
-                  c: (s: SubmissionView) =>
-                    `${fmtMoney(s.amount)} / ${fmtMoney(s.paid_amount)}`,
-                },
-                {
-                  h: 'Còn nợ',
-                  c: (s: SubmissionView) => (
-                    <span className={(s.outstanding ?? 0) > 0 ? 'font-medium text-amber-700' : ''}>
-                      {fmtMoney(s.outstanding)}
-                    </span>
-                  ),
-                },
-                { h: 'Ngày tạo', c: (s: SubmissionView) => fmtDate(s.created_at) },
-              ] as never
-            }
-          />
-        )}
-      </Section>
-
-      {createOpen && <SubmissionCreateDialog onClose={() => setCreateOpen(false)} />}
 
       {!!overview.isError && (
         <div role="alert" className="rounded-md border p-4 text-sm text-destructive">
@@ -865,14 +797,23 @@ function DocRows({ docs }: { docs: Document[] }) {
           { h: 'Loại', c: (d: Document) => CATEGORY_LABELS[d.category ?? ''] ?? d.category },
           { h: 'Khóa', c: (d: Document) => d.course_code ?? 'Dùng chung' },
           {
-            h: '',
+            h: 'Thao tác',
             c: (d: Document) => (
               <Button
                 variant="ghost"
+                size="icon"
+                className="ops-row-action"
+                title={`Tải ${d.title}`}
                 aria-label={`Tải ${d.title}`}
                 onClick={async () => {
-                  const res = await downloadDocument(d.id!);
-                  if (res.data?.url) window.open(res.data.url, '_blank', 'noopener');
+                  try {
+                    if (!d.id) throw new Error('Không xác định được tài liệu');
+                    const res = await downloadDocument(d.id);
+                    if (!res.data?.url) throw new Error('Không lấy được liên kết tải');
+                    window.open(res.data.url, '_blank', 'noopener');
+                  } catch (err) {
+                    toast.error(getErrorMessage(err));
+                  }
                 }}
               >
                 <Download size={15} />
@@ -896,7 +837,7 @@ function TeacherYardSection() {
   const [detail, setDetail] = useState<YardBookingView | null>(null);
   const [courseId, setCourseId] = useState('');
   const [date, setDate] = useState('');
-  const [shift, setShift] = useState('SANG');
+  const [shift, setShift] = useState<CreateYardBookingRequestShift>('SANG');
   const [hours, setHours] = useState('1');
   const [enrollIds, setEnrollIds] = useState<Set<string>>(new Set());
   const enrollments = useListEnrollments(
@@ -922,13 +863,18 @@ function TeacherYardSection() {
       toast.error('Chọn khóa, ngày và ít nhất 1 học viên');
       return;
     }
+    if (!Number.isFinite(h) || h < 0.5 || h > 24 || enrollIds.size > 50) {
+      toast.error('Số giờ phải từ 0,5 đến 24 và tối đa 50 học viên.');
+      return;
+    }
+    if (create.isPending || enrollments.isError || enrollments.isPending) return;
     try {
       await create.mutateAsync({
         data: {
           course_id: courseId,
           instructor_id: user.linked_entity_id,
           date,
-          shift: shift as 'SANG',
+          shift,
           hours: h,
           enrollment_ids: [...enrollIds],
         },
@@ -967,9 +913,9 @@ function TeacherYardSection() {
               },
               { h: 'Trạng thái', c: (b: { status?: string }) => b.status ?? '—' },
               {
-                h: '',
+                h: 'Thao tác',
                 c: (b: { schedule_id?: string }) => (
-                  <Button variant="outline" onClick={() => setDetail(b)}>
+                  <Button variant="outline" size="sm" onClick={() => setDetail(b)}>
                     Thu hộ / Nộp
                   </Button>
                 ),
@@ -982,6 +928,7 @@ function TeacherYardSection() {
       <FormDialog
         open={open}
         onOpenChange={setOpen}
+        pending={create.isPending}
         title="Đăng ký giờ tập sân"
         description="Đăng ký cho chính mình — đơn giá từ biểu phí cấu hình; thiếu cấu hình hệ thống báo lỗi, không tự đặt giá."
       >
@@ -1013,7 +960,11 @@ function TeacherYardSection() {
             />
           </Field>
           <Field label="Ca" required>
-            <Select aria-label="Ca" value={shift} onChange={(e) => setShift(e.target.value)}>
+            <Select
+              aria-label="Ca"
+              value={shift}
+              onChange={(e) => setShift(e.target.value === 'CHIEU' ? 'CHIEU' : 'SANG')}
+            >
               <option value="SANG">Sáng</option>
               <option value="CHIEU">Chiều</option>
             </Select>
@@ -1052,10 +1003,10 @@ function TeacherYardSection() {
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="outline" disabled={create.isPending} onClick={() => setOpen(false)}>
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={create.isPending}>
+          <Button onClick={submit} loading={create.isPending}>
             {create.isPending ? 'Đang gửi…' : 'Đăng ký'}
           </Button>
         </div>
@@ -1260,6 +1211,8 @@ function TeacherStudentRow({
 }
 
 export function MyTeachingPage() {
+  const user = useAuthStore((s) => s.user);
+  const instructorId = user?.linked_entity_id ?? '';
   const me = useDashboardMe();
   const dash = me.data?.data as TeacherDashboard | undefined;
   const today = new Date().toISOString().slice(0, 10);
@@ -1316,9 +1269,16 @@ export function MyTeachingPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <PhonePortal>
+      <PortalBanner title={user?.full_name ?? user?.username ?? 'Giáo viên'} subtitle="Hôm nay" />
+      <PortalCard title="Xe tập lái và kỳ sát hạch">
+        <p className="text-sm text-muted-foreground">
+          Thông tin xe, giấy phép và danh sách dự sát hạch của học viên cần API scoped dành cho giáo
+          viên.
+        </p>
+      </PortalCard>
       <Section title="Công việc của tôi">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 grid-cols-2">
           <Tile label="HV được phân công" value={String(dash?.assigned_students ?? 0)} />
           <Tile label="Buổi dạy 7 ngày tới" value={String(dash?.upcoming_sessions_7d ?? 0)} />
           <Tile
@@ -1394,6 +1354,10 @@ export function MyTeachingPage() {
         )}
       </Section>
 
+      <Section title="Học viên được phân công">
+        <ScopedStudents key={instructorId} scope={{ role: 'TEACHER', entityId: instructorId }} />
+      </Section>
+
       <TeacherYardSection />
 
       <Section title="Tài liệu đào tạo">
@@ -1407,31 +1371,123 @@ export function MyTeachingPage() {
           <DocRows docs={docs.data?.data ?? []} />
         )}
       </Section>
-    </div>
+    </PhonePortal>
   );
 }
 
 /* ================= STUDENT — Cổng học viên ================= */
 
-const STEP_LABELS = WORKFLOW_STEP_LABELS;
+const EXAM_PART_LABELS: Record<string, string> = {
+  L: 'Lý thuyết',
+  MP: 'Mô phỏng',
+  H: 'Sa hình',
+  D: 'Đường trường',
+};
+const EXAM_RESULT_LABELS: Record<string, string> = {
+  PASS: 'Đạt',
+  FAIL: 'Không đạt',
+  ABSENT: 'Vắng thi',
+  NOT_TAKEN: 'Chưa thi',
+  PENDING: 'Chờ kết quả',
+};
 
-function StepProgress({ step }: { step?: number }) {
-  const cur = step ?? 0;
+function ExamAttemptCard({ attempt }: { attempt: ExamCandidateView }) {
+  const session = useGetExamSession(attempt.session_id ?? '', {
+    query: { enabled: !!attempt.session_id },
+  });
+  const exam = session.data?.data;
+  const amount = attempt.fee_amount;
+  const paid = attempt.fee_paid;
   return (
-    <ol className="grid grid-cols-9 gap-1" aria-label="Tiến độ 9 bước">
-      {STEP_LABELS.map((l, i) => (
-        <li
-          key={l}
-          title={`${i + 1}. ${l}`}
-          className={`rounded px-1 py-1.5 text-center text-[10px] leading-tight ${
-            i + 1 <= cur ? 'bg-emerald-600 text-white' : 'bg-muted text-muted-foreground'
-          }`}
-        >
-          {i + 1}
-          <span className="hidden sm:block">{l}</span>
-        </li>
+    <article className="space-y-2 rounded-md border p-3 text-sm">
+      <p className="font-medium">
+        {attempt.session_type === 'GRADUATION' ? 'Xét tốt nghiệp' : 'Sát hạch'} {exam?.code ?? ''} ·
+        SBD {attempt.sbd ?? '—'}
+      </p>
+      {session.isFetching && <p className="text-muted-foreground">Đang tải thông tin kỳ thi...</p>}
+      {session.isError && (
+        <p role="alert" className="text-destructive">
+          {getErrorMessage(session.error)}
+        </p>
+      )}
+      {exam && (
+        <p>
+          Ngày thi: {fmtDate(exam.exam_date)}{' '}
+          {exam.exam_date_2 ? '– ' + fmtDate(exam.exam_date_2) : ''} ·{' '}
+          {exam.exam_time ??
+            (typeof exam.meta?.exam_time === 'string' ? exam.meta.exam_time : 'Chưa có giờ')}{' '}
+          · {exam.location ?? 'Chưa có địa điểm'} · {exam.status ?? '—'}
+        </p>
+      )}
+      <p>
+        Nội dung:{' '}
+        {attempt.exam_parts
+          ?.split(',')
+          .map((part) => EXAM_PART_LABELS[part.trim()] ?? part.trim())
+          .join(', ') || '—'}
+      </p>
+      <p>
+        Kết quả: {EXAM_RESULT_LABELS[attempt.result_status ?? ''] ?? attempt.result_status ?? '—'}
+      </p>
+      {Object.entries(attempt.scores ?? {}).map(([part, result]) => (
+        <p key={part}>
+          {EXAM_PART_LABELS[part] ?? part}: {result.score ?? '—'} ·{' '}
+          {EXAM_RESULT_LABELS[result.result ?? ''] ?? result.result ?? '—'}
+        </p>
       ))}
-    </ol>
+      {!!Object.keys(attempt.retained_results ?? {}).length && (
+        <div className="rounded border p-2">
+          <p className="font-medium">Kết quả được bảo lưu</p>
+          {Object.entries(attempt.retained_results ?? {}).map(([part, result]) => (
+            <p key={part}>
+              {EXAM_PART_LABELS[part] ?? part} ·{' '}
+              {EXAM_RESULT_LABELS[result.result ?? ''] ?? result.result ?? '—'} · ghi nhận{' '}
+              {fmtDate(result.recorded_at)}
+            </p>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            Thời hạn bảo lưu theo cảnh báo chính thức của trung tâm.
+          </p>
+        </div>
+      )}
+      <p>
+        Lệ phí: {amount == null ? '—' : fmtMoney(amount)} · Đã nộp:{' '}
+        {paid == null ? '—' : fmtMoney(paid)} · Còn phải nộp:{' '}
+        {amount == null || paid == null ? '—' : fmtMoney(Math.max(0, amount - paid))}
+      </p>
+    </article>
+  );
+}
+
+function LearnerAlerts() {
+  const allowed = useAuthStore((state) => state.permissions.has('alert:read'));
+  const alerts = useListStudentAlerts(undefined, { query: { enabled: allowed } });
+  if (!allowed) return null;
+  if (alerts.isPending) return <Loading />;
+  if (alerts.isError)
+    return (
+      <p role="alert" className="text-destructive text-sm">
+        {getErrorMessage(alerts.error)}
+      </p>
+    );
+  const items = Object.entries(alerts.data?.data?.groups ?? {}).flatMap(([group, rows]) =>
+    (rows ?? []).map((row, index) => ({ group, row, index })),
+  );
+  if (!items.length) return <EmptyState title="Chưa có cảnh báo từ trung tâm" />;
+  return (
+    <div className="space-y-2">
+      {items.map(({ group, row, index }) => (
+        <div
+          key={group + ':' + (row.enrollment_id ?? '') + ':' + index}
+          className="rounded-md border p-3 text-sm"
+        >
+          <p>{row.detail ?? group}</p>
+          {!!row.missing?.length && (
+            <p className="text-muted-foreground">Còn thiếu: {row.missing.join(', ')}</p>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1488,6 +1544,7 @@ function EnrollmentCard({
     : attempts[0]?.retained_results
       ? Object.values(attempts[0].retained_results)
       : [];
+  const progressView = progress.data?.data;
   const feeDebt = attempts.reduce(
     (acc, a) => acc + Math.max(0, (a.fee_amount ?? 0) - (a.fee_paid ?? 0)),
     0,
@@ -1520,7 +1577,71 @@ function EnrollmentCard({
         </h3>
         <StatusBadge label={`Bước ${e.workflow_step ?? '—'}/9`} tone="muted" />
       </header>
-      <StepProgress step={e.workflow_step} />
+      <h4 className="font-medium">Bạn đang ở bước</h4>
+      <StageTimeline step={e.workflow_step} />
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Tiến độ đào tạo chính thức</p>
+        {progress.isPending ? (
+          <Loading />
+        ) : progress.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {getErrorMessage(progress.error)}
+          </p>
+        ) : (
+          <>
+            <div className="space-y-3">
+              {Object.entries(progressView?.domains ?? {}).map(([key, domain]) => {
+                if (domain.state === 'not_applicable') return null;
+                const km = (domain.required_km ?? 0) > 0;
+                const required = km ? domain.required_km : domain.required_hours;
+                const actual = km ? domain.actual_km : domain.actual_hours;
+                const unit = km ? 'km' : 'giờ';
+                const known =
+                  actual != null &&
+                  required != null &&
+                  required > 0 &&
+                  domain.state !== 'config_missing' &&
+                  domain.state !== 'data_missing';
+                return (
+                  <PortalMetric
+                    key={key}
+                    label={domainLabel(key)}
+                    value={known ? actual + ' / ' + required + ' ' + unit : '— / —'}
+                    percent={known ? (actual / required) * 100 : undefined}
+                  />
+                );
+              })}
+              <details className="rounded border p-2">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Chi tiết định mức và trạng thái
+                </summary>
+                <div className="overflow-x-auto">
+                  <DomainsTable domains={progressView?.domains} />
+                </div>
+              </details>
+            </div>
+            {!!progressView?.missing?.length && (
+              <div className="rounded border p-3 text-sm">
+                <p className="font-medium">Nội dung đào tạo còn thiếu</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {progressView.missing.map((domain) => (
+                    <li key={domain}>{domainLabel(domain)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {!!progressView?.config_missing?.length && (
+              <p className="text-sm text-amber-700">
+                Chưa cấu hình định mức: {progressView.config_missing.map(domainLabel).join(', ')}.
+                Liên hệ trung tâm để kiểm tra.
+              </p>
+            )}
+          </>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Đối chiếu định mức của khóa học; không thay thế kết quả xét tốt nghiệp.
+        </p>
+      </div>
 
       {todos.length > 0 && (
         <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
@@ -1610,25 +1731,18 @@ function EnrollmentCard({
 
       <div className="space-y-1 text-sm">
         <p className="font-medium">Lịch sử sát hạch</p>
-        {!attempts.length && <p className="text-muted-foreground">Chưa có lượt thi.</p>}
-        {attempts.map((a) => {
-          const resMeta = a.result_status
-            ? EXAM_RESULT_LABELS[a.result_status] ?? { label: a.result_status, tone: 'muted' as const }
-            : { label: 'Chưa có kết quả', tone: 'muted' as const };
-          return (
-            <div key={a.id} className="flex flex-wrap items-center gap-3 rounded border p-2 text-xs">
-              <span className="font-medium">SBD {a.sbd ?? '—'}</span>
-              <span>{a.session_type === 'GRADUATION' ? 'Xét tốt nghiệp' : 'Sát hạch'}</span>
-              <StatusBadge label={resMeta.label} tone={resMeta.tone} />
-              {a.exam_parts && (
-                <span className="text-muted-foreground">Phần: {fmtExamParts(a.exam_parts)}</span>
-              )}
-              <span className="tabular-nums">
-                Lệ phí {fmtMoney(a.fee_amount)} · còn {fmtMoney((a.fee_amount ?? 0) - (a.fee_paid ?? 0))}
-              </span>
-            </div>
-          );
-        })}
+        {history.isPending ? (
+          <Loading />
+        ) : history.isError ? (
+          <p role="alert" className="text-destructive">
+            {getErrorMessage(history.error)}
+          </p>
+        ) : (
+          !attempts.length && <p className="text-muted-foreground">Chưa có lượt thi.</p>
+        )}
+        {attempts.map((a, index) => (
+          <ExamAttemptCard key={a.id ?? index} attempt={a} />
+        ))}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-t pt-3 text-sm">
@@ -1665,6 +1779,7 @@ function EnrollmentCard({
       <FormDialog
         open={scoreOpen}
         onOpenChange={setScoreOpen}
+        pending={sat.isPending}
         title="Đánh giá mức độ hài lòng"
         description="Điểm 1–5 cho khóa học này — chỉ đánh giá enrollment của bạn."
       >
@@ -1683,7 +1798,7 @@ function EnrollmentCard({
             </Select>
           </Field>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setScoreOpen(false)}>
+            <Button variant="outline" disabled={sat.isPending} onClick={() => setScoreOpen(false)}>
               Huỷ
             </Button>
             <Button
@@ -1708,7 +1823,7 @@ function EnrollmentCard({
   );
 }
 
-export function MyLearningPage() {
+export function MyLearningPage({ showLegacyExtras = false }: { showLegacyExtras?: boolean } = {}) {
   const user = useAuthStore((s) => s.user);
   const me = useDashboardMe();
   const dash = me.data?.data as
@@ -1722,8 +1837,12 @@ export function MyLearningPage() {
       })
     | undefined;
   const enrollments = useListEnrollments({ per_page: 20, sort: 'created_at' });
-  const schedules = useListSchedules({ per_page: 10, sort: 'start_at' });
-  const docs = useListDocuments({ per_page: 10, sort: 'updated_at', order: 'desc' });
+  const schedules = useListSchedules({
+    per_page: 10,
+    sort: 'start_at',
+    from: new Date().toISOString().slice(0, 10),
+  });
+  const docs = useListDocuments({ per_page: 10, sort: 'updated_at', order: 'desc' }, { query: { enabled: showLegacyExtras } });
   const canCourseRead = useAuthStore((s) => hasPermission(s.permissions, 'course:read'));
   const courses = useListCourses({ per_page: 100 }, { query: { enabled: canCourseRead } });
   const courseName = useMemo(() => {
@@ -1733,9 +1852,10 @@ export function MyLearningPage() {
   }, [courses.data]);
 
   return (
-    <div className="space-y-5">
-      <Section title={`Học viên — ${user?.full_name ?? user?.username ?? ''}`}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <PhonePortal>
+      <PortalBanner title={user?.full_name ?? user?.username ?? 'Học viên'} subtitle="Tiến độ của tôi" />
+{showLegacyExtras && <Section title={`Học viên — ${user?.full_name ?? user?.username ?? ''}`}>
+        <div className="grid grid-cols-2 gap-3">
           <Tile label="Khóa đang học" value={String(dash?.enrollments ?? 0)} />
           <Tile
             label="Tiến độ (bước)"
@@ -1749,8 +1869,11 @@ export function MyLearningPage() {
             sub={`Đã nộp ${fmtMoney(dash?.fee_paid)}`}
           />
         </div>
-      </Section>
+      </Section>}
 
+      <Section title="Việc cần làm và cảnh báo">
+        <LearnerAlerts />
+      </Section>
       <Section title="Khóa học của tôi">
         {enrollments.isPending ? (
           <Loading />
@@ -1786,6 +1909,7 @@ export function MyLearningPage() {
         )}
       </Section>
 
+      {showLegacyExtras && <>
       <Section title="Tài liệu khóa học">
         {docs.isPending ? (
           <Loading />
@@ -1802,6 +1926,7 @@ export function MyLearningPage() {
           <LegalStatusBadge status="UNVERIFIED" /> Văn bản chưa xác nhận chỉ mang tính tham khảo.
         </p>
       )}
+      </>}
 
       <Section title="Liên hệ Giáo viên & Trung tâm">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -1838,6 +1963,6 @@ export function MyLearningPage() {
           </div>
         </div>
       </Section>
-    </div>
+    </PhonePortal>
   );
 }

@@ -21,6 +21,7 @@ import { useAuthStore } from '@/stores/auth';
 import {
   useCreateInvestor,
   useDeleteInvestor,
+  useGetInvestor,
   useGetInvestorOverview,
   useListInvestorInstructors,
   useListInvestorVehicles,
@@ -139,6 +140,7 @@ function InvestorFormDialog({
     <FormDialog
       open={investor !== null}
       onOpenChange={(open) => !open && onClose()}
+      pending={pending}
       title={isNew ? 'Thêm nhà đầu tư' : `Sửa nhà đầu tư ${editing?.code ?? ''}`}
       description="carryover_quota chỉ đọc — thay đổi qua luồng phân bổ lưu lượng."
     >
@@ -188,10 +190,10 @@ function InvestorFormDialog({
           </p>
         )}
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? 'Đang lưu...' : isNew ? 'Tạo nhà đầu tư' : 'Lưu thay đổi'}
           </Button>
         </div>
@@ -286,7 +288,9 @@ function NestedInstructors({ investorId }: { investorId: string }) {
             <tr key={t.id}>
               <td className="font-semibold">{t.code}</td>
               <td>{t.full_name}</td>
-              <td>{t.instructor_type ? (TYPE_LABELS[t.instructor_type] ?? t.instructor_type) : '—'}</td>
+              <td>
+                {t.instructor_type ? (TYPE_LABELS[t.instructor_type] ?? t.instructor_type) : '—'}
+              </td>
               <td>
                 {exp ? (
                   <StatusBadge
@@ -361,7 +365,8 @@ function InvestorOverviewPanel({ investorId }: { investorId: string }) {
   );
 }
 
-function InvestorDetail({ investor }: { investor: Investor }) {
+function InvestorDetail({ investor: selected }: { investor: Investor }) {
+  const detail = useGetInvestor(selected.id ?? '', { query: { enabled: !!selected.id } });
   const [tab, setTab] = useState<'info' | 'vehicles' | 'instructors' | 'overview'>('info');
   const permissions = useAuthStore((s) => s.permissions);
   const canVehicles = hasPermission(permissions, 'vehicle:read');
@@ -372,6 +377,12 @@ function InvestorDetail({ investor }: { investor: Investor }) {
     ['vehicles', 'Xe liên quan'],
     ['instructors', 'Giáo viên liên quan'],
   ] as const;
+  if (detail.isPending) return <Loading label="Đang tải nhà đầu tư..." />;
+  if (detail.isError || !detail.data?.data) return <div role="alert" className="space-y-2 text-sm text-destructive">
+    <p>{getErrorMessage(detail.error ?? new Error('Không có dữ liệu nhà đầu tư.'))}</p>
+    <Button variant="outline" onClick={() => void detail.refetch()}>Thử lại</Button>
+  </div>;
+  const investor = detail.data.data;
   return (
     <div>
       <div className="mb-4 flex gap-1 border-b">
@@ -613,6 +624,8 @@ export default function InvestorsPage() {
       </FormDialog>
 
       <ConfirmDialog
+        confirmLabel="Xóa nhà đầu tư"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá nhà đầu tư ${deleting?.code ?? ''}?`}

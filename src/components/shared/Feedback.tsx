@@ -12,12 +12,14 @@ export function Loading({ label = 'Đang tải...' }: { label?: string }) {
 }
 export function EmptyState({ title = 'Chưa có dữ liệu' }: { title?: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 p-8 text-sm text-muted-foreground">
-      <Inbox className="h-8 w-8" />
-      {title}
+    <div className="ops-empty-state flex flex-col items-center gap-2 p-8 text-sm text-muted-foreground">
+      <span className="ops-empty-state-icon">
+        <Inbox size={22} strokeWidth={1.6} aria-hidden="true" />
+      </span>
+      <p>{title}</p>
     </div>
   );
 }
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div aria-hidden="true" className={'animate-pulse rounded-md bg-muted ' + className} />;
+  return <div aria-hidden="true" className={'ui-skeleton rounded-md bg-muted ' + className} />;
 }

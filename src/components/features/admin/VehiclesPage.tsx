@@ -50,6 +50,7 @@ import { printPages, printTableHtml } from '@/lib/print';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate } from './format';
 import { DocumentsPanel } from './DocumentsPanel';
+import { VehicleImportDialog } from './VehicleImportDialog';
 
 const OWNERSHIP_LABELS: Record<string, string> = {
   CENTER: 'Xe trung tâm',
@@ -243,13 +244,9 @@ function VehicleFormDialog({
           ? { rental_expires_at: values.rental_expires_at }
           : {}),
         ...(strOr(values.dat_imei) ? { dat_imei: values.dat_imei } : {}),
-        ...(strOr(values.dat_status)
-          ? { dat_status: values.dat_status as DatStatus }
-          : {}),
+        ...(strOr(values.dat_status) ? { dat_status: values.dat_status as DatStatus } : {}),
         ...(strOr(values.brand) ? { brand: values.brand } : {}),
-        ...(dateOr(values.permit_issued_at)
-          ? { permit_issued_at: values.permit_issued_at }
-          : {}),
+        ...(dateOr(values.permit_issued_at) ? { permit_issued_at: values.permit_issued_at } : {}),
         ...(values.status ? { status: values.status as VehicleCreateRequest['status'] } : {}),
         ...(strOr(values.note) ? { note: values.note } : {}),
       };
@@ -274,9 +271,7 @@ function VehicleFormDialog({
         dat_imei: values.dat_imei || null,
         dat_status: (values.dat_status || null) as DatStatus,
         brand: values.brand || null,
-        ...(values.permit_issued_at
-          ? { permit_issued_at: values.permit_issued_at }
-          : {}),
+        ...(values.permit_issued_at ? { permit_issued_at: values.permit_issued_at } : {}),
         status: values.status as VehicleUpdateRequest['status'],
         note: values.note || null,
       };
@@ -288,6 +283,7 @@ function VehicleFormDialog({
     <FormDialog
       open={vehicle !== null}
       onOpenChange={(open) => !open && onClose()}
+      pending={pending}
       title={isNew ? 'Thêm xe tập lái' : `Sửa xe ${editing?.plate_number ?? ''}`}
       description="Bước xét xe (inspection_step) chỉ đổi qua quy trình xét xe riêng."
     >
@@ -378,10 +374,10 @@ function VehicleFormDialog({
           </p>
         )}
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? 'Đang lưu...' : isNew ? 'Tạo xe' : 'Lưu thay đổi'}
           </Button>
         </div>
@@ -471,7 +467,7 @@ function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
       </p>
       {canInspect ? (
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Chuyển đến trạng thái">
+          <Field label="Chuyển đến trạng thái" className="w-full sm:w-64">
             <Select
               value={step === '' ? '' : String(step)}
               onChange={(e) => setStep(e.target.value === '' ? '' : Number(e.target.value))}
@@ -517,9 +513,7 @@ function DossierChecklist({ vehicle }: { vehicle: Vehicle }) {
   const [newItem, setNewItem] = useState('');
   const raw = vehicle.compliance?.dossier_checklist;
   const checklist: Record<string, boolean> =
-    raw && typeof raw === 'object' && !Array.isArray(raw)
-      ? (raw as Record<string, boolean>)
-      : {};
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, boolean>) : {};
   const complete = vehicle.compliance?.dossier_complete === true;
 
   const save = async (next: Record<string, boolean>) => {
@@ -708,9 +702,7 @@ function MaintenancePanel({ vehicleId }: { vehicleId: string }) {
               ))}
             </tbody>
           </table>
-          <p className="text-right text-sm font-semibold">
-            Tổng: {total.toLocaleString('vi-VN')}đ
-          </p>
+          <p className="text-right text-sm font-semibold">Tổng: {total.toLocaleString('vi-VN')}đ</p>
         </>
       )}
     </div>
@@ -886,6 +878,7 @@ export default function VehiclesPage() {
     return m;
   }, [investors.data]);
 
+  const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   // HDSD §7.1: "In danh sách xe đã cấp giấy phép ở cuối trang" —
@@ -1084,6 +1077,11 @@ export default function VehiclesPage() {
             <Download className="h-4 w-4" />
             {exporting ? 'Đang xuất...' : 'Xuất CSV'}
           </Button>
+          <Can permission="data:import">
+            <Button variant="outline" onClick={() => setImporting(true)}>
+              Nhập danh sách xe
+            </Button>
+          </Can>
           <Can permission="vehicle:manage">
             <Button onClick={() => setForm('new')}>
               <Plus className="h-4 w-4" />
@@ -1193,12 +1191,15 @@ export default function VehiclesPage() {
         }
       />
 
+      {importing && <VehicleImportDialog onClose={() => setImporting(false)} />}
       {form !== null && <VehicleFormDialog vehicle={form} onClose={() => setForm(null)} />}
       {viewingId && (
         <VehicleDetailDialog vehicleId={viewingId} onClose={() => setViewingId(null)} />
       )}
 
       <ConfirmDialog
+        confirmLabel="Xóa xe"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá xe ${deleting?.plate_number ?? ''}?`}

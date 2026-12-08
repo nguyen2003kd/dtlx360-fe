@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
-import { Copy, Download, Eye, Settings2, Trash2, Wand2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Copy, Download, Eye, Pencil, Plus, Settings2, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { CalendarDatePicker } from '@/components/ui/calendar-date-picker';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
 import { Loading } from '@/components/shared/Feedback';
-import { Can } from '@/auth/PermissionGuard';
+import { useAuthStore } from '@/stores/auth';
 import { useServerList } from '@/hooks/use-server-list';
 import { getErrorMessage } from '@/utils/error';
 import { fetchAllFiltered } from '@/lib/fetch-all';
@@ -19,21 +20,28 @@ import {
   getSchedule,
   listSchedules,
   useConfirmPlan,
+  useCreateSchedule,
+  useUpdateSchedule,
+  useAddScheduleParticipant,
+  useUpdateScheduleParticipant,
+  useRemoveScheduleParticipant,
   useDeleteSchedule,
   useGetSchedule,
   useListSchedules,
   usePreviewCabinPlan,
   usePreviewDatPlan,
-  useUpdateSchedule,
 } from '@/api/endpoints/schedules/schedules';
-import { useListCourses } from '@/api/endpoints/courses/courses';
+import { useGetCourse, useListCourses } from '@/api/endpoints/courses/courses';
 import { useListInstructors } from '@/api/endpoints/instructors/instructors';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
 import { useListVehicles } from '@/api/endpoints/vehicles/vehicles';
-import { useListEnrollments } from '@/api/endpoints/enrollments/enrollments';
-import { useListStudents } from '@/api/endpoints/students/students';
+import { useEnrollmentLookup, useStudentLookup } from '@/hooks/use-paged-lookups';
 import type {
   DatPlanRequest,
+  Enrollment,
+  CourseProgramSnapshot,
+  Participant,
+  ParticipantStatus,
   ListSchedulesScheduleType,
   PlanDraft,
   PlanEntry,
@@ -43,6 +51,48 @@ import { StatusBadge } from './common';
 import { fmtDateTime } from './format';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
+
+function useScheduleManagement() {
+  const permissions = useAuthStore((s) => s.permissions);
+  const role = useAuthStore((s) => s.user?.role);
+  return !!role && !['INVESTOR', 'TEACHER', 'STUDENT', 'OWNER'].includes(role) &&
+    permissions.has('schedule:manage');
+}
+
+function localDateTime(value?: string | null) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function scheduleDateRange(from?: string, to?: string) {
+  return {
+    ...(from ? { from: new Date(from + 'T00:00:00').toISOString() } : {}),
+    ...(to ? { to: new Date(to + 'T23:59:59.999').toISOString() } : {}),
+  };
+}
+
+// Do not infer completion from a schedule. Require the course's saved
+// programme and recorded progress; backend still validates conflicts.
+function canAddParticipant(e: Enrollment, snapshot: CourseProgramSnapshot | undefined, type: 'CABIN' | 'DAT') {
+  if (!e.id || !snapshot || (e.workflow_step !== 3 && e.workflow_step !== 4)) return false;
+  const progress = e.progress ?? {};
+  const value = (domain: string, key: string) => {
+    const record = progress[domain];
+    if (!record || typeof record !== 'object') return 0;
+    const v = (record as Record<string, unknown>)[key];
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
+  };
+  const theory = snapshot.theory_hours;
+  if (typeof theory !== 'number' || !Number.isFinite(theory) || theory < 0 ||
+      value('theory', 'hours') < theory) return false;
+  const required = snapshot[type === 'CABIN' ? 'cabin_hours' : 'dat_km'];
+  return typeof required === 'number' && Number.isFinite(required) && required > 0 &&
+    value(type === 'CABIN' ? 'cabin' : 'dat', type === 'CABIN' ? 'hours' : 'km') < required;
+}
+
 
 const PARTICIPANT_LABELS: Record<string, string> = {
   REGISTERED: 'Đã xếp lịch',
@@ -105,14 +155,19 @@ function PlanGeneratorDialog({
   const [form, setForm] = useState<PlanForm>(EMPTY_FORM);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const courses = useListCourses({ per_page: 100 });
-  const instructors = useListInstructors({ per_page: 100 });
-  const investors = useListInvestors({ per_page: 100 });
+  const permissions = useAuthStore((s) => s.permissions);
+  const courses = useListCourses({ per_page: 100 }, { query: { enabled: open && permissions.has('course:read') } });
+  const instructors = useListInstructors({ per_page: 100 }, { query: { enabled: open && type === 'CABIN' && permissions.has('instructor:read') } });
+  const investors = useListInvestors({ per_page: 100 }, { query: { enabled: open && type === 'DAT' && permissions.has('investor:read') } });
   const previewCabin = usePreviewCabinPlan();
   const previewDat = usePreviewDatPlan();
   const confirm = useConfirmPlan();
-  const set = <K extends keyof PlanForm>(k: K, v: PlanForm[K]) =>
+  const set = <K extends keyof PlanForm>(k: K, v: PlanForm[K]) => {
+    if (previewCabin.isPending || previewDat.isPending || confirm.isPending) return;
     setForm((f) => ({ ...f, [k]: v }));
+    setDraft(null);
+    setChecked(new Set());
+  };
 
   const params = () => ({
     start_date: form.start_date,
@@ -125,10 +180,13 @@ function PlanGeneratorDialog({
   });
 
   const onPreview = async () => {
+    if (previewCabin.isPending || previewDat.isPending || confirm.isPending) return;
     if (!form.course_id || !form.start_date) {
       toast.error('Chọn khoá học và ngày bắt đầu');
       return;
     }
+    setDraft(null);
+    setChecked(new Set());
     try {
       const resp =
         type === 'CABIN'
@@ -151,7 +209,13 @@ function PlanGeneratorDialog({
   };
 
   const onConfirm = async () => {
-    if (!draft?.entries?.length) return;
+    if (
+      !draft?.entries?.length ||
+      previewCabin.isPending ||
+      previewDat.isPending ||
+      confirm.isPending
+    )
+      return;
     const entries = draft.entries.filter((_, i) => checked.has(i)) as PlanEntry[];
     if (!entries.length) {
       toast.error('Chọn ít nhất một ca để xếp lịch');
@@ -177,6 +241,7 @@ function PlanGeneratorDialog({
         if (!o) setDraft(null);
         onOpenChange(o);
       }}
+      pending={pending || confirm.isPending}
       title={type === 'CABIN' ? 'Sinh lịch Cabin tự động' : 'Sinh lịch DAT tự động'}
       className="max-w-5xl"
     >
@@ -193,10 +258,12 @@ function PlanGeneratorDialog({
             </Select>
           </Field>
           <Field label="Ngày bắt đầu" required>
-            <Input
-              type="date"
+            <CalendarDatePicker
+              aria-label="Ngày bắt đầu"
+              required
+              disabled={pending || confirm.isPending}
               value={form.start_date}
-              onChange={(e) => set('start_date', e.target.value)}
+              onValueChange={(v) => set('start_date', v)}
             />
           </Field>
           <Field label="Giờ/ca">
@@ -265,7 +332,7 @@ function PlanGeneratorDialog({
                   onChange={(e) => set('days_per_student', e.target.value)}
                 />
               </Field>
-              <Field label="Nhà đầu tư">
+              {permissions.has('investor:read') && <Field label="Nhà đầu tư">
                 <Select
                   value={form.investor_id}
                   onChange={(e) => set('investor_id', e.target.value)}
@@ -277,7 +344,7 @@ function PlanGeneratorDialog({
                     </option>
                   ))}
                 </Select>
-              </Field>
+              </Field>}
             </>
           )}
         </div>
@@ -286,11 +353,20 @@ function PlanGeneratorDialog({
           lịch dự kiến, không ghi tiến độ học viên.
         </p>
         <div className="flex gap-2">
-          <Button onClick={onPreview} disabled={pending}>
+          <Button
+            variant={draft ? 'outline' : 'default'}
+            onClick={onPreview}
+            loading={pending}
+            disabled={confirm.isPending}
+          >
             {pending ? 'Đang sinh nháp...' : 'Xem nháp (preview)'}
           </Button>
           {draft && (
-            <Button variant="outline" onClick={() => setDraft(null)}>
+            <Button
+              variant="outline"
+              disabled={pending || confirm.isPending}
+              onClick={() => setDraft(null)}
+            >
               Nhập lại tham số
             </Button>
           )}
@@ -372,7 +448,11 @@ function PlanGeneratorDialog({
                 </ul>
               </details>
             )}
-            <Button onClick={onConfirm} disabled={confirm.isPending || !draft.entries?.length}>
+            <Button
+              onClick={onConfirm}
+              loading={confirm.isPending}
+              disabled={pending || !draft.entries?.length || checked.size === 0}
+            >
               {confirm.isPending ? 'Đang xếp lịch...' : `Xác nhận xếp ${checked.size} ca`}
             </Button>
           </div>
@@ -380,6 +460,96 @@ function PlanGeneratorDialog({
       </div>
     </FormDialog>
   );
+}
+
+// ---------- Manual schedule editing ----------
+function ScheduleEditorDialog({ type, schedule, onClose }: {
+  type: 'CABIN' | 'DAT';
+  schedule: Schedule | 'new';
+  onClose: () => void;
+}) {
+  const editing = schedule === 'new' ? undefined : schedule;
+  const canManage = useScheduleManagement();
+  const permissions = useAuthStore((s) => s.permissions);
+  const canCourse = permissions.has('course:read');
+  const canInstructor = permissions.has('instructor:read');
+  const canVehicle = permissions.has('vehicle:read');
+  const courses = useListCourses({ per_page: 100 }, { query: { enabled: !editing && canCourse } });
+  const instructors = useListInstructors({ per_page: 100 }, { query: { enabled: canInstructor } });
+  const vehicles = useListVehicles({ per_page: 100 }, { query: { enabled: canVehicle } });
+  const create = useCreateSchedule();
+  const update = useUpdateSchedule();
+  const lock = useRef(false);
+  const pending = create.isPending || update.isPending;
+  const [form, setForm] = useState({
+    course_id: editing?.course_id ?? '',
+    instructor_id: editing?.instructor_id ?? '',
+    vehicle_id: editing?.vehicle_id ?? '',
+    start_at: localDateTime(editing?.start_at),
+    end_at: localDateTime(editing?.end_at),
+  });
+  const set = (key: keyof typeof form, value: string) => setForm((old) => ({ ...old, [key]: value }));
+  const invalid = !form.course_id || !form.start_at ||
+    (form.end_at !== '' && new Date(form.end_at) <= new Date(form.start_at));
+  async function submit() {
+    if (invalid || !canManage || pending || lock.current) return;
+    lock.current = true;
+    try {
+      const start_at = new Date(form.start_at).toISOString();
+      const end_at = form.end_at ? new Date(form.end_at).toISOString() : undefined;
+      if (editing?.id) {
+        await update.mutateAsync({ id: editing.id, data: {
+          start_at,
+          ...(end_at ? { end_at } : { clear_end_at: true }),
+          ...(canInstructor ? form.instructor_id ? { instructor_id: form.instructor_id } : { clear_instructor: true } : {}),
+          ...(canVehicle ? form.vehicle_id ? { vehicle_id: form.vehicle_id } : { clear_vehicle: true } : {}),
+        } });
+      } else {
+        await create.mutateAsync({ data: { schedule_type: type, course_id: form.course_id, start_at,
+          ...(end_at ? { end_at } : {}),
+          ...(canInstructor && form.instructor_id ? { instructor_id: form.instructor_id } : {}),
+          ...(canVehicle && form.vehicle_id ? { vehicle_id: form.vehicle_id } : {}),
+        } });
+      }
+      await queryClient.invalidateQueries({ queryKey: ['/api/v1/schedules'] });
+      if (editing?.id) await queryClient.invalidateQueries({ queryKey: [`/api/v1/schedules/${editing.id}`] });
+      toast.success(editing ? 'Đã cập nhật ca học' : 'Đã tạo ca học. Mở danh sách học viên để phân công.');
+      onClose();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      lock.current = false;
+    }
+  }
+  return <FormDialog open onOpenChange={(o) => !o && onClose()} pending={pending}
+    title={editing ? 'Chỉnh sửa ca học' : 'Tạo ca học thủ công'}
+    description="Lịch chỉ là kế hoạch; không tự động ghi nhận giờ học hoặc kết quả chính thức."
+    footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Quay lại</Button>
+      <Button loading={pending} disabled={invalid || !canManage} onClick={() => void submit()}>Lưu ca học</Button></>}>
+    <fieldset disabled={pending} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {!editing && <Field label="Khoá học" required><Select value={form.course_id} onChange={(e) => set('course_id', e.target.value)}>
+        <option value="">— Chọn khoá —</option>
+        {(courses.data?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+      </Select></Field>}
+      {canInstructor && <Field label="Giáo viên"><Select value={form.instructor_id} onChange={(e) => set('instructor_id', e.target.value)}>
+        <option value="">— Chưa phân công —</option>
+        {editing?.instructor_id && !instructors.data?.data?.some((i) => i.id === editing.instructor_id) &&
+          <option value={editing.instructor_id}>Giáo viên hiện tại</option>}
+        {(instructors.data?.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.code} · {i.full_name}</option>)}
+      </Select></Field>}
+      {canVehicle && <Field label="Xe"><Select value={form.vehicle_id} onChange={(e) => set('vehicle_id', e.target.value)}>
+        <option value="">— Chưa phân công —</option>
+        {editing?.vehicle_id && !vehicles.data?.data?.some((v) => v.id === editing.vehicle_id) &&
+          <option value={editing.vehicle_id}>Xe hiện tại</option>}
+        {(vehicles.data?.data ?? []).map((v) => <option key={v.id} value={v.id}>{v.plate_number}</option>)}
+      </Select></Field>}
+      <Field label="Bắt đầu" required><Input type="datetime-local" value={form.start_at} onChange={(e) => set('start_at', e.target.value)} /></Field>
+      <Field label="Kết thúc" error={form.end_at && form.start_at && new Date(form.end_at) <= new Date(form.start_at) ? 'Phải sau giờ bắt đầu' : undefined}>
+        <Input type="datetime-local" value={form.end_at} onChange={(e) => set('end_at', e.target.value)} />
+      </Field>
+    </fieldset>
+    {(courses.isError || instructors.isError || vehicles.isError) && <p role="alert" className="mt-2 text-sm text-destructive">{getErrorMessage(courses.error ?? instructors.error ?? vehicles.error)}</p>}
+  </FormDialog>;
 }
 
 // ---------- Participants dialog ----------
@@ -393,14 +563,32 @@ function ParticipantsDialog({
 }) {
   const id = schedule?.id ?? '';
   const detail = useGetSchedule(id, { query: { enabled: !!id } });
-  const enrollments = useListEnrollments(
-    { course_id: schedule?.course_id, per_page: 200 },
-    { query: { enabled: !!schedule?.course_id } },
-  );
-  const students = useListStudents(
-    { per_page: 500 },
-    { query: { enabled: !!schedule } },
-  );
+  const permissions = useAuthStore((s) => s.permissions);
+  const canManage = useScheduleManagement();
+  const canEnroll = permissions.has('enrollment:read');
+  const canStudent = permissions.has('student:read');
+  const canCourse = permissions.has('course:read');
+  const enrollments = useEnrollmentLookup({ course_id: schedule?.course_id }, !!schedule?.course_id && canEnroll);
+  const students = useStudentLookup({}, !!schedule && canStudent);
+  const course = useGetCourse(schedule?.course_id ?? '', { query: { enabled: !!schedule?.course_id && canManage && canCourse } });
+  const add = useAddScheduleParticipant();
+  const update = useUpdateScheduleParticipant();
+  const remove = useRemoveScheduleParticipant();
+  const lock = useRef(false);
+  const [newEnrollment, setNewEnrollment] = useState('');
+  const [removeFor, setRemoveFor] = useState<Participant | null>(null);
+  const pending = add.isPending || update.isPending || remove.isPending;
+  async function mutate(action: () => Promise<unknown>, message: string) {
+    if (!id || !canManage || pending || lock.current || detail.isError || detail.isPending) return;
+    lock.current = true;
+    try {
+      await action();
+      await queryClient.invalidateQueries({ queryKey: ['/api/v1/schedules'] });
+      await detail.refetch();
+      toast.success(message);
+    } catch (error) { toast.error(getErrorMessage(error)); }
+    finally { lock.current = false; }
+  }
   const codeOf = useMemo(() => {
     const stu = new Map<string, string>();
     for (const s of students.data?.data ?? [])
@@ -412,13 +600,44 @@ function ParticipantsDialog({
     return m;
   }, [enrollments.data, students.data]);
   const participants = detail.data?.data?.participants ?? schedule?.participants;
+  const eligible = (enrollments.data?.data ?? []).filter((e) =>
+    !participants?.some((p) => p.enrollment_id === e.id) &&
+    canAddParticipant(e, course.data?.data?.program_snapshot, schedule?.schedule_type === 'DAT' ? 'DAT' : 'CABIN'));
   return (
     <FormDialog
       open={!!schedule}
       onOpenChange={(o) => !o && onClose()}
       title="Học viên tham gia"
-      className="max-w-2xl"
+      pending={pending}
+      className="max-w-3xl"
     >
+      {(detail.isError || enrollments.isError || students.isError || course.isError) && (
+        <p role="alert" className="text-sm text-destructive">
+          {getErrorMessage(detail.error ?? enrollments.error ?? students.error ?? course.error)}
+        </p>
+      )}
+      {canManage && canEnroll && canCourse && !detail.isError && !detail.isPending && (
+        <div className="mb-4 flex flex-wrap items-end gap-2">
+          <div className="min-w-[200px] flex-1">
+            <Field label="Học viên đủ điều kiện">
+              <Select value={newEnrollment} disabled={pending || course.isPending || enrollments.isPending}
+                onChange={(e) => setNewEnrollment(e.target.value)}>
+                <option value="">— Chọn học viên —</option>
+                {eligible.map((e) => <option key={e.id} value={e.id}>{codeOf.get(e.id ?? '') ?? e.id}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <Button disabled={!eligible.some((e) => e.id === newEnrollment) || pending} loading={add.isPending}
+            onClick={() => void mutate(async () => {
+              if (!eligible.some((e) => e.id === newEnrollment)) return;
+              await add.mutateAsync({ id, data: { enrollment_id: newEnrollment } });
+              setNewEnrollment('');
+            }, 'Đã thêm học viên vào ca')}>
+            <Plus size={15} /> Thêm học viên
+          </Button>
+          <p className="w-full text-xs text-muted-foreground">Chỉ chọn học viên cùng khoá, đủ lý thuyết và còn thiếu chỉ số thực hành theo định mức đã lưu. Không tự cộng tiến độ.</p>
+        </div>
+      )}
       {detail.isPending ? (
         <Loading label="Đang tải danh sách..." />
       ) : (
@@ -428,6 +647,7 @@ function ParticipantsDialog({
               <th className="p-2">Học viên</th>
               <th className="p-2">Trạng thái</th>
               <th className="p-2">Kết quả ghi nhận</th>
+              {canManage && <th className="p-2">Thao tác</th>}
             </tr>
           </thead>
           <tbody>
@@ -435,21 +655,31 @@ function ParticipantsDialog({
               <tr key={p.id} className="border-b last:border-none">
                 <td className="p-2">{codeOf.get(p.enrollment_id ?? '') ?? p.enrollment_id}</td>
                 <td className="p-2">
-                  <StatusBadge
-                    label={PARTICIPANT_LABELS[p.status ?? ''] ?? p.status}
-                    tone={PARTICIPANT_TONES[p.status ?? ''] ?? 'muted'}
-                  />
+                  {canManage && p.id ? <Select aria-label={`Trạng thái ${codeOf.get(p.enrollment_id ?? '') ?? p.id}`}
+                    value={p.status ?? ''} disabled={pending || detail.isError}
+                    onChange={(e) => {
+                      const status = e.target.value as ParticipantStatus;
+                      if (status !== p.status && p.id && Object.hasOwn(PARTICIPANT_LABELS, status))
+                        void mutate(() => update.mutateAsync({ id, pid: p.id!, data: { status } }), 'Đã cập nhật trạng thái tham gia');
+                    }}>
+                    {!p.status && <option value="">— Chọn —</option>}
+                    {Object.entries(PARTICIPANT_LABELS).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                  </Select> : <StatusBadge label={PARTICIPANT_LABELS[p.status ?? ''] ?? p.status}
+                    tone={PARTICIPANT_TONES[p.status ?? ''] ?? 'muted'} />}
                 </td>
                 <td className="p-2 text-xs text-muted-foreground">
                   {p.result_meta && Object.keys(p.result_meta).length
                     ? JSON.stringify(p.result_meta)
                     : '—'}
                 </td>
+                {canManage && <td className="p-2">
+                  <Button variant="ghost" size="icon" className="ops-row-action" disabled={pending || !p.id || detail.isError} title="Gỡ học viên khỏi ca" aria-label="Gỡ học viên khỏi ca" onClick={() => setRemoveFor(p)}><Trash2 size={15} /></Button>
+                </td>}
               </tr>
             ))}
             {!participants?.length && (
               <tr>
-                <td colSpan={3} className="p-3 text-center text-muted-foreground">
+                <td colSpan={canManage ? 4 : 3} className="p-3 text-center text-muted-foreground">
                   Chưa có học viên nào trong ca này.
                 </td>
               </tr>
@@ -457,6 +687,14 @@ function ParticipantsDialog({
           </tbody>
         </table>
       )}
+      <ConfirmDialog open={!!removeFor} onOpenChange={(o) => !o && setRemoveFor(null)}
+        title="Gỡ học viên khỏi ca?" description="Chỉ gỡ phân công ca học; không xoá hồ sơ hoặc tự thay đổi kết quả đào tạo."
+        tone="destructive" confirmLabel="Gỡ học viên" pending={remove.isPending}
+        onConfirm={() => void mutate(async () => {
+          if (!removeFor?.id) return;
+          await remove.mutateAsync({ id, pid: removeFor.id });
+          setRemoveFor(null);
+        }, 'Đã gỡ học viên khỏi ca')} />
     </FormDialog>
   );
 }
@@ -465,18 +703,24 @@ function ParticipantsDialog({
 
 export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
   const title = type === 'CABIN' ? 'Lịch Cabin' : 'Lịch DAT';
+  const permissions = useAuthStore((s) => s.permissions);
+  const canManage = useScheduleManagement();
   const list = useServerList<Filters>({ perPage: 20 });
   const params = {
     page: list.page,
     per_page: list.perPage,
     ...(list.sort ? { sort: list.sort, order: list.order } : {}),
-    ...(list.filters as Record<string, unknown>),
+    course_id: list.filters.course_id,
+    instructor_id: list.filters.instructor_id,
+    vehicle_id: list.filters.vehicle_id,
+    ...scheduleDateRange(list.filters.from, list.filters.to),
     schedule_type: type as ListSchedulesScheduleType,
   };
   const query = useListSchedules(params);
   const del = useDeleteSchedule();
   const updateSched = useUpdateSchedule();
   const [viewing, setViewing] = useState<Schedule | null>(null);
+  const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Schedule | null>(null);
   const [editingMeta, setEditingMeta] = useState<Schedule | null>(null);
   const [machineNo, setMachineNo] = useState('');
@@ -484,9 +728,9 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
   const [genOpen, setGenOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const courses = useListCourses({ per_page: 100 });
-  const instructors = useListInstructors({ per_page: 100 });
-  const vehicles = useListVehicles({ per_page: 100 });
+  const courses = useListCourses({ per_page: 100 }, { query: { enabled: permissions.has('course:read') } });
+  const instructors = useListInstructors({ per_page: 100 }, { query: { enabled: permissions.has('instructor:read') } });
+  const vehicles = useListVehicles({ per_page: 100 }, { query: { enabled: permissions.has('vehicle:read') } });
   const courseName = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of courses.data?.data ?? []) if (c.id) m.set(c.id, c.code ?? c.id);
@@ -513,8 +757,7 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
         ...(list.filters.course_id ? { course_id: list.filters.course_id } : {}),
         ...(list.filters.instructor_id ? { instructor_id: list.filters.instructor_id } : {}),
         ...(list.filters.vehicle_id ? { vehicle_id: list.filters.vehicle_id } : {}),
-        ...(list.filters.from ? { from: list.filters.from } : {}),
-        ...(list.filters.to ? { to: list.filters.to } : {}),
+        ...scheduleDateRange(list.filters.from, list.filters.to),
       });
       const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -614,7 +857,7 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
     },
     {
       id: 'actions',
-      header: '',
+      header: 'Thao tác',
       cell: (s) => (
         <div className="flex justify-end gap-1">
           <Button
@@ -625,8 +868,8 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
           >
             <Copy size={15} />
           </Button>
-          {type === 'CABIN' && (
-            <Can permission="schedule:manage">
+          {type === 'CABIN' && canManage && (
+            <>
               <Button
                 variant="ghost"
                 title="Gán số máy Cabin & ca học"
@@ -640,16 +883,15 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
               >
                 <Settings2 size={15} />
               </Button>
-            </Can>
+            </>
           )}
           <Button variant="ghost" onClick={() => setViewing(s)} aria-label="Xem HV">
             <Eye size={15} />
           </Button>
-          <Can permission="schedule:manage">
-            <Button variant="ghost" onClick={() => setDeleting(s)} aria-label="Huỷ lịch">
-              <Trash2 size={15} />
-            </Button>
-          </Can>
+          {canManage && <>
+            <Button variant="ghost" size="icon" className="ops-row-action" onClick={() => setEditing(s)} title="Sửa lịch" aria-label="Sửa lịch"><Pencil size={15} /></Button>
+            <Button variant="ghost" size="icon" className="ops-row-action" onClick={() => setDeleting(s)} title="Huỷ lịch" aria-label="Huỷ lịch"><Trash2 size={15} /></Button>
+          </>}
         </div>
       ),
     },
@@ -681,8 +923,7 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
                     ? { instructor_id: list.filters.instructor_id }
                     : {}),
                   ...(list.filters.vehicle_id ? { vehicle_id: list.filters.vehicle_id } : {}),
-                  ...(list.filters.from ? { from: list.filters.from } : {}),
-                  ...(list.filters.to ? { to: list.filters.to } : {}),
+                  ...scheduleDateRange(list.filters.from, list.filters.to),
                   sort: 'start_at',
                 }),
               );
@@ -703,16 +944,17 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
             <Download size={15} />
             {exporting ? 'Đang xuất...' : 'Xuất CSV'}
           </Button>
-          <Can permission="schedule:manage">
+          {canManage && permissions.has('course:read') && <>
+            <Button variant="outline" onClick={() => setEditing('new')}><Plus size={15} /> Tạo ca học</Button>
             <Button onClick={() => setGenOpen(true)}>
               <Wand2 size={15} />
               Sinh lịch {type === 'CABIN' ? 'cabin' : 'DAT'}
             </Button>
-          </Can>
+          </>}
         </div>
       </header>
 
-      <div className={cn(panel, 'flex flex-wrap items-end gap-3')}>
+      <div className={cn(panel, 'grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-5')}>
         <Field label="Khoá học">
           <Select
             value={list.filters.course_id ?? ''}
@@ -753,17 +995,17 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
           </Select>
         </Field>
         <Field label="Từ ngày">
-          <Input
-            type="date"
+          <CalendarDatePicker
+            aria-label="Từ ngày"
             value={list.filters.from ?? ''}
-            onChange={(e) => list.setFilter('from', e.target.value || undefined)}
+            onValueChange={(v) => list.setFilter('from', v || undefined)}
           />
         </Field>
         <Field label="Đến ngày">
-          <Input
-            type="date"
+          <CalendarDatePicker
+            aria-label="Đến ngày"
             value={list.filters.to ?? ''}
-            onChange={(e) => list.setFilter('to', e.target.value || undefined)}
+            onValueChange={(v) => list.setFilter('to', v || undefined)}
           />
         </Field>
       </div>
@@ -779,6 +1021,9 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
         onRetry={() => query.refetch()}
         searchInput={list.searchInput}
         onSearchInput={list.setSearchInput}
+        searchPlaceholder="Lọc theo các điều kiện phía trên"
+        preferenceKey={`schedules-${type.toLowerCase()}`}
+        filterKey={JSON.stringify(list.filters)}
         hideSearch
         sort={list.sort}
         order={list.order}
@@ -789,9 +1034,10 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
         onPerPage={list.setPageSize}
       />
 
-      <PlanGeneratorDialog type={type} open={genOpen} onOpenChange={setGenOpen} />
-      <ParticipantsDialog schedule={viewing} onClose={() => setViewing(null)} />
-      {editingMeta && (
+      {genOpen && canManage && <PlanGeneratorDialog type={type} open onOpenChange={setGenOpen} />}
+      {viewing && <ParticipantsDialog key={viewing.id} schedule={viewing} onClose={() => setViewing(null)} />}
+      {editing && canManage && <ScheduleEditorDialog type={type} schedule={editing} onClose={() => setEditing(null)} />}
+      {editingMeta && canManage && (
         <FormDialog
           open={!!editingMeta}
           onOpenChange={(o) => !o && setEditingMeta(null)}
@@ -848,6 +1094,8 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
         </FormDialog>
       )}
       <ConfirmDialog
+        confirmLabel="Hủy lịch"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title="Huỷ lịch?"

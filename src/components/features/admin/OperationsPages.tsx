@@ -91,6 +91,7 @@ function TransitionDialog({
     <FormDialog
       open={!!vehicle}
       onOpenChange={(open) => !open && onClose()}
+      pending={pending}
       title={`Chuyển bước xét xe — ${vehicle?.plate_number ?? ''}`}
       description="Mọi thay đổi trạng thái xét xe đều được lưu vào nhật ký hoạt động."
     >
@@ -121,10 +122,15 @@ function TransitionDialog({
           />
         </Field>
         <div className="ops-dialog-actions">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button onClick={() => void submit()} disabled={pending || step === ''}>
+          <Button
+            variant="warning"
+            onClick={() => void submit()}
+            loading={pending}
+            disabled={step === ''}
+          >
             {pending ? 'Đang chuyển...' : 'Chuyển bước'}
           </Button>
         </div>
@@ -191,10 +197,10 @@ export function InspectionsPage() {
       },
       {
         id: 'act',
-        header: '',
+        header: 'Thao tác',
         cell: (v) => (
           <Can permission="vehicle:inspect">
-            <Button variant="outline" onClick={() => setTransition(v)}>
+            <Button variant="outline" size="sm" onClick={() => setTransition(v)}>
               <ClipboardCheck size={14} /> Chuyển bước
             </Button>
           </Can>
@@ -411,18 +417,26 @@ function C08ImportCard() {
   const preview = usePreviewC08Import();
   const confirm = useConfirmC08Import();
   const report = preview.data?.data ?? null;
+  const busy = useRef(false);
+  const importing = preview.isPending || confirm.isPending;
 
   const onPreview = async () => {
-    if (!file) return;
+    if (!file || importing || busy.current) return;
+    busy.current = true;
+    preview.reset();
+    setConfirmed(false);
     try {
       await preview.mutateAsync({ data: { file } });
       setConfirmed(false);
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      busy.current = false;
     }
   };
   const onConfirm = async () => {
-    if (!file) return;
+    if (!file || !report || confirmed || importing || busy.current) return;
+    busy.current = true;
     try {
       const resp = await confirm.mutateAsync({ data: { file } });
       const r = resp.data;
@@ -433,6 +447,8 @@ function C08ImportCard() {
       void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -449,21 +465,33 @@ function C08ImportCard() {
           type="file"
           accept=".xlsx"
           className="hidden"
+          disabled={importing}
           onChange={(e) => {
+            if (busy.current) return;
+            preview.reset();
             setFile(e.target.files?.[0] ?? null);
             setConfirmed(false);
           }}
         />
-        <Button variant="outline" onClick={() => fileRef.current?.click()}>
+        <Button
+          variant={file ? 'outline' : 'default'}
+          disabled={importing}
+          onClick={() => fileRef.current?.click()}
+        >
           <Upload size={15} />
-          {file ? file.name : 'Chọn file'}
+          {file ? file.name : 'Chọn tệp'}
         </Button>
-        <Button onClick={onPreview} disabled={!file || preview.isPending}>
-          {preview.isPending ? 'Đang kiểm...' : 'Xem trước'}
+        <Button
+          variant={file && (!report || confirmed) ? 'default' : 'outline'}
+          onClick={onPreview}
+          loading={preview.isPending}
+          disabled={!file || importing}
+        >
+          {preview.isPending ? 'Đang kiểm...' : 'Kiểm tra tệp'}
         </Button>
         {report && !confirmed && (
-          <Button variant="outline" onClick={onConfirm} disabled={confirm.isPending}>
-            {confirm.isPending ? 'Đang ghi...' : 'Xác nhận ghi'}
+          <Button onClick={onConfirm} loading={confirm.isPending} disabled={importing}>
+            {confirm.isPending ? 'Đang ghi...' : 'Nhập dữ liệu'}
           </Button>
         )}
       </div>
@@ -537,9 +565,9 @@ export function ViolationsPage() {
       },
       {
         id: 'act',
-        header: '',
+        header: 'Thao tác',
         cell: (s) => (
-          <Button variant="outline" onClick={() => setDetailId(s.id ?? '')}>
+          <Button variant="outline" size="sm" onClick={() => setDetailId(s.id ?? '')}>
             <Eye size={14} /> Chi tiết
           </Button>
         ),
@@ -684,9 +712,9 @@ export function AuditLogPage() {
       },
       {
         id: 'act',
-        header: '',
+        header: 'Thao tác',
         cell: (a) => (
-          <Button variant="outline" onClick={() => setDetail(a)}>
+          <Button variant="outline" size="sm" onClick={() => setDetail(a)}>
             <Search size={14} /> Payload
           </Button>
         ),
@@ -740,7 +768,7 @@ export function AuditLogPage() {
             <Input
               aria-label="Từ ngày"
               type="date"
-              className="w-36"
+              className="w-full sm:w-40"
               value={list.filters.from ?? ''}
               onChange={(e) =>
                 list.setFilter('from', e.target.value || undefined)
@@ -749,7 +777,7 @@ export function AuditLogPage() {
             <Input
               aria-label="Đến ngày"
               type="date"
-              className="w-36"
+              className="w-full sm:w-40"
               value={list.filters.to ?? ''}
               onChange={(e) =>
                 list.setFilter('to', e.target.value || undefined)

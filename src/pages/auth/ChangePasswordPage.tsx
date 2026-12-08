@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, KeyRound, LogOut } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -78,7 +78,7 @@ export default function ChangePasswordPage() {
     placeholder: string,
   ) => (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}
       </label>
       <div className="relative">
@@ -94,7 +94,7 @@ export default function ChangePasswordPage() {
         />
         <button
           type="button"
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground"
           aria-label={show[id] ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           aria-pressed={!!show[id]}
           onClick={() => setShow((v) => ({ ...v, [id]: !v[id] }))}
@@ -116,17 +116,27 @@ export default function ChangePasswordPage() {
         <div className="ops-login-wordmark">
           <img src={appConfig.logoUrl} alt="" width={48} height={48} />
           <span>
-            DTLX360<small>QUẢN LÝ ĐÀO TẠO</small>
+            DTLX360<small>SECURITY GATEWAY</small>
           </span>
         </div>
         <div className="ops-login-brand-copy">
           <span className="ops-login-gold-line" />
           <h2>
-            Bảo mật tài khoản.
+            Bảo mật danh tính.
             <br />
-            <em>Đổi mật khẩu.</em>
+            <em>Kích hoạt phiên điều hành.</em>
           </h2>
-          <p>Trung tâm yêu cầu đổi mật khẩu trước khi sử dụng hệ thống.</p>
+          <p>
+            Thiết lập mật khẩu riêng biệt giúp bảo vệ dữ liệu hồ sơ học viên, tài chính và nhật ký
+            kiểm toán của trung tâm.
+          </p>
+        </div>
+        <div className="ops-login-foot">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck size={14} className="text-[#c8f09c]" />
+            MÃ HOÁ PHIÊN XÁC THỰC
+          </span>
+          <span>DTLX360 · SECURITY</span>
         </div>
       </aside>
       <section className="ops-login-content">
@@ -135,11 +145,11 @@ export default function ChangePasswordPage() {
             <div className="ops-login-lock">
               <KeyRound size={23} />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">Đổi mật khẩu</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight">Thiết lập mật khẩu mới</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {mustChange
-                ? 'Tài khoản yêu cầu đổi mật khẩu trước khi vào màn hình quản trị.'
-                : 'Đặt mật khẩu mới cho tài khoản của bạn.'}
+                ? 'Tài khoản yêu cầu cập nhật mật khẩu lần đầu trước khi truy cập bàn điều hành.'
+                : 'Đặt mật khẩu mới cho tài khoản quản trị của bạn.'}
             </p>
           </div>
           <form className="space-y-5" onSubmit={onSubmit}>
@@ -157,12 +167,19 @@ export default function ChangePasswordPage() {
               'Nhập lại mật khẩu mới',
             )}
             {mutation.isError && (
-              <p role="alert" className="text-sm text-destructive">
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-destructive"
+              >
                 {errorMessage(mutation.error)}
               </p>
             )}
-            <Button type="submit" className="w-full min-h-11" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu'}
+            <Button
+              type="submit"
+              className="w-full min-h-11 font-bold"
+              disabled={mutation.isPending}
+            >
+              {mutation.isPending ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
             </Button>
             <Button
               type="button"
@@ -173,7 +190,7 @@ export default function ChangePasswordPage() {
               <LogOut size={16} /> Đăng xuất
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Sau khi đổi thành công, bạn sẽ đăng nhập lại bằng mật khẩu mới.
+              Sau khi đổi thành công, hệ thống sẽ chuyển về màn hình đăng nhập với mật khẩu mới.
             </p>
           </form>
         </div>

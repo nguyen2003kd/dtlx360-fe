@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Info } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarDays, Download, Info, Wallet, Workflow } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
@@ -8,7 +8,7 @@ import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable'
 import { FormDialog } from '@/components/shared/FormDialog';
 import { Loading } from '@/components/shared/Feedback';
 import { useServerList } from '@/hooks/use-server-list';
-import { hasPermission } from '@/auth/permissions';
+import { canAccessUserPage, hasPermission } from '@/auth/permissions';
 import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
@@ -20,6 +20,7 @@ import {
   useConfirmYardRemittance,
   useListFinancialAlerts,
   useListTransactions,
+  useGetTransaction,
   useReconcileFinance,
   useRejectYardRemittance,
 } from '@/api/endpoints/finance/finance';
@@ -32,7 +33,10 @@ import type {
   FinancialTransaction,
   ReconcileLeg,
 } from '@/api/models';
-import { StatusBadge } from './common';
+import { DetailRow, StatusBadge } from './common';
+import { MetricCard as StatCard } from './MetricCard';
+import { PipelineOverview } from './PipelineOverview';
+import { WORKFLOW_STEP_LABELS } from '@/lib/workflow-steps';
 import { fmtDate, fmtDateTime, fmtInlineMoney, fmtMoney, PAYMENT_METHODS } from './format';
 import { downloadCsv } from './download';
 
@@ -115,16 +119,6 @@ const LEG_LABELS: Record<string, string> = {
   other_out: 'Chi khác',
 };
 
-function StatCard({ label, value, hint, warn }: { label: string; value: React.ReactNode; hint?: string; warn?: boolean }) {
-  return (
-    <div className={`rounded-md border p-3 ${warn ? 'border-amber-300 bg-amber-50' : ''}`}>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
 function DashFilterBar({
   filter,
   setFilter,
@@ -135,11 +129,10 @@ function DashFilterBar({
   const courses = useListCourses({ per_page: 100 });
   const instructors = useListInstructors({ per_page: 100 });
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Field label="Từ ngày">
         <Input
           type="date"
-          className="w-40"
           value={filter.from ?? ''}
           onChange={(e) => setFilter('from', e.target.value || undefined)}
         />
@@ -147,7 +140,6 @@ function DashFilterBar({
       <Field label="Đến ngày">
         <Input
           type="date"
-          className="w-40"
           value={filter.to ?? ''}
           onChange={(e) => setFilter('to', e.target.value || undefined)}
         />
@@ -214,17 +206,44 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
     );
 
   return (
-    <div className="space-y-4">
-      <div className={panel}>
-        <h2 className="mb-3 text-lg font-semibold">Bộ lọc dashboard</h2>
+    <div className="space-y-5">
+      <header className="ops-command-hero">
+        <div>
+          <span className="ops-command-hero-eyebrow">
+            <i /> BÀN ĐIỀU HÀNH TÀI CHÍNH
+          </span>
+          <h1>Tổng quan tài chính</h1>
+          <p>Thực thu, thực chi, công nợ đa tầng và tình hình điều hành ngân quỹ theo kỳ.</p>
+        </div>
+        <div className="ops-command-hero-actions">
+          <span className="ops-date">
+            <CalendarDays size={15} />
+            {new Date().toLocaleDateString('vi-VN')}
+          </span>
+        </div>
+      </header>
+      <div className="ops-dashboard-section">
+        <h2>Bộ lọc báo cáo</h2>
         <DashFilterBar filter={filter} setFilter={setFilter} />
       </div>
 
-      <div className={panel}>
-        <h2 className="mb-3 text-lg font-semibold">Tài chính</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard label="Tổng thực thu" value={fmtMoney(s?.total_in)} />
-          <StatCard label="Tổng thực chi" value={fmtMoney(s?.total_out)} />
+      <div className="ops-dashboard-section">
+        <h2>Dòng tiền thực tế</h2>
+        <div className="ops-finance-focus">
+          <StatCard
+            className="ops-metric-featured"
+            label="Tổng thực thu"
+            value={fmtMoney(s?.total_in)}
+            hint="Khoản tiền đã thực nhận"
+          />
+          <StatCard
+            label="Tổng thực chi"
+            value={fmtMoney(s?.total_out)}
+            hint="Khoản tiền đã thực chi"
+          />
+        </div>
+        <h3 className="ops-dashboard-subheading">Công nợ và nghĩa vụ thanh toán</h3>
+        <div className="ops-metric-grid">
           <StatCard label="Phải chi (đã ghi HĐ)" value={fmtMoney(s?.invoice_expected)} />
           <StatCard
             label="Đã duyệt chưa chi"
@@ -258,7 +277,8 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
             hint={`${s?.submission_count ?? 0} phiếu`}
           />
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <h3 className="ops-dashboard-subheading">Thu hộ và nộp hộ – tập sân</h3>
+        <div className="ops-metric-grid">
           <StatCard label="Tập sân — phải thu" value={fmtMoney(s?.yard_expected)} />
           <StatCard label="GV đã thu hộ" value={fmtMoney(s?.yard_collected)} hint="chưa phải thực thu" />
           <StatCard label="GV đã nộp TT" value={fmtMoney(s?.yard_remitted)} hint="thực thu (đã xác nhận)" />
@@ -325,13 +345,28 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
         )}
       </div>
 
-      <div className={panel}>
-        <h2 className="mb-3 text-lg font-semibold">Điều hành</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard label="Khóa học đang mở" value={t?.courses_active ?? '—'} hint={`tổng ${t?.courses_total ?? 0}`} />
-          <StatCard label="Học viên" value={t?.students_total ?? '—'} hint={`${t?.enrollments_total ?? 0} lượt ghi danh`} />
-          <StatCard label="Nhà đầu tư" value={r?.investors_total ?? '—'} hint={`${r?.investors_active ?? 0} đang hợp tác`} />
-          <StatCard label="Xe / Giáo viên" value={`${r?.vehicles_total ?? '—'} / ${r?.instructors_total ?? '—'}`} />
+      <div className="ops-dashboard-section">
+        <h2>Điều hành</h2>
+        <div className="ops-metric-grid">
+          <StatCard
+            label="Khóa học đang mở"
+            value={t?.courses_active ?? '—'}
+            hint={`tổng ${t?.courses_total ?? 0}`}
+          />
+          <StatCard
+            label="Học viên"
+            value={t?.students_total ?? '—'}
+            hint={`${t?.enrollments_total ?? 0} lượt ghi danh`}
+          />
+          <StatCard
+            label="Nhà đầu tư"
+            value={r?.investors_total ?? '—'}
+            hint={`${r?.investors_active ?? 0} đang hợp tác`}
+          />
+          <StatCard
+            label="Xe / Giáo viên"
+            value={`${r?.vehicles_total ?? '—'} / ${r?.instructors_total ?? '—'}`}
+          />
           <StatCard label="Kỳ sát hạch" value={e?.official_sessions ?? '—'} />
           <StatCard label="Lượt thi" value={e?.attempts ?? '—'} hint={`${e?.unique_students ?? 0} thí sinh`} />
           <StatCard label="Đạt / Trượt" value={`${e?.pass ?? 0} / ${e?.fail ?? 0}`} hint="theo lượt thi" />
@@ -389,11 +424,15 @@ export function TransactionsPage() {
   // (PRACTICE_FEE approval_status=PENDING → thực thu). GV khai
   // báo KHÔNG phải bằng chứng thực nhận.
   const perms = useAuthStore((s) => s.permissions);
-  const isTeacher = useAuthStore((s) => s.user?.role === 'TEACHER');
-  const canConfirm = hasPermission(perms, 'finance:write') && !isTeacher;
+  const actorRole = useAuthStore((s) => s.user?.role);
+  const canConfirm = hasPermission(perms, 'finance:write') &&
+    !!actorRole && !['INVESTOR', 'TEACHER', 'STUDENT', 'OWNER'].includes(actorRole);
   const confirmRemit = useConfirmYardRemittance();
   const rejectRemit = useRejectYardRemittance();
   const [rejecting, setRejecting] = useState<FinancialTransaction | null>(null);
+  const [viewingId, setViewingId] = useState('');
+  const txDetail = useGetTransaction(viewingId, { query: { enabled: !!viewingId } });
+  const tx = txDetail.data?.data;
   const [rejectReason, setRejectReason] = useState('');
   const invalidate = () => {
     void query.refetch();
@@ -482,17 +521,18 @@ export function TransactionsPage() {
         return <span className="whitespace-nowrap">{TX_REF_TYPES[key] ?? (key || '—')}</span>;
       },
     },
+    { id: 'actions', header: 'Thao tác', cell: (r) => <Button variant="outline" size="sm" disabled={!r.id} onClick={() => setViewingId(r.id ?? '')}>Xem chi tiết</Button> },
     ...(canConfirm
       ? [
           {
             id: 'act',
-            header: '',
+            header: 'Xác nhận nộp',
             cell: (r: FinancialTransaction) =>
               isPendingRemit(r) ? (
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   <Button
                     variant="outline"
-                   
+                    size="sm"
                     disabled={confirmRemit.isPending}
                     onClick={() => void onConfirm(r)}
                   >
@@ -500,7 +540,7 @@ export function TransactionsPage() {
                   </Button>
                   <Button
                     variant="outline"
-                   
+                    size="sm"
                     onClick={() => {
                       setRejecting(r);
                       setRejectReason('');
@@ -620,6 +660,20 @@ export function TransactionsPage() {
         perPage={list.perPage}
         onPerPage={list.setPageSize}
       />
+      <FormDialog open={!!viewingId} onOpenChange={(o) => !o && setViewingId('')} title="Chi tiết giao dịch">
+        {txDetail.isPending ? <Loading label="Đang tải giao dịch..." /> : txDetail.isError || !tx ? (
+          <p role="alert" className="text-sm text-destructive">{getErrorMessage(txDetail.error ?? new Error('Không có dữ liệu giao dịch.'))}</p>
+        ) : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <DetailRow label="Loại">{TX_TYPES[tx.tx_type ?? ''] ?? tx.tx_type}</DetailRow>
+          <DetailRow label="Chiều">{tx.direction === 'IN' ? 'Thu' : 'Chi'}</DetailRow>
+          <DetailRow label="Số tiền">{fmtMoney(tx.amount)}</DetailRow>
+          <DetailRow label="Phương thức">{PAYMENT_METHODS[tx.payment_method ?? ''] ?? tx.payment_method ?? '—'}</DetailRow>
+          <DetailRow label="Người nộp/chi">{tx.paid_by ?? '—'}</DetailRow>
+          <DetailRow label="Trạng thái duyệt">{tx.approval_status ?? '—'}</DetailRow>
+          <DetailRow label="Nguồn phát sinh">{tx.ref_type ?? '—'}</DetailRow>
+          <DetailRow label="Thời điểm">{fmtDateTime(tx.created_at)}</DetailRow>
+        </div>}
+      </FormDialog>
       <FormDialog
         open={!!rejecting}
         onOpenChange={(o) => !o && setRejecting(null)}
@@ -920,6 +974,7 @@ interface AnyDashboard {
 /** Trang Tổng quan — aggregate qua dashboard endpoints, không tải
  * dữ liệu thô về tính; lỗi API → panel lỗi, không số liệu giả. */
 export function OverviewPage({ path }: { path: (p: string) => string }) {
+  const user = useAuthStore((s) => s.user);
   const query = useDashboardMe();
   const d = (query.data?.data ?? {}) as AnyDashboard;
   if (query.isPending) return <Loading />;
@@ -935,13 +990,29 @@ export function OverviewPage({ path }: { path: (p: string) => string }) {
   const res = d.resources;
   const t = d.training;
   return (
-    <div className="space-y-4">
-      <div className={panel}>
-        <h2 className="mb-3 text-lg font-semibold">Tổng quan điều hành</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="space-y-5">
+      <header className="ops-command-hero">
+        <div>
+          <span className="ops-command-hero-eyebrow">
+            <i /> BÀN ĐIỀU HÀNH TRUNG TÂM
+          </span>
+          <h1>Tổng quan điều hành</h1>
+          <p>Theo dõi thời gian thực nguồn lực, hồ sơ học viên và tình hình đào tạo của trung tâm.</p>
+        </div>
+        <div className="ops-command-hero-actions">
+          <span className="ops-date">
+            <CalendarDays size={15} />
+            {new Date().toLocaleDateString('vi-VN')}
+          </span>
+        </div>
+      </header>
+      <div className="ops-dashboard-section">
+        <h2>Nguồn lực và hoạt động</h2>
+        <div className="ops-metric-grid">
           {res && (
             <>
               <StatCard
+                className="ops-metric-featured"
                 label="Nhà đầu tư"
                 value={res.investors_total ?? '—'}
                 hint={`${res.investors_active ?? 0} đang hợp tác`}
@@ -1016,35 +1087,30 @@ export function OverviewPage({ path }: { path: (p: string) => string }) {
             />
           )}
         </div>
-        {t?.by_workflow_step && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            Ghi danh theo bước quy trình:{' '}
-            {Object.entries(t.by_workflow_step)
-              .sort(([a], [b]) => Number(a) - Number(b))
-              .map(([k, v]) => `B${k}: ${v}`)
-              .join(' · ')}
-          </p>
-        )}
-        {d.by_workflow_step && !t && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            HV theo bước:{' '}
-            {Object.entries(d.by_workflow_step)
-              .sort(([a], [b]) => Number(a) - Number(b))
-              .map(([k, v]) => `B${k}: ${v}`)
-              .join(' · ')}
-          </p>
-        )}
       </div>
-      <div className="flex flex-wrap gap-3 text-sm">
-        <Link className="text-primary underline" to={path('alerts')}>
+      {(t?.by_workflow_step || d.by_workflow_step) && (
+        <PipelineOverview
+          title="Tiến độ ghi danh theo 9 bước quy trình"
+          labels={WORKFLOW_STEP_LABELS}
+          counts={t?.by_workflow_step ?? d.by_workflow_step}
+        />
+      )}
+      <div className="ops-quick-pills">
+        {canAccessUserPage(user, 'alerts') && <Link className="ops-quick-pill" to={path('alerts')}>
+          <AlertTriangle size={16} />
           Cảnh báo hồ sơ
-        </Link>
-        <Link className="text-primary underline" to={path('finance')}>
+          <ArrowRight size={14} className="opacity-60" />
+        </Link>}
+        {canAccessUserPage(user, 'finance') && <Link className="ops-quick-pill" to={path('finance')}>
+          <Wallet size={16} />
           Tổng quan tài chính
-        </Link>
-        <Link className="text-primary underline" to={path('workflow')}>
+          <ArrowRight size={14} className="opacity-60" />
+        </Link>}
+        {canAccessUserPage(user, 'workflow') && <Link className="ops-quick-pill" to={path('workflow')}>
+          <Workflow size={16} />
           Quy trình khoá học
-        </Link>
+          <ArrowRight size={14} className="opacity-60" />
+        </Link>}
       </div>
     </div>
   );

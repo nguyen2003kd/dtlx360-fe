@@ -1,4 +1,5 @@
 import { UserRole } from '@/api/models';
+import { HTML_PAGES, htmlMenuForRole, type HtmlPage } from '@/configs/html-fidelity';
 
 /**
  * UI-only mirror of the backend baseline matrix
@@ -368,4 +369,73 @@ export const PAGE_ROLE_EXCLUDE: Record<string, readonly string[]> = {
 export function canAccessPage(perms: ReadonlySet<string>, page: string): boolean {
   const required = PAGE_PERMISSIONS[page];
   return !required || hasAnyPermission(perms, required);
+}
+
+/**
+ * Live admin navigation is narrower than the raw API permission set.
+ * HTML V4 is the main menu; these explicit A06 extensions preserve existing
+ * business functions without advertising all permission-compatible pages.
+ * Never map the proposed governance roles to OWNER.
+ */
+export const ROLE_ADDITIONAL_PAGES: Readonly<Record<UserRole, readonly string[]>> = {
+  SYSTEM_ADMIN: ['regulations', 'quality', 'expenses'],
+  OWNER: ['my-center', 'allocation', 'finance', 'alerts', 'quality', 'regulations', 'expenses', 'transactions', 'reconcile', 'submissions', 'yard-bookings', 'finance-alerts', 'vouchers', 'payroll', 'budgets', 'finance-reports'],
+  DIRECTOR: ['accounts', 'settings', 'quality', 'evaluations'],
+  TRAINING_DIRECTOR: ['accounts', 'settings', 'quality', 'evaluations'],
+  DOCUMENT_STAFF: ['evaluations'],
+  ACCOUNTANT: ['report2', 'regulations', 'documents'],
+  ADMIN_STAFF: ['regulations', 'documents'],
+  TECHNICIAN: ['regulations', 'expenses', 'documents'],
+  TEACHER_LEADER: ['quality', 'regulations'],
+  INVESTOR: ['regulations'],
+  TEACHER: [],
+  STUDENT: [],
+};
+
+export type AdminRoleUser = {
+  role?: string;
+  linked_entity_id?: string | null;
+  extra_permissions?: readonly string[];
+};
+
+export function canAccessUserPage(user: AdminRoleUser | null | undefined, page: string): boolean {
+  const role = user?.role;
+  if (!role || !Object.hasOwn(ROLE_PERMISSIONS, role)) return false;
+  const scoped = ['INVESTOR', 'TEACHER', 'STUDENT'].includes(role);
+  if (scoped && !user?.linked_entity_id) return false;
+  if (page === 'workspace') return true;
+  const menu = htmlMenuForRole(role) ?? [];
+  const primary = menu.some((id) => (HTML_PAGES[id].routes as readonly string[]).includes(page));
+  if (!primary && !ROLE_ADDITIONAL_PAGES[role as UserRole].includes(page)) return false;
+  if (!Object.hasOwn(PAGE_PERMISSIONS, page) && page !== 'overview') return false;
+  const perms = resolvePermissions(role as UserRole, user?.extra_permissions);
+  return canAccessPage(perms, page) &&
+    !(role === 'OWNER' && aggregateBlockedFor(perms, page)) &&
+    !PAGE_ROLE_EXCLUDE[page]?.includes(role);
+}
+
+/** No API is mounted for these role-specific unavailable modules. */
+export function unavailableHtmlPage(user: AdminRoleUser | null | undefined, page: string): HtmlPage | undefined {
+  if (!page.startsWith('pending-') || !canAccessUserPage(user, 'workspace')) return undefined;
+  const id = (htmlMenuForRole(user?.role) ?? []).find((key) => 'pending-' + key === page);
+  if (!id) return undefined;
+  return (HTML_PAGES[id].routes as readonly string[]).some((route) => canAccessUserPage(user, route)) ? undefined : id;
+}
+
+export function defaultAdminPage(role?: string | null): string {
+  const homes: Readonly<Record<UserRole, string>> = {
+    SYSTEM_ADMIN: 'settings',
+    OWNER: 'my-center',
+    DIRECTOR: 'overview',
+    TRAINING_DIRECTOR: 'overview',
+    DOCUMENT_STAFF: 'workflow',
+    ACCOUNTANT: 'finance',
+    ADMIN_STAFF: 'alerts',
+    TECHNICIAN: 'inspections',
+    TEACHER_LEADER: 'teachers',
+    INVESTOR: 'my-group',
+    TEACHER: 'my-teaching',
+    STUDENT: 'my-learning',
+  };
+  return role && Object.hasOwn(homes, role) ? homes[role as UserRole] : 'overview';
 }
