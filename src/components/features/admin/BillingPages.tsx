@@ -28,6 +28,7 @@ import {
   useRejectInvoice,
   usePayInvoice,
   usePaySubmission,
+  useRefundSubmission,
   useGetSubmission,
   useGetInvoice,
   useGetYardBooking,
@@ -62,7 +63,6 @@ import type {
   YardBookingView,
   YardParticipantView,
 } from '@/api/models';
-import { useRefundSubmission } from '@/api/v4-extensions';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS } from './format';
 import { escapeHtml, printPages } from '@/lib/print';
@@ -126,20 +126,9 @@ function submissionBadge(s?: string) {
   const meta = (s && SUBMISSION_STATUS[s]) || { label: s || '—', tone: 'muted' as const };
   return <StatusBadge label={meta.label} tone={meta.tone} />;
 }
-type SubmissionExt = SubmissionView & {
-  overpaid_amount?: number;
-  refunded_amount?: number;
-};
-type RefundEntryView = {
-  amount?: number;
-  payment_method?: string;
-  paid_by?: string;
-  reference?: string;
-  paid_at?: string;
-  note?: string;
-};
+type SubmissionExt = SubmissionView;
 const detailsOf = (v: { details?: Record<string, unknown> }) =>
-  (v.details ?? {}) as SubmissionDetails & VehicleInvoiceDetails & { refunds?: RefundEntryView[] };
+  (v.details ?? {}) as SubmissionDetails & VehicleInvoiceDetails;
 
 /** Form ghi nhận tiền — dùng chung cho phiếu nộp, thực chi hóa đơn,
  * thu hộ/nộp TT tập sân. reference = idempotency key. */
@@ -158,18 +147,10 @@ export function PaymentFormDialog({
   hint?: string;
   showAllowOverpay?: boolean;
   defaultAmount?: number;
-  onSubmit: (v: {
-    amount: number;
-    payment_method?: string;
-    paid_by?: string;
-    reference?: string;
-    paid_at?: string;
-    note?: string;
-    allow_overpay?: boolean;
-  }) => Promise<void>;
+  onSubmit: (v: PaymentRequest) => Promise<void>;
 }) {
   const [amount, setAmount] = useState(defaultAmount ? String(defaultAmount) : '');
-  const [method, setMethod] = useState('CASH');
+  const [method, setMethod] = useState<NonNullable<PaymentRequest['payment_method']>>('CASH');
   const [paidBy, setPaidBy] = useState('');
   const [reference, setReference] = useState('');
   const [paidAt, setPaidAt] = useState('');
@@ -219,7 +200,7 @@ export function PaymentFormDialog({
           />
         </Field>
         <Field label="Phương thức">
-          <Select value={method} onChange={(e) => setMethod(e.target.value)}>
+          <Select value={method} onChange={(e) => setMethod(e.target.value as NonNullable<PaymentRequest['payment_method']>)}>
             {Object.entries(PAYMENT_METHODS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -1068,10 +1049,7 @@ export function SubmissionsPage() {
             if (!paying?.id) return;
             await pay.mutateAsync({
               id: paying.id,
-              data: {
-                ...v,
-                payment_method: v.payment_method as 'CASH',
-              } as PaymentRequest,
+              data: v,
             });
             toast.success('Đã ghi nhận thanh toán');
             void queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey() });
@@ -1734,7 +1712,7 @@ export function InvoicesPage() {
           if (!paying?.id) return;
           await pay.mutateAsync({
             id: paying.id,
-            data: { ...v, payment_method: v.payment_method as 'CASH' },
+            data: v,
           });
           toast.success('Đã ghi thực chi');
           void queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
@@ -2173,7 +2151,7 @@ export function YardDetailDialog({ booking, onClose }: { booking: YardBookingVie
           const mut = payingPart.mode === 'collect' ? collect : remit;
           await mut.mutateAsync({
             id: payingPart.p.participant_id,
-            data: { ...v, payment_method: v.payment_method as 'CASH' },
+            data: v,
           });
           toast.success(
             payingPart.mode === 'collect'

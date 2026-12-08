@@ -52,7 +52,7 @@ import {
 import { useListQuotaAllocations } from '@/api/endpoints/quota/quota';
 import { certPreview } from '@/api/endpoints/report2/report2';
 import { downloadStudentCardPng, printPages, studentCardPageHtml } from '@/lib/print';
-import type { GplxIssuanceInfo } from '@/api/v4-extensions';
+import type { GplxIssuanceInfo } from '@/api/models';
 import { prepareDocumentFile, validateUploadFile } from './upload';
 import { YardDetailDialog } from './BillingPages';
 import { hasPermission } from '@/auth/permissions';

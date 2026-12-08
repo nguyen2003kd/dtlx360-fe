@@ -30,12 +30,10 @@ import {
   downloadEnrollmentDossier,
   useGetEnrollmentDossierStatus,
   useListEnrollments,
-} from '@/api/endpoints/enrollments/enrollments';
-import {
-  downloadCourseDossiersZip,
   useUpdateEnrollmentGplx,
-  type GplxIssuanceInfo,
-} from '@/api/v4-extensions';
+} from '@/api/endpoints/enrollments/enrollments';
+import { downloadCourseDossiersZip } from '@/api/v4-extensions';
+import type { GplxIssuanceInfo } from '@/api/models';
 import { fmtDate } from './format';
 import {
   downloadStudentCardPng,

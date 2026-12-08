@@ -2817,7 +2817,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [theory, dat, c08]
+            enum: [theory, dat, c08, vehicles, instructors, cabin]
       responses:
         '200':
           description: Tệp mẫu .xlsx.
@@ -4475,7 +4475,7 @@ paths:
             type: string
             enum: [SUBMISSION, EXAM_FEE, GRADUATION_FEE,
                    EXAM_FEE_REMIT, VEHICLE_INVOICE,
-                   PRACTICE_FEE, EXPENSE, SALARY]
+                   PRACTICE_FEE, EXPENSE, SALARY, OTHER_INCOME]
         - name: direction
           in: query
           schema: {type: string, enum: [IN, OUT]}
@@ -5546,8 +5546,66 @@ paths:
 
 # Mặc định mọi endpoint yêu cầu Bearer JWT; các path công khai
 # (login/refresh/health) khai `security: []` để override.
+  # A07: derived from Go handlers at 1202733; FE contract overlay.
+  /api/v1/finance/submissions/{id}/refund:
+    post: {"tags":["finance"],"operationId":"refundSubmission","summary":"refundSubmission","description":"A07 (finance:write). Center staff; refund cannot exceed overpaid amount.","parameters":[{"$ref":"#/components/parameters/IdParam"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaymentRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SubmissionResponse"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/vouchers:
+    get: {"tags":["finance"],"operationId":"listVouchers","summary":"listVouchers","description":"A07 (finance:read). Center scope only; owner detail/approval permission required for aggregate-only owner. Backend sorts created_at DESC.","parameters":[{"$ref":"#/components/parameters/PageParam"},{"$ref":"#/components/parameters/PerPageParam"},{"$ref":"#/components/parameters/SearchParam"},{"name":"direction","in":"query","schema":{"type":"string","enum":["IN","OUT"]}},{"name":"category","in":"query","schema":{"type":"string"}},{"name":"status","in":"query","schema":{"type":"string"}},{"name":"from","in":"query","schema":{"type":"string"}},{"name":"to","in":"query","schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VoucherListEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+    post: {"tags":["finance"],"operationId":"createVoucher","summary":"createVoucher","description":"A07 (finance:write). Center finance staff; spending limits govern approval.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateVoucherRequest"}}}},"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VoucherViewEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/vouchers/{id}/approve:
+    post: {"tags":["finance"],"operationId":"approveVoucher","summary":"approveVoucher","description":"A07 (finance:approve OR owner:approve_large).","parameters":[{"$ref":"#/components/parameters/IdParam"}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VoucherViewEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/vouchers/{id}/reject:
+    post: {"tags":["finance"],"operationId":"rejectVoucher","summary":"rejectVoucher","description":"A07 (finance:approve OR owner:approve_large).","parameters":[{"$ref":"#/components/parameters/IdParam"}],"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RejectInvoiceRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VoucherViewEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/vouchers/{id}/payments:
+    post: {"tags":["finance"],"operationId":"payVoucher","summary":"payVoucher","description":"A07 (finance:write).","parameters":[{"$ref":"#/components/parameters/IdParam"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/InvoicePaymentRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VoucherViewEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/payroll/staff:
+    get: {"tags":["finance"],"operationId":"getPayrollRoster","summary":"getPayrollRoster","description":"A07 (finance:read). Center scope; individual fields restricted for aggregate-only OWNER.","responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayrollRosterResponseEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+    put: {"tags":["finance"],"operationId":"savePayrollRoster","summary":"savePayrollRoster","description":"A07 (finance:write).","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayrollRosterConfig"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayrollRosterResponseEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/payroll/months:
+    get: {"tags":["finance"],"operationId":"listPayrollMonths","summary":"listPayrollMonths","description":"A07 (finance:read).","parameters":[{"name":"year","in":"query","schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayrollMonthListEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/payroll/generate:
+    post: {"tags":["finance"],"operationId":"generatePayroll","summary":"generatePayroll","description":"A07 (finance:write).","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GeneratePayrollRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayrollMonthSummaryEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/payroll/{month}/pay:
+    post: {"tags":["finance"],"operationId":"payPayrollMonth","summary":"payPayrollMonth","description":"A07 (finance:write). Pays full month and locks payroll; amount determined by server.","parameters":[{"name":"month","in":"path","required":true,"schema":{"type":"string","pattern":"^\\d{4}-(0[1-9]|1[0-2])$"}}],"requestBody":{"required":false,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayPayrollMonthRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PayrollMonthSummaryEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/budgets:
+    get: {"tags":["finance"],"operationId":"getBudgetReport","summary":"getBudgetReport","description":"A07 (finance:read).","parameters":[{"name":"year","in":"query","schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AnnualBudgetReportEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/budgets/{year}:
+    put: {"tags":["finance"],"operationId":"saveBudget","summary":"saveBudget","description":"A07 (finance:write).","parameters":[{"name":"year","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SaveBudgetRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AnnualBudgetReportEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/finance/period-report:
+    get: {"tags":["finance"],"operationId":"periodFinanceReport","summary":"periodFinanceReport","description":"A07 (finance:read).","parameters":[{"name":"year","in":"query","schema":{"type":"integer","format":"int64"}},{"name":"compare_year","in":"query","schema":{"type":"integer","format":"int64"}},{"name":"granularity","in":"query","schema":{"$ref":"#/components/schemas/PeriodGranularity"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PeriodFinanceReportEnvelope"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/import/instructors/preview:
+    post: {"tags":["imports"],"operationId":"previewInstructorImport","summary":"previewInstructorImport","description":"A07 (data:import). Dry run; no persistent changes.","requestBody":{"required":true,"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/ImportUploadRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VehicleImportReportResponse"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/import/instructors/confirm:
+    post: {"tags":["imports"],"operationId":"confirmInstructorImport","summary":"confirmInstructorImport","description":"A07 (data:import). Confirm import using internal Excel template.","requestBody":{"required":true,"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/ImportUploadRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VehicleImportReportResponse"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/import/cabin/preview:
+    post: {"tags":["imports"],"operationId":"previewCabinImport","summary":"previewCabinImport","description":"A07 (data:import). Dry run; no persistent changes.","requestBody":{"required":true,"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/ImportUploadRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ImportReportResponse"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/import/cabin/confirm:
+    post: {"tags":["imports"],"operationId":"confirmCabinImport","summary":"confirmCabinImport","description":"A07 (data:import). Confirm import using internal Excel template.","requestBody":{"required":true,"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/ImportUploadRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ImportReportResponse"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/enrollments/{id}/gplx:
+    put: {"tags":["enrollments"],"operationId":"updateEnrollmentGplx","summary":"updateEnrollmentGplx","description":"A07 (enrollment:write). Center scope only; workflow step 9; license number required for issued or delivered.","parameters":[{"$ref":"#/components/parameters/IdParam"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/UpdateGplxRequest"}}}},"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/EnrollmentResponse"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
+  /api/v1/courses/{id}/dossiers/download:
+    get: {"tags":["enrollments"],"operationId":"downloadCourseDossiers","summary":"downloadCourseDossiers","description":"A07 (enrollment:read). Scoped ZIP archive, max 1000 files/512 MiB; current service reads up to 500 enrollments.","parameters":[{"$ref":"#/components/parameters/IdParam"}],"responses":{"200":{"description":"Success","content":{"application/zip":{"schema":{"type":"string","format":"binary"}}}},"400":{"$ref":"#/components/responses/ValidationError"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"500":{"$ref":"#/components/responses/InternalError"}}}
+
 security:
   - bearerAuth: []
+
 
 components:
   securitySchemes:
@@ -5720,6 +5778,32 @@ components:
               request_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
 
   schemas:
+    # A07 DTOs derived from Go structs
+    CreateVoucherRequest: {"type":"object","properties":{"direction":{"type":"string","enum":["IN","OUT"]},"category":{"type":"string","maxLength":40},"voucher_no":{"type":"string","maxLength":50},"voucher_date":{"type":"string","maxLength":20},"counterparty":{"type":"string","maxLength":150},"amount":{"type":"integer","format":"int64","minimum":1},"payment_method":{"type":"string","enum":["CASH","TRANSFER","CARD","EWALLET"]},"paid_by":{"type":"string","maxLength":150},"description":{"type":"string","maxLength":500},"pay_immediately":{"type":"boolean"}},"required":["direction","category","amount","payment_method","description"]}
+    StaffEmployee: {"type":"object","properties":{"id":{"type":"string"},"code":{"type":"string","maxLength":40},"full_name":{"type":"string","maxLength":150},"position":{"type":"string","maxLength":100},"department":{"type":"string"},"monthly_salary":{"type":"integer","format":"int64","minimum":0},"insurance_salary":{"type":"integer","format":"int64","minimum":0},"has_insurance":{"type":"boolean"},"is_active":{"type":"boolean"},"joined_at":{"type":"string"},"note":{"type":"string"}},"required":["id","code","full_name","position","monthly_salary","insurance_salary","has_insurance","is_active"]}
+    PayrollRosterConfig: {"type":"object","properties":{"employer_insurance_rate":{"type":"number","format":"double"},"employee_insurance_rate":{"type":"number","format":"double"},"employees":{"type":"array","items":{"$ref":"#/components/schemas/StaffEmployee"}}},"required":["employer_insurance_rate","employee_insurance_rate","employees"]}
+    PayrollRosterResponse: {"type":"object","properties":{"employer_insurance_rate":{"type":"number","format":"double"},"employee_insurance_rate":{"type":"number","format":"double"},"active_count":{"type":"integer","format":"int64"},"insured_count":{"type":"integer","format":"int64"},"total_monthly_salary":{"type":"integer","format":"int64"},"total_employer_insurance":{"type":"integer","format":"int64"},"employees":{"type":"array","items":{"$ref":"#/components/schemas/StaffEmployee"}},"can_view_individuals":{"type":"boolean"}},"required":["employer_insurance_rate","employee_insurance_rate","active_count","insured_count","total_monthly_salary","total_employer_insurance","can_view_individuals"]}
+    PayrollMonthSummary: {"type":"object","properties":{"month":{"type":"string"},"salary_tx_id":{"type":"string","format":"uuid"},"insurance_tx_id":{"type":"string","format":"uuid"},"employee_count":{"type":"integer","format":"int64"},"salary_amount":{"type":"integer","format":"int64"},"insurance_amount":{"type":"integer","format":"int64"},"total_amount":{"type":"integer","format":"int64"},"paid_amount":{"type":"integer","format":"int64"},"locked":{"type":"boolean"},"status":{"type":"string"},"updated_at":{"type":"string"}},"required":["month","employee_count","salary_amount","insurance_amount","total_amount","paid_amount","locked","status"]}
+    GeneratePayrollRequest: {"type":"object","properties":{"month":{"type":"string","pattern":"^\\d{4}-(0[1-9]|1[0-2])$"},"note":{"type":"string","maxLength":300}},"required":["month"]}
+    BudgetLineInput: {"type":"object","properties":{"category":{"type":"string","maxLength":50},"label":{"type":"string","maxLength":150},"direction":{"type":"string","enum":["IN","OUT"]},"planned_amount":{"type":"integer","format":"int64","minimum":0},"note":{"type":"string"}},"required":["category","label","direction","planned_amount"]}
+    BudgetLineReport: {"type":"object","properties":{"category":{"type":"string"},"label":{"type":"string"},"direction":{"type":"string","enum":["IN","OUT"]},"planned_amount":{"type":"integer","format":"int64"},"actual_amount":{"type":"integer","format":"int64"},"remaining":{"type":"integer","format":"int64"},"completion_pct":{"type":"number","format":"double"},"expected_pct":{"type":"number","format":"double"},"status":{"type":"string"},"status_label":{"type":"string"},"note":{"type":"string"}},"required":["category","label","direction","planned_amount","actual_amount","remaining","completion_pct","expected_pct","status","status_label"]}
+    AnnualBudgetReport: {"type":"object","properties":{"year":{"type":"integer","format":"int64"},"elapsed_pct":{"type":"number","format":"double"},"total_planned_revenue":{"type":"integer","format":"int64"},"total_actual_revenue":{"type":"integer","format":"int64"},"total_planned_expense":{"type":"integer","format":"int64"},"total_actual_expense":{"type":"integer","format":"int64"},"configured":{"type":"boolean"},"lines":{"type":"array","items":{"$ref":"#/components/schemas/BudgetLineReport"}}},"required":["year","elapsed_pct","total_planned_revenue","total_actual_revenue","total_planned_expense","total_actual_expense","configured","lines"]}
+    SaveBudgetRequest: {"type":"object","properties":{"lines":{"type":"array","items":{"$ref":"#/components/schemas/BudgetLineInput"},"minItems":1,"maxItems":30}},"required":["lines"]}
+    PeriodBucket: {"type":"object","properties":{"label":{"type":"string"},"revenue":{"type":"integer","format":"int64"},"expense":{"type":"integer","format":"int64"},"net_operating":{"type":"integer","format":"int64"},"pass_through_in":{"type":"integer","format":"int64"},"pass_through_out":{"type":"integer","format":"int64"},"compare_revenue":{"type":"integer","format":"int64"},"compare_expense":{"type":"integer","format":"int64"},"compare_net":{"type":"integer","format":"int64"}},"required":["label","revenue","expense","net_operating","pass_through_in","pass_through_out","compare_revenue","compare_expense","compare_net"]}
+    PeriodGranularity: {type: string, enum: [month, quarter]}
+    PeriodFinanceReport: {"type":"object","properties":{"year":{"type":"integer","format":"int64"},"compare_year":{"type":"integer","format":"int64"},"granularity":{"$ref":"#/components/schemas/PeriodGranularity"},"operating_revenue":{"type":"integer","format":"int64"},"operating_expense":{"type":"integer","format":"int64"},"operating_net":{"type":"integer","format":"int64"},"pass_through_in":{"type":"integer","format":"int64"},"pass_through_out":{"type":"integer","format":"int64"},"pass_through_held":{"type":"integer","format":"int64"},"cash_in_total":{"type":"integer","format":"int64"},"cash_out_total":{"type":"integer","format":"int64"},"cash_balance":{"type":"integer","format":"int64"},"receivable_debt":{"type":"integer","format":"int64"},"payable_unpaid":{"type":"integer","format":"int64"},"pending_approval_sum":{"type":"integer","format":"int64"},"compare_revenue":{"type":"integer","format":"int64"},"compare_expense":{"type":"integer","format":"int64"},"compare_net":{"type":"integer","format":"int64"},"periods":{"type":"array","items":{"$ref":"#/components/schemas/PeriodBucket"}}},"required":["year","compare_year","granularity","operating_revenue","operating_expense","operating_net","pass_through_in","pass_through_out","pass_through_held","cash_in_total","cash_out_total","cash_balance","receivable_debt","payable_unpaid","pending_approval_sum","compare_revenue","compare_expense","compare_net","periods"]}
+    UpdateGplxRequest: {"type":"object","properties":{"status":{"type":"string","enum":["WAITING_ISSUANCE","ISSUED","DELIVERED"]},"license_no":{"type":"string","maxLength":50},"issued_date":{"type":"string","maxLength":20},"delivered_date":{"type":"string","maxLength":20},"receiver_name":{"type":"string","maxLength":150},"archive_code":{"type":"string","maxLength":80},"note":{"type":"string","maxLength":500}},"required":["status"]}
+    VoucherView: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"tx_type":{"type":"string","enum":["EXPENSE","OTHER_INCOME"]},"direction":{"type":"string","enum":["IN","OUT"]},"amount":{"type":"integer","format":"int64"},"payment_method":{"type":"string"},"paid_by":{"type":"string"},"approval_status":{"type":"string"},"created_at":{"type":"string","format":"date-time"},"category":{"type":"string"},"voucher_no":{"type":"string"},"voucher_date":{"type":"string"},"counterparty":{"type":"string"},"description":{"type":"string"},"paid_amount":{"type":"integer","format":"int64"},"outstanding":{"type":"integer","format":"int64"},"required_tier":{"type":"string"},"tier_configured":{"type":"boolean"},"details":{"type":"object","additionalProperties":true}},"required":["id","tx_type","direction","amount","created_at","category","paid_amount","outstanding","tier_configured"]}
+    PayPayrollMonthRequest: {"type":"object","properties":{"payment_method":{"type":"string","enum":["CASH","TRANSFER","CARD","EWALLET"]},"paid_by":{"type":"string","maxLength":150},"reference":{"type":"string","maxLength":100},"paid_at":{"type":"string","maxLength":40},"note":{"type":"string","maxLength":300}}}
+    GplxIssuanceInfo: {"type":"object","properties":{"status":{"type":"string","enum":["WAITING_ISSUANCE","ISSUED","DELIVERED"]},"license_no":{"type":"string","maxLength":50},"issued_date":{"type":"string","maxLength":20},"delivered_date":{"type":"string","maxLength":20},"receiver_name":{"type":"string","maxLength":150},"archive_code":{"type":"string","maxLength":80},"note":{"type":"string","maxLength":500},"updated_at":{"type":"string","format":"date-time"},"updated_by":{"type":"string","format":"uuid"}}}
+    VoucherViewEnvelope: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/VoucherView"}},"required":["data"]}
+    PayrollRosterResponseEnvelope: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PayrollRosterResponse"}},"required":["data"]}
+    PayrollMonthSummaryEnvelope: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PayrollMonthSummary"}},"required":["data"]}
+    AnnualBudgetReportEnvelope: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/AnnualBudgetReport"}},"required":["data"]}
+    PeriodFinanceReportEnvelope: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PeriodFinanceReport"}},"required":["data"]}
+    VoucherListEnvelope: {"type":"object","properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/VoucherView"}},"meta":{"$ref":"#/components/schemas/PageMeta"}},"required":["data","meta"]}
+    PayrollMonthListEnvelope: {"type":"object","properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/PayrollMonthSummary"}}},"required":["data"]}
+
     # ---------------- Common ----------------
     HealthResponse:
       type: object
@@ -8696,7 +8780,7 @@ components:
           type: string
           enum: [SUBMISSION, EXAM_FEE, GRADUATION_FEE,
                  EXAM_FEE_REMIT, VEHICLE_INVOICE,
-                 PRACTICE_FEE, EXPENSE, SALARY]
+                 PRACTICE_FEE, EXPENSE, SALARY, OTHER_INCOME]
           description: |-
             GRADUATION_FEE = lệ phí xét tốt nghiệp (không dùng
             EXAM_FEE fallback); EXAM_FEE_REMIT/OUT = trung tâm nộp
@@ -8968,6 +9052,10 @@ components:
           description: BC-05 — nhiều khoản thu theo biểu phí
           items:
             $ref: '#/components/schemas/SubmissionFeeItem'
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentEntry'
         payments:
           type: array
           items:
@@ -8984,7 +9072,9 @@ components:
             paid_amount:
               type: integer
               format: int64
-              description: thực thu = sum(details.payments[].amount)
+              description: thực thu ròng = sum(payments) - sum(refunds)
+            refunded_amount: {type: integer, format: int64}
+            overpaid_amount: {type: integer, format: int64}
             outstanding: {type: integer, format: int64}
 
     CreateSubmissionRequest:
@@ -9046,6 +9136,7 @@ components:
       type: object
       required: [amount]
       properties:
+        allow_overpay: {type: boolean}
         amount: {type: integer, format: int64, minimum: 1}
         payment_method:
           type: string
