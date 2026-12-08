@@ -33,9 +33,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ConflictResponse,
   ForbiddenResponse,
   ImportReportResponse,
   ImportUploadRequest,
+  InternalErrorResponse,
   NotFoundResponse,
   UnauthorizedResponse,
   ValidationErrorResponse,
@@ -187,7 +189,7 @@ export const useConfirmTheoryImport = <TError = ValidationErrorResponse | Forbid
  * @summary Tải tệp mẫu import (.xlsx) — HDSD §12.1
  */
 export const getImportTemplate = (
-    kind: 'theory' | 'dat' | 'c08',
+    kind: 'theory' | 'dat' | 'c08' | 'vehicles' | 'instructors' | 'cabin',
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
@@ -202,14 +204,14 @@ export const getImportTemplate = (
 
 
 
-export const getGetImportTemplateQueryKey = (kind?: 'theory' | 'dat' | 'c08',) => {
+export const getGetImportTemplateQueryKey = (kind?: 'theory' | 'dat' | 'c08' | 'vehicles' | 'instructors' | 'cabin',) => {
     return [
     `/api/v1/import/template/${kind}`
     ] as const;
     }
 
     
-export const getGetImportTemplateQueryOptions = <TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetImportTemplateQueryOptions = <TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(kind: 'theory' | 'dat' | 'c08' | 'vehicles' | 'instructors' | 'cabin', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -232,7 +234,7 @@ export type GetImportTemplateQueryError = UnauthorizedResponse | ForbiddenRespon
 
 
 export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- kind: 'theory' | 'dat' | 'c08', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>> & Pick<
+ kind: 'theory' | 'dat' | 'c08' | 'vehicles' | 'instructors' | 'cabin', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getImportTemplate>>,
           TError,
@@ -242,7 +244,7 @@ export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImport
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>> & Pick<
+ kind: 'theory' | 'dat' | 'c08' | 'vehicles' | 'instructors' | 'cabin', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getImportTemplate>>,
           TError,
@@ -252,7 +254,7 @@ export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImport
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ kind: 'theory' | 'dat' | 'c08' | 'vehicles' | 'instructors' | 'cabin', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -260,7 +262,7 @@ export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImport
  */
 
 export function useGetImportTemplate<TData = Awaited<ReturnType<typeof getImportTemplate>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
- kind: 'theory' | 'dat' | 'c08', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ kind: 'theory' | 'dat' | 'c08' | 'vehicles' | 'instructors' | 'cabin', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImportTemplate>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -681,6 +683,274 @@ export const useConfirmVehicleImport = <TError = ValidationErrorResponse | Forbi
       > => {
 
       const mutationOptions = getConfirmVehicleImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A07 (data:import). Dry run; no persistent changes.
+ * @summary previewInstructorImport
+ */
+export const previewInstructorImport = (
+    importUploadRequest: ImportUploadRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`file`, importUploadRequest.file)
+
+      return customInstance<VehicleImportReportResponse>(
+      {url: `/api/v1/import/instructors/preview`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getPreviewInstructorImportMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewInstructorImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewInstructorImport>>, TError,{data: ImportUploadRequest}, TContext> => {
+
+const mutationKey = ['previewInstructorImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewInstructorImport>>, {data: ImportUploadRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewInstructorImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewInstructorImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewInstructorImport>>>
+    export type PreviewInstructorImportMutationBody = ImportUploadRequest
+    export type PreviewInstructorImportMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse
+
+    /**
+ * @summary previewInstructorImport
+ */
+export const usePreviewInstructorImport = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewInstructorImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewInstructorImport>>,
+        TError,
+        {data: ImportUploadRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewInstructorImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A07 (data:import). Confirm import using internal Excel template.
+ * @summary confirmInstructorImport
+ */
+export const confirmInstructorImport = (
+    importUploadRequest: ImportUploadRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`file`, importUploadRequest.file)
+
+      return customInstance<VehicleImportReportResponse>(
+      {url: `/api/v1/import/instructors/confirm`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getConfirmInstructorImportMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmInstructorImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmInstructorImport>>, TError,{data: ImportUploadRequest}, TContext> => {
+
+const mutationKey = ['confirmInstructorImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmInstructorImport>>, {data: ImportUploadRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmInstructorImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmInstructorImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmInstructorImport>>>
+    export type ConfirmInstructorImportMutationBody = ImportUploadRequest
+    export type ConfirmInstructorImportMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse
+
+    /**
+ * @summary confirmInstructorImport
+ */
+export const useConfirmInstructorImport = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmInstructorImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmInstructorImport>>,
+        TError,
+        {data: ImportUploadRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getConfirmInstructorImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A07 (data:import). Dry run; no persistent changes.
+ * @summary previewCabinImport
+ */
+export const previewCabinImport = (
+    importUploadRequest: ImportUploadRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`file`, importUploadRequest.file)
+
+      return customInstance<ImportReportResponse>(
+      {url: `/api/v1/import/cabin/preview`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getPreviewCabinImportMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCabinImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCabinImport>>, TError,{data: ImportUploadRequest}, TContext> => {
+
+const mutationKey = ['previewCabinImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCabinImport>>, {data: ImportUploadRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewCabinImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCabinImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewCabinImport>>>
+    export type PreviewCabinImportMutationBody = ImportUploadRequest
+    export type PreviewCabinImportMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse
+
+    /**
+ * @summary previewCabinImport
+ */
+export const usePreviewCabinImport = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCabinImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewCabinImport>>,
+        TError,
+        {data: ImportUploadRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewCabinImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A07 (data:import). Confirm import using internal Excel template.
+ * @summary confirmCabinImport
+ */
+export const confirmCabinImport = (
+    importUploadRequest: ImportUploadRequest,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`file`, importUploadRequest.file)
+
+      return customInstance<ImportReportResponse>(
+      {url: `/api/v1/import/cabin/confirm`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getConfirmCabinImportMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCabinImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmCabinImport>>, TError,{data: ImportUploadRequest}, TContext> => {
+
+const mutationKey = ['confirmCabinImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmCabinImport>>, {data: ImportUploadRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmCabinImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmCabinImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmCabinImport>>>
+    export type ConfirmCabinImportMutationBody = ImportUploadRequest
+    export type ConfirmCabinImportMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse
+
+    /**
+ * @summary confirmCabinImport
+ */
+export const useConfirmCabinImport = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCabinImport>>, TError,{data: ImportUploadRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmCabinImport>>,
+        TError,
+        {data: ImportUploadRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getConfirmCabinImportMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

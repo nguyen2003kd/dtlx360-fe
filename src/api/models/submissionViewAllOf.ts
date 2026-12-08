@@ -17,7 +17,9 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 export type SubmissionViewAllOf = {
   investor_code?: string;
   investor_name?: string;
-  /** thực thu = sum(details.payments[].amount) */
+  /** thực thu ròng = sum(payments) - sum(refunds) */
   paid_amount?: number;
+  refunded_amount?: number;
+  overpaid_amount?: number;
   outstanding?: number;
 };

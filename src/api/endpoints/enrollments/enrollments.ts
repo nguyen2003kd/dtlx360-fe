@@ -42,6 +42,7 @@ import type {
   EnrollmentResponse,
   ErrorResponse,
   ForbiddenResponse,
+  InternalErrorResponse,
   ListEnrollmentsParams,
   MarkDocumentRequest,
   NotFoundResponse,
@@ -51,6 +52,7 @@ import type {
   TransitionRequest,
   UnauthorizedResponse,
   UpdateEnrollmentRequest,
+  UpdateGplxRequest,
   UpdateProgressRequest,
   UploadEnrollmentDocumentBody,
   ValidationErrorResponse
@@ -1200,4 +1202,162 @@ export const useSetSatisfaction = <TError = ValidationErrorResponse | ForbiddenR
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * A07 (enrollment:write). Center scope only; workflow step 9; license number required for issued or delivered.
+ * @summary updateEnrollmentGplx
+ */
+export const updateEnrollmentGplx = (
+    id: string,
+    updateGplxRequest: UpdateGplxRequest,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<EnrollmentResponse>(
+      {url: `/api/v1/enrollments/${id}/gplx`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateGplxRequest
+    },
+      options);
+    }
+  
+
+
+export const getUpdateEnrollmentGplxMutationOptions = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEnrollmentGplx>>, TError,{id: string;data: UpdateGplxRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateEnrollmentGplx>>, TError,{id: string;data: UpdateGplxRequest}, TContext> => {
+
+const mutationKey = ['updateEnrollmentGplx'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEnrollmentGplx>>, {id: string;data: UpdateGplxRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateEnrollmentGplx(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateEnrollmentGplxMutationResult = NonNullable<Awaited<ReturnType<typeof updateEnrollmentGplx>>>
+    export type UpdateEnrollmentGplxMutationBody = UpdateGplxRequest
+    export type UpdateEnrollmentGplxMutationError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse
+
+    /**
+ * @summary updateEnrollmentGplx
+ */
+export const useUpdateEnrollmentGplx = <TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEnrollmentGplx>>, TError,{id: string;data: UpdateGplxRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateEnrollmentGplx>>,
+        TError,
+        {id: string;data: UpdateGplxRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateEnrollmentGplxMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A07 (enrollment:read). Scoped ZIP archive, max 1000 files/512 MiB; current service reads up to 500 enrollments.
+ * @summary downloadCourseDossiers
+ */
+export const downloadCourseDossiers = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<Blob>(
+      {url: `/api/v1/courses/${id}/dossiers/download`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getDownloadCourseDossiersQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/courses/${id}/dossiers/download`
+    ] as const;
+    }
+
     
+export const getDownloadCourseDossiersQueryOptions = <TData = Awaited<ReturnType<typeof downloadCourseDossiers>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCourseDossiers>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadCourseDossiersQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadCourseDossiers>>> = ({ signal }) => downloadCourseDossiers(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadCourseDossiers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadCourseDossiersQueryResult = NonNullable<Awaited<ReturnType<typeof downloadCourseDossiers>>>
+export type DownloadCourseDossiersQueryError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse
+
+
+export function useDownloadCourseDossiers<TData = Awaited<ReturnType<typeof downloadCourseDossiers>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCourseDossiers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadCourseDossiers>>,
+          TError,
+          Awaited<ReturnType<typeof downloadCourseDossiers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadCourseDossiers<TData = Awaited<ReturnType<typeof downloadCourseDossiers>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCourseDossiers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadCourseDossiers>>,
+          TError,
+          Awaited<ReturnType<typeof downloadCourseDossiers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadCourseDossiers<TData = Awaited<ReturnType<typeof downloadCourseDossiers>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCourseDossiers>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary downloadCourseDossiers
+ */
+
+export function useDownloadCourseDossiers<TData = Awaited<ReturnType<typeof downloadCourseDossiers>>, TError = ValidationErrorResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCourseDossiers>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadCourseDossiersQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+

@@ -27,4 +27,5 @@ export const ListTransactionsTxType = {
   PRACTICE_FEE: 'PRACTICE_FEE',
   EXPENSE: 'EXPENSE',
   SALARY: 'SALARY',
+  OTHER_INCOME: 'OTHER_INCOME',
 } as const;
