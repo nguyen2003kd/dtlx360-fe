@@ -30,9 +30,8 @@ import {
   useRejectVoucher,
   useSaveBudget,
   useSavePayrollRoster,
-  type StaffEmployee,
-  type VoucherView,
-} from '@/api/v4-extensions';
+} from '@/api/endpoints/finance/finance';
+import type { StaffEmployee, VoucherView, CreateVoucherRequestPaymentMethod, ListVouchersDirection } from '@/api/models';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 
@@ -63,7 +62,7 @@ export function VouchersPage() {
   const canApproveOwner = hasPermission(perms, 'owner:approve_large');
 
   const list = useServerList<{
-    direction?: string;
+    direction?: ListVouchersDirection;
     category?: string;
     status?: string;
     from?: string;
@@ -87,7 +86,7 @@ export function VouchersPage() {
   const [vDate, setVDate] = useState('');
   const [counterparty, setCounterparty] = useState('');
   const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState('TRANSFER');
+  const [method, setMethod] = useState<CreateVoucherRequestPaymentMethod>('TRANSFER');
   const [paidBy, setPaidBy] = useState('');
   const [desc, setDesc] = useState('');
   const [payNow, setPayNow] = useState(false);
@@ -171,16 +170,17 @@ export function VouchersPage() {
     },
     {
       id: 'act',
-      header: '',
+      header: 'Thao tác',
       cell: (r) => (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {canActApprove(r) && (
             <>
               <Button
                 variant="outline"
+                size="sm"
                 disabled={approve.isPending}
                 onClick={() =>
-                  approve.mutate(r.id, {
+                  approve.mutate({ id: r.id }, {
                     onSuccess: () => {
                       toast.success('Đã phê duyệt phiếu chi');
                       invalidate();
@@ -193,6 +193,7 @@ export function VouchersPage() {
               </Button>
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   setRejecting(r);
                   setRejectReason('');
@@ -206,7 +207,7 @@ export function VouchersPage() {
             r.direction === 'OUT' &&
             r.approval_status === 'APPROVED' &&
             r.outstanding > 0 && (
-              <Button variant="outline" onClick={() => setPaying(r)}>
+              <Button variant="outline" size="sm" onClick={() => setPaying(r)}>
                 Thực chi
               </Button>
             )}
@@ -226,7 +227,7 @@ export function VouchersPage() {
       return;
     }
     try {
-      await create.mutateAsync({
+      await create.mutateAsync({ data: {
         direction: dir,
         category: cat,
         voucher_no: vNo.trim() || undefined,
@@ -237,7 +238,7 @@ export function VouchersPage() {
         paid_by: paidBy.trim() || undefined,
         description: desc.trim(),
         pay_immediately: payNow,
-      });
+      } });
       toast.success(dir === 'IN' ? 'Đã ghi nhận phiếu thu' : 'Đã tạo phiếu chi vận hành');
       setOpenNew(false);
       setAmount('');
@@ -289,7 +290,7 @@ export function VouchersPage() {
           <>
             <Select
               value={list.filters.direction ?? ''}
-              onChange={(e) => list.setFilter('direction', e.target.value || undefined)}
+              onChange={(e) => list.setFilter('direction', (e.target.value || undefined) as ListVouchersDirection | undefined)}
             >
               <option value="">Thu + Chi</option>
               <option value="OUT">Phiếu chi vận hành</option>
@@ -374,7 +375,7 @@ export function VouchersPage() {
             />
           </Field>
           <Field label="Phương thức">
-            <Select value={method} onChange={(e) => setMethod(e.target.value)}>
+            <Select value={method} onChange={(e) => setMethod(e.target.value as CreateVoucherRequestPaymentMethod)}>
               {Object.entries(PAYMENT_METHODS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -453,7 +454,7 @@ export function VouchersPage() {
             onClick={() => {
               if (!rejecting) return;
               reject.mutate(
-                { id: rejecting.id, reason: rejectReason },
+                { id: rejecting.id, data: { reason: rejectReason } },
                 {
                   onSuccess: () => {
                     toast.success('Đã từ chối phiếu chi');
@@ -556,11 +557,11 @@ export function PayrollPage() {
         ? [...employees, nextItem]
         : employees.map((x) => (x.id === nextItem.id ? nextItem : x));
     try {
-      await saveRoster.mutateAsync({
+      await saveRoster.mutateAsync({ data: {
         employer_insurance_rate: roster.employer_insurance_rate,
         employee_insurance_rate: roster.employee_insurance_rate,
         employees: nextList,
-      });
+      } });
       toast.success('Đã cập nhật danh sách nhân sự');
       setEmpModal(null);
       invalidate();
@@ -572,11 +573,11 @@ export function PayrollPage() {
   const removeEmployee = async (target: StaffEmployee) => {
     if (!roster) return;
     try {
-      await saveRoster.mutateAsync({
+      await saveRoster.mutateAsync({ data: {
         employer_insurance_rate: roster.employer_insurance_rate,
         employee_insurance_rate: roster.employee_insurance_rate,
         employees: employees.filter((x) => x.id !== target.id),
-      });
+      } });
       toast.success(`Đã xoá ${target.full_name}`);
       invalidate();
     } catch (e) {
@@ -670,7 +671,7 @@ export function PayrollPage() {
                 disabled={genMut.isPending || !month}
                 onClick={() =>
                   genMut.mutate(
-                    { month },
+                    { data: { month } },
                     {
                       onSuccess: () => {
                         toast.success(`Đã tổng hợp lương & bảo hiểm tháng ${month}`);
@@ -701,7 +702,7 @@ export function PayrollPage() {
                     <th>Bảo hiểm TT đóng</th>
                     <th>Tổng chi</th>
                     <th>Trạng thái</th>
-                    <th></th>
+                    <th className="text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -722,6 +723,7 @@ export function PayrollPage() {
                         {canWrite && !m.locked && (
                           <Button
                             variant="outline"
+                            size="sm"
                             disabled={payMut.isPending}
                             onClick={() =>
                               payMut.mutate(
@@ -772,7 +774,7 @@ export function PayrollPage() {
                     <th>Lương đóng BH</th>
                     <th>Bảo hiểm</th>
                     <th>Trạng thái</th>
-                    {canWrite && <th></th>}
+                    {canWrite && <th className="text-right">Thao tác</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -803,6 +805,7 @@ export function PayrollPage() {
                           <div className="flex justify-end gap-1">
                             <Button
                               variant="ghost"
+                              size="icon"
                               className="ops-row-action"
                               onClick={() => openEditEmp(e)}
                               title="Sửa"
@@ -811,6 +814,7 @@ export function PayrollPage() {
                             </Button>
                             <Button
                               variant="ghost"
+                              size="icon"
                               className="ops-row-action"
                               onClick={() => void removeEmployee(e)}
                               title="Xoá"
@@ -917,11 +921,11 @@ export function PayrollPage() {
             onClick={async () => {
               if (!roster) return;
               try {
-                await saveRoster.mutateAsync({
+                await saveRoster.mutateAsync({ data: {
                   employer_insurance_rate: (Number(empRate) || 21.5) / 100,
                   employee_insurance_rate: (Number(workerRate) || 10.5) / 100,
                   employees,
-                });
+                } });
                 toast.success('Đã lưu tỷ lệ bảo hiểm');
                 setRateOpen(false);
                 invalidate();
@@ -956,7 +960,7 @@ export function BudgetsPage() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
 
-  const q = useGetBudgetReport(year);
+  const q = useGetBudgetReport({ year });
   const saveMut = useSaveBudget();
   const rep = q.data?.data;
 
@@ -974,13 +978,13 @@ export function BudgetsPage() {
     try {
       await saveMut.mutateAsync({
         year,
-        lines: rep.lines.map((l) => ({
+        data: { lines: rep.lines.map((l) => ({
           category: l.category,
           label: l.label,
           direction: l.direction,
           planned_amount: Math.max(0, Math.round(Number(draft[l.category]) || 0)),
           note: l.note,
-        })),
+        })) },
       });
       toast.success(`Đã lưu dự toán ngân sách năm ${year}`);
       setEditing(false);
@@ -1144,7 +1148,7 @@ export function FinanceReportsPage() {
   const [compareYear, setCompareYear] = useState(thisYear - 1);
   const [granularity, setGranularity] = useState<'month' | 'quarter'>('month');
 
-  const q = usePeriodFinanceReport(year, compareYear, granularity);
+  const q = usePeriodFinanceReport({ year, compare_year: compareYear, granularity });
   const rep = q.data?.data;
 
   const pctDiff = useMemo(() => {
