@@ -2417,7 +2417,7 @@
   flex-direction: column;
   justify-content: space-between;
   min-height: 100dvh;
-  padding: 44px clamp(34px, 5vw, 76px);
+  padding: clamp(24px, 3.2vh, 40px) clamp(32px, 4.5vw, 68px);
   background:
     radial-gradient(ellipse 80% 55% at 85% 15%, rgba(200, 240, 156, 0.2), transparent 65%),
     radial-gradient(ellipse 75% 60% at 10% 95%, rgba(31, 168, 128, 0.25), transparent 68%),
@@ -2477,7 +2477,7 @@
 .ops-login-brand-copy {
   margin-block: auto;
   max-width: 580px;
-  padding-block: 44px;
+  padding-block: clamp(16px, 2.5vh, 32px);
 }
 
 .ops-login-gold-line {
@@ -2487,12 +2487,12 @@
   border-radius: 99px;
   background: linear-gradient(90deg, #c8f09c, #34d399);
   box-shadow: 0 0 16px rgba(200, 240, 156, 0.5);
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .ops-login-brand-copy h2 {
   font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
-  font-size: clamp(34px, 3.8vw, 52px);
+  font-size: clamp(28px, 3.2vw, 46px);
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.04em;
@@ -2507,17 +2507,17 @@
 }
 
 .ops-login-brand-copy p {
-  margin-top: 18px;
-  font-size: 15px;
-  line-height: 1.7;
+  margin-top: 14px;
+  font-size: 14.5px;
+  line-height: 1.62;
   color: #c2d9cf;
-  max-width: 440px;
+  max-width: 460px;
 }
 
 .ops-login-pillars {
-  margin-top: 32px;
+  margin-top: clamp(18px, 2.8vh, 28px);
   display: grid;
-  gap: 11px;
+  gap: 10px;
   max-width: 470px;
 }
 
@@ -2525,8 +2525,8 @@
   display: flex;
   align-items: center;
   gap: 13px;
-  padding: 12px 15px;
-  border-radius: 13px;
+  padding: 11px 14px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.055);
   border: 1px solid rgba(200, 240, 156, 0.14);
   backdrop-filter: blur(8px);
@@ -2535,12 +2535,17 @@
 .ops-login-pillar-icon {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   background: rgba(200, 240, 156, 0.14);
+  border: 1px solid rgba(200, 240, 156, 0.22);
   color: #c8f09c;
   flex: none;
+}
+
+.ops-login-pillar > div {
+  min-width: 0;
 }
 
 .ops-login-pillar strong {
@@ -2548,13 +2553,15 @@
   font-size: 13px;
   font-weight: 700;
   color: #f3faf6;
+  line-height: 1.35;
 }
 
-.ops-login-pillar span {
+.ops-login-pillar > div > span {
   display: block;
   font-size: 11.5px;
   color: #9ec0b2;
-  margin-top: 1px;
+  margin-top: 2px;
+  line-height: 1.45;
 }
 
 .ops-login-foot {
@@ -2562,7 +2569,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 18px;
+  padding-top: 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-family: var(--font-mono, 'JetBrains Mono', monospace);
   font-size: 11px;
@@ -2572,13 +2579,13 @@
 .ops-login-content {
   display: grid;
   place-items: center;
-  padding: 28px;
+  padding: clamp(20px, 3vh, 28px);
 }
 
 .ops-login-card {
   width: 100%;
   max-width: 452px;
-  padding: 36px 34px;
+  padding: clamp(26px, 3.5vh, 36px) 32px;
   background: #ffffff;
   border: 1px solid #c4d5cd;
   border-radius: 14px;
@@ -2627,6 +2634,14 @@
 .ops-login-card input {
   min-height: 42px;
   border-radius: 8px;
+}
+
+.ops-login-card input:-webkit-autofill,
+.ops-login-card input:-webkit-autofill:hover,
+.ops-login-card input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #f6faf8 inset;
+  -webkit-text-fill-color: #0f241d;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 .ops-login-mobile-brand {
