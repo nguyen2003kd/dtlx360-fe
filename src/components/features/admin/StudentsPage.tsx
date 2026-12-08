@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BarChart3, Camera, Eye, Pencil, Plus, QrCode, Trash2, Upload } from 'lucide-react';
+import { BarChart3, Camera, Eye, Pencil, Plus, QrCode, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
+import { PersonCell, Tabs, SearchSelect, Dropdown } from '@/components/ui/premium-controls';
+import { Drawer } from '@/components/shared/Drawer';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
@@ -32,12 +34,12 @@ import {
 import {
   useCreateEnrollment,
   useDeleteEnrollment,
-  useGetEnrollmentDossierStatus,
   useGetEnrollmentProgress,
+  useGetEnrollment,
+  useUpdateEnrollment,
   useListEnrollments,
   useMarkEnrollmentDocument,
   useUpdateEnrollmentProgress,
-  useUploadEnrollmentDocument,
 } from '@/api/endpoints/enrollments/enrollments';
 import type { ProgressDomain } from '@/api/models/progressDomain';
 import { useListCourses } from '@/api/endpoints/courses/courses';
@@ -52,7 +54,6 @@ import {
   useUpdateInstructor,
 } from '@/api/endpoints/instructors/instructors';
 import type {
-  CreateEnrollmentRequest,
   CreateStudentRequest,
   DocEntry,
   Enrollment,
@@ -64,11 +65,10 @@ import { ListStudentsAlert } from '@/api/models';
 import { cn } from '@/lib/utils';
 import { DetailRow, StatusBadge } from './common';
 import { DomainsTable } from './ProgressDomains';
-import { ALLOWED_DOC_EXT, prepareDocumentFile, validateUploadFile } from './upload';
 import { domainLabel, fmtDate } from './format';
-import { WORKFLOW_STEP_LABELS, workflowStepLabel } from '@/lib/workflow-steps';
-
-const WORKFLOW_STEPS = WORKFLOW_STEP_LABELS;
+import { WORKFLOW_STEP_LABELS as WORKFLOW_STEPS, workflowStepLabel } from '@/lib/workflow-steps';
+import { completeIntake } from './student-intake';
+import { EnrollmentDocumentsPanel, DOC_TYPES, type DocType } from './EnrollmentDocumentsPanel';
 
 const ALERT_GROUPS: Array<[ListStudentsAlert, string]> = [
   [ListStudentsAlert.health_check_expired, 'Khám SK hết hạn'],
@@ -77,29 +77,6 @@ const ALERT_GROUPS: Array<[ListStudentsAlert, string]> = [
   [ListStudentsAlert.ekyc_unverified, 'Chưa xác thực định danh'],
   [ListStudentsAlert.progress_below_standard, 'Tiến độ thấp'],
   [ListStudentsAlert.cccd_address_changed, 'CCCD đổi địa chỉ'],
-];
-
-type DocType =
-  | 'portrait'
-  | 'cccd'
-  | 'health_check'
-  | 'application_form'
-  | 'commitment'
-  | 'training_contract'
-  | 'dat_photo'
-  | 'gplx'
-  | 'other';
-
-const DOC_TYPES: Array<[DocType, string]> = [
-  ['portrait', 'Ảnh chân dung'],
-  ['cccd', 'Căn cước công dân'],
-  ['health_check', 'Giấy khám sức khoẻ'],
-  ['application_form', 'Đơn đề nghị học lái xe'],
-  ['commitment', 'Bản cam kết'],
-  ['training_contract', 'Hợp đồng đào tạo'],
-  ['dat_photo', 'Hình nhận dạng DAT'],
-  ['gplx', 'GPLX đã có'],
-  ['other', 'Khác'],
 ];
 
 function stepLabel(step?: number) {
@@ -225,7 +202,8 @@ export function StudentFormDialog({
     <FormDialog
       open={student !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={isNew ? 'Tiếp nhận hồ sơ học viên' : `Sửa hồ sơ ${editing?.code ?? ''}`}
+      pending={pending}
+      title={isNew ? 'Tạo hồ sơ học viên riêng' : `Sửa hồ sơ ${editing?.code ?? ''}`}
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -258,10 +236,10 @@ export function StudentFormDialog({
           </p>
         )}
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? 'Đang lưu...' : isNew ? 'Tạo hồ sơ' : 'Lưu thay đổi'}
           </Button>
         </div>
@@ -301,7 +279,12 @@ const INTAKE_RECEIVED_DOCS: DocType[] = [
   'training_contract',
 ];
 
-function IntakeDialog({ onClose }: { onClose: () => void }) {
+function IntakeDialog({ onClose, existing }: { onClose: () => void; existing?: Student }) {
+  const [savedId, setSavedId] = useState<string | null>(existing?.id ?? null);
+  const savedIdRef = useRef<string | null>(existing?.id ?? null);
+  const inFlight = useRef(false);
+  const [uncertain, setUncertain] = useState(false);
+  const permissions = useAuthStore((state) => state.permissions);
   const parseQR = useParseStudentQR();
   const parseQRImage = useParseStudentQRImage();
   const qrImageInput = useRef<HTMLInputElement>(null);
@@ -309,21 +292,24 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
   const createEnrollment = useCreateEnrollment();
   const markDoc = useMarkEnrollmentDocument();
   const courses = useListCourses({ per_page: 100, status: 'OPEN' });
-  const investors = useListInvestors({ per_page: 100 });
-  const instructors = useListInstructors({ per_page: 100 });
+  const investors = useListInvestors(
+    { per_page: 100 },
+    { query: { enabled: permissions.has('investor:read') } },
+  );
+  const instructors = useListInstructors(
+    { per_page: 100 },
+    { query: { enabled: permissions.has('instructor:read') } },
+  );
   const updateInstructor = useUpdateInstructor();
-  const canWriteInstructor = hasPermission(
-    useAuthStore((s) => s.permissions),
-    'instructor:manage',
-  );
+  const canWriteInstructor = permissions.has('instructor:manage');
+  const [receivedDocs, setReceivedDocs] = useState<Set<DocType>>(() => new Set());
   const [cccdWarning, setCccdWarning] = useState('');
-  const [receivedDocs, setReceivedDocs] = useState<Set<DocType>>(
-    () => new Set(),
-  );
   const pending =
     createStudent.isPending ||
     createEnrollment.isPending ||
-    markDoc.isPending;
+    markDoc.isPending ||
+    parseQR.isPending ||
+    parseQRImage.isPending;
   const {
     register,
     handleSubmit,
@@ -335,12 +321,12 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
     resolver: zodResolver(intakeSchema),
     defaultValues: {
       qr_data: '',
-      code: '',
-      full_name: '',
-      cccd_number: '',
-      birth_year: '',
-      phone: '',
-      address: '',
+      code: existing?.code ?? '',
+      full_name: existing?.full_name ?? '',
+      cccd_number: existing?.cccd_number ?? '',
+      birth_year: existing?.birth_year ? String(existing.birth_year) : '',
+      phone: existing?.phone ?? '',
+      address: existing?.address ?? '',
       course_id: '',
       investor_id: '',
       instructor_id: '',
@@ -358,7 +344,16 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
     if (d.full_name) setValue('full_name', d.full_name);
     if (d.birth_year) setValue('birth_year', String(d.birth_year));
     if (d.address) setValue('address', d.address);
-    if (d.cccd_exists) {
+    if (d.cccd_exists && d.existing_student_id && d.existing_student_code) {
+      savedIdRef.current = d.existing_student_id;
+      setSavedId(d.existing_student_id);
+      setValue('code', d.existing_student_code);
+      setCccdWarning(
+        d.address_differs
+          ? 'Địa chỉ QR khác hồ sơ đã lưu. Kiểm tra và cập nhật tại màn hình hồ sơ nếu cần; ghi danh không sửa thông tin gốc.'
+          : 'Đã tìm thấy hồ sơ trong phạm vi của bạn. Chỉ tạo ghi danh mới.',
+      );
+    } else if (d.cccd_exists) {
       setCccdWarning(
         `CCCD ${d.cccd_number} đã có hồ sơ${d.existing_student_code ? ` (${d.existing_student_code})` : ' ngoài phạm vi của bạn'} — mở hồ sơ hiện có để ghi danh, không tạo trùng.`,
       );
@@ -368,7 +363,7 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
 
   const onParseQR = async () => {
     const raw = watch('qr_data').trim();
-    if (!raw || parseQR.isPending) return;
+    if (!raw || pending || savedIdRef.current || inFlight.current) return;
     setCccdWarning('');
     try {
       const d = await parseQR.mutateAsync({ data: { qr_data: raw } });
@@ -379,7 +374,11 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
   };
 
   const onPickQRImage = async (file: File | undefined) => {
-    if (!file || parseQRImage.isPending) return;
+    if (!file || pending || savedIdRef.current || inFlight.current) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      toast.error('Chọn ảnh JPEG/PNG không quá 10 MB.');
+      return;
+    }
     setCccdWarning('');
     try {
       const d = await parseQRImage.mutateAsync({ data: { file } });
@@ -389,8 +388,14 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const onSubmit = handleSubmit((values) => {
-    if (pending) return;
+  const onSubmit = handleSubmit(async (values) => {
+    if (pending || inFlight.current || uncertain || (!savedIdRef.current && cccdWarning)) return;
+    if (
+      !permissions.has('enrollment:write') ||
+      (!savedIdRef.current && !permissions.has('student:manage'))
+    )
+      return;
+    inFlight.current = true;
     const studentData: CreateStudentRequest = {
       code: values.code.trim(),
       full_name: values.full_name.trim(),
@@ -399,79 +404,70 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
       ...(values.phone ? { phone: values.phone } : {}),
       ...(values.address ? { address: values.address } : {}),
     };
-    createStudent.mutate(
-      { data: studentData },
-      {
-        onSuccess: (res) => {
-          const sid = res.data?.id;
-          if (!sid) {
-            toast.error('Không lấy được mã hồ sơ vừa tạo');
-            return;
-          }
-          const enrollData: CreateEnrollmentRequest = {
-            student_id: sid,
-            course_id: values.course_id,
-            ...(values.investor_id ? { investor_id: values.investor_id } : {}),
-            ...(values.instructor_id
-              ? { instructor_id: values.instructor_id }
-              : {}),
-            ...(values.contact_instructor_id
-              ? { contact_instructor_id: values.contact_instructor_id }
-              : {}),
-            ...(values.health_check_date
-              ? { health_check_date: values.health_check_date }
-              : {}),
-          };
-          createEnrollment.mutate(
-            { data: enrollData },
-            {
-              onSuccess: (enrollRes) => {
-                // [§11.1] Đánh dấu giấy tờ bản giấy đã nhận ngay lúc
-                // tiếp nhận — không coi upload là đủ hồ sơ.
-                const eid = enrollRes.data?.id;
-                if (eid && receivedDocs.size) {
-                  for (const dt of receivedDocs) {
-                    markDoc.mutate({
-                      id: eid,
-                      docType: dt,
-                      data: { has_paper: true },
-                    });
-                  }
-                }
-                void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
-                void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
-                toast.success(`Đã tiếp nhận ${values.full_name} và ghi danh vào khoá`);
-                onClose();
-              },
-              onError: (err) =>
-                setError('root', {
-                  type: 'server',
-                  message: `Hồ sơ đã tạo nhưng ghi danh lỗi: ${getErrorMessage(err)}`,
-                }),
-            },
-          );
+    try {
+      await completeIntake(
+        savedIdRef.current,
+        studentData,
+        {
+          course_id: values.course_id,
+          ...(values.investor_id ? { investor_id: values.investor_id } : {}),
+          ...(values.instructor_id ? { instructor_id: values.instructor_id } : {}),
+          ...(values.contact_instructor_id ? { contact_instructor_id: values.contact_instructor_id } : {}),
+          ...(values.health_check_date ? { health_check_date: values.health_check_date } : {}),
         },
-        onError: (err) => {
-          const apiErr = toApiError(err);
-          if (apiErr.code === 'CONFLICT') {
-            setError('cccd_number', {
-              type: 'server',
-              message: 'CCCD hoặc mã đã tồn tại — không tạo trùng hồ sơ gốc.',
-            });
-            return;
-          }
-          const mapped = applyServerValidation(err, setError);
-          if (!mapped) setError('root', { type: 'server', message: getErrorMessage(err) });
+        {
+          createStudent: async (data) => {
+            const res = await createStudent.mutateAsync({ data });
+            if (!res.data?.id) {
+              setUncertain(true);
+              void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
+            }
+            return res.data?.id;
+          },
+          onStudentSaved: (id) => {
+            savedIdRef.current = id;
+            setSavedId(id);
+            void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
+          },
+          createEnrollment: async (data) => {
+            const result = await createEnrollment.mutateAsync({ data });
+            const eid = result.data?.id;
+            if (eid) {
+              const outcomes = await Promise.allSettled([...receivedDocs].map((docType) => markDoc.mutateAsync({ id: eid, docType, data: { has_paper: true } })));
+              if (outcomes.some((outcome) => outcome.status === 'rejected')) toast.error('Đã ghi danh, một số giấy tờ chưa được đánh dấu. Kiểm tra lại hồ sơ.');
+            }
+            return result;
+          },
         },
-      },
-    );
+      );
+      void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
+      toast.success('Đã ghi danh học viên vào khoá');
+      onClose();
+    } catch (err) {
+      if (savedIdRef.current) {
+        setError('root', {
+          type: 'server',
+          message: `Hồ sơ đã được lưu. Có thể sửa thông tin ghi danh và thử lại: ${getErrorMessage(err)}`,
+        });
+      } else if (toApiError(err).code === 'CONFLICT') {
+        setError('cccd_number', {
+          type: 'server',
+          message: 'CCCD hoặc mã đã tồn tại — chọn hồ sơ hiện có để ghi danh.',
+        });
+      } else if (!applyServerValidation(err, setError)) {
+        setError('root', { type: 'server', message: getErrorMessage(err) });
+      }
+    } finally {
+      inFlight.current = false;
+    }
   });
 
   return (
     <FormDialog
       open
-      onOpenChange={(open) => !open && onClose()}
-      title="Tiếp nhận hồ sơ + ghi danh"
+      onOpenChange={(open) => !open && !pending && !inFlight.current && onClose()}
+      pending={pending}
+      title={savedId ? 'Ghi danh hồ sơ hiện có' : 'Tiếp nhận hồ sơ + ghi danh'}
       description="Dán payload QR CCCD (đọc bằng thiết bị/app quét mã) hoặc nhập tay. Parse phía server — không OCR, không gửi dữ liệu ra ngoài; đọc QR thành công không phải xác thực định danh."
       className="max-w-4xl"
     >
@@ -485,75 +481,87 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
         lưu lượng sẽ báo.
       </p>
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
-        <div className="rounded-md border p-3">
-          <Field label="Payload QR CCCD" hint="Dạng: cccd|cmnd_cũ|họ tên|ddMMyyyy|giới tính|địa chỉ|…">
-            <div className="flex gap-2">
-              <Input
-                placeholder="0790…|…|NGUYEN VAN A|01011990|Nam|…|…"
-                {...register('qr_data')}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onParseQR}
-                disabled={parseQR.isPending}
-              >
-                <QrCode className="h-4 w-4" />
-                {parseQR.isPending ? 'Đang đọc...' : 'Đọc QR'}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => qrImageInput.current?.click()}
-                disabled={parseQRImage.isPending}
-              >
-                <Camera className="h-4 w-4" />
-                {parseQRImage.isPending ? 'Đang giải mã...' : 'QR từ ảnh'}
-              </Button>
-              <input
-                ref={qrImageInput}
-                type="file"
-                accept="image/jpeg,image/png"
-                className="hidden"
-                onChange={(e) => {
-                  void onPickQRImage(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-          </Field>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Ảnh thẻ CCCD chứa mã QR (JPEG/PNG ≤ 10MB) — giải mã phía server, ảnh không được lưu lại.
-          </p>
-          {cccdWarning && (
-            <p role="alert" className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-800">
-              {cccdWarning}
+        {!savedId && (
+          <div className="rounded-md border p-3">
+            <Field
+              label="Payload QR CCCD"
+              hint="Dạng: cccd|cmnd_cũ|họ tên|ddMMyyyy|giới tính|địa chỉ|…"
+            >
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  className="flex-1"
+                  placeholder="0790…|…|NGUYEN VAN A|01011990|Nam|…|…"
+                  {...register('qr_data')}
+                />
+                <Button type="button" variant="outline" onClick={onParseQR} disabled={pending}>
+                  <QrCode className="h-4 w-4" />
+                  {parseQR.isPending ? 'Đang đọc...' : 'Đọc QR'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => qrImageInput.current?.click()}
+                  disabled={pending}
+                >
+                  <Camera className="h-4 w-4" />
+                  {parseQRImage.isPending ? 'Đang giải mã...' : 'QR từ ảnh'}
+                </Button>
+                <input
+                  ref={qrImageInput}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  className="hidden"
+                  onChange={(e) => {
+                    void onPickQRImage(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </Field>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ảnh thẻ CCCD chứa mã QR (JPEG/PNG ≤ 10MB) — giải mã phía server, ảnh không được lưu
+              lại.
             </p>
-          )}
-        </div>
+            {cccdWarning && (
+              <p role="alert" className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-800">
+                {cccdWarning}
+              </p>
+            )}
+          </div>
+        )}
+        {savedId && (
+          <p role="status" className="rounded-md border p-3 text-sm">
+            Hồ sơ gốc đã có. Không tạo lại hoặc sửa hồ sơ tại bước này. {cccdWarning}
+          </p>
+        )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-3">
           <Field label="Mã học viên" required error={errors.code?.message}>
-            <Input placeholder="HV-2026-001" {...register('code')} />
+            <Input placeholder="HV-2026-001" readOnly={!!savedId} {...register('code')} />
           </Field>
-          <Field label="Họ tên" required error={errors.full_name?.message} className="sm:col-span-2">
-            <Input {...register('full_name')} />
+          <Field
+            label="Họ tên"
+            required
+            error={errors.full_name?.message}
+            className="sm:col-span-2"
+          >
+            <Input readOnly={!!savedId} {...register('full_name')} />
           </Field>
           <Field label="Số CCCD" error={errors.cccd_number?.message}>
-            <Input {...register('cccd_number')} />
+            <Input readOnly={!!savedId} {...register('cccd_number')} />
           </Field>
           <Field label="Năm sinh" error={errors.birth_year?.message}>
-            <Input type="number" min={1900} {...register('birth_year')} />
+            <Input type="number" min={1900} readOnly={!!savedId} {...register('birth_year')} />
           </Field>
           <Field label="Điện thoại" error={errors.phone?.message}>
-            <Input {...register('phone')} />
+            <Input readOnly={!!savedId} {...register('phone')} />
           </Field>
           <Field label="Địa chỉ" error={errors.address?.message} className="sm:col-span-3">
-            <Input {...register('address')} />
+            <Input readOnly={!!savedId} {...register('address')} />
           </Field>
-        </div>
+        </fieldset>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
           <Field label="Khoá ghi danh" required error={errors.course_id?.message}>
             <Select {...register('course_id')}>
               <option value="">Chọn khoá</option>
@@ -643,7 +651,7 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
           <Field label="Ngày khám sức khoẻ" error={errors.health_check_date?.message}>
             <Input type="date" {...register('health_check_date')} />
           </Field>
-        </div>
+        </fieldset>
 
         {/* [§11.1] Đánh dấu giấy tờ bản giấy đã nhận khi tiếp nhận —
             ghi has_paper, không phải upload file. */}
@@ -686,11 +694,11 @@ function IntakeDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <div className="ops-dialog-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Huỷ
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Đang tiếp nhận...' : 'Tiếp nhận & ghi danh'}
+          <Button type="submit" disabled={pending || uncertain || (!savedId && !!cccdWarning)}>
+            {pending ? 'Đang xử lý...' : savedId ? 'Ghi danh' : 'Tiếp nhận & ghi danh'}
           </Button>
         </div>
       </form>
@@ -874,173 +882,6 @@ function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
 
 // ---------- Enrollment documents (hồ sơ giấy tờ) ----------
 
-function DocumentsPanel({ enrollment }: { enrollment: Enrollment }) {
-  const enrollmentId = enrollment.id ?? '';
-  const mark = useMarkEnrollmentDocument();
-  const upload = useUploadEnrollmentDocument();
-  const dossier = useGetEnrollmentDossierStatus(enrollmentId);
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploadType, setUploadType] = useState<DocType>('cccd');
-  const docs = (enrollment.documents ?? {}) as Record<string, DocEntry | undefined>;
-  const rules = dossier.data?.data;
-  const statusByType = new Map(
-    (rules?.items ?? []).map((it) => [it.doc_type, it]),
-  );
-
-  const togglePaper = (docType: DocType, has: boolean) => {
-    mark.mutate(
-      { id: enrollmentId, docType, data: { has_paper: !has } },
-      {
-        onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
-          void queryClient.invalidateQueries({
-            queryKey: [`/api/v1/enrollments/${enrollmentId}/dossier-status`],
-          });
-          toast.success(!has ? 'Đã đánh dấu có bản giấy' : 'Đã bỏ đánh dấu bản giấy');
-        },
-        onError: (err) => toast.error(getErrorMessage(err)),
-      },
-    );
-  };
-
-  const onUpload = async (file: File) => {
-    const fileErr = validateUploadFile(file.name, file.size);
-    if (fileErr) {
-      toast.error(fileErr);
-      return;
-    }
-    // Ảnh thu nhỏ trước khi lưu (HDSD §3 — tệp tài liệu ≤1,5 MB).
-    const prepared = await prepareDocumentFile(file);
-    if (!prepared) {
-      toast.error('Không đọc được ảnh — vui lòng chọn lại.');
-      return;
-    }
-    if (prepared.size > 1536 * 1024) {
-      toast.error('Tệp vượt quá 1,5 MB sau khi thu nhỏ.');
-      return;
-    }
-    upload.mutate(
-      { id: enrollmentId, data: { file: prepared, doc_type: uploadType } },
-      {
-        onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
-          void queryClient.invalidateQueries({
-            queryKey: [`/api/v1/enrollments/${enrollmentId}/dossier-status`],
-          });
-          toast.success('Đã tải giấy tờ lên');
-        },
-        onError: (err) => toast.error(getErrorMessage(err)),
-      },
-    );
-  };
-
-  return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        Giấy tờ tính “đã nộp” khi có <b>file tải lên</b> hoặc <b>bản giấy</b>
-        {rules?.rules_configured
-          ? ' — đã áp dụng quy tắc hồ sơ đã cấu hình (một số loại có thể bắt buộc file).'
-          : ' — chưa cấu hình quy tắc bắt buộc theo hạng (documents.rules); đánh dấu “Bắt buộc” chỉ là tham khảo.'}
-        Upload thành công không đồng nghĩa đủ hồ sơ.
-      </p>
-      {rules?.rules_configured && (rules.missing_required?.length ?? 0) > 0 && (
-        <p role="alert" className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">
-          Thiếu giấy tờ bắt buộc: {(rules.missing_required ?? []).join(', ')}
-        </p>
-      )}
-      <div className="ops-table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Giấy tờ</th>
-              <th>File</th>
-              <th>Bản giấy</th>
-              <th>Cập nhật</th>
-            </tr>
-          </thead>
-          <tbody>
-            {DOC_TYPES.map(([key, label]) => {
-              const d = docs[key];
-              const hasFile = !!d?.file_key;
-              const hasPaper = !!d?.has_paper;
-              const rule = statusByType.get(key);
-              return (
-                <tr key={key}>
-                  <td className="font-medium">
-                    {label}
-                    {rules?.rules_configured && rule?.required && (
-                      <StatusBadge label="Bắt buộc" tone="warn" />
-                    )}
-                  </td>
-                  <td>
-                    {hasFile ? (
-                      <StatusBadge label="Đã tải file" tone="good" />
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </td>
-                  <td>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={hasPaper}
-                        disabled={!canWrite || mark.isPending}
-                        onChange={() => togglePaper(key, hasPaper)}
-                      />
-                      {hasPaper ? 'Đã nộp' : 'Chưa nộp'}
-                    </label>
-                  </td>
-                  <td className="text-muted-foreground">
-                    {d?.updated_at || d?.paper_at
-                      ? fmtDate(d.updated_at ?? d.paper_at)
-                      : '—'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {canWrite && (
-        <div className="flex flex-wrap items-end gap-2">
-          <Select
-            value={uploadType}
-            onChange={(e) => setUploadType(e.target.value as typeof uploadType)}
-            aria-label="Loại giấy tờ"
-            className="w-56"
-          >
-            {DOC_TYPES.map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <Button
-            variant="outline"
-            disabled={upload.isPending}
-            onClick={() => fileRef.current?.click()}
-          >
-            <Upload className="h-4 w-4" />
-            {upload.isPending ? 'Đang tải...' : 'Tải file lên'}
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            className="hidden"
-            accept={ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void onUpload(f);
-              e.target.value = '';
-            }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ---------- Student detail ----------
 
 // ---------- Enrollment exam history (ORM-057/058/062 — [D] §11.3
@@ -1193,7 +1034,7 @@ function EnrollmentRows({ studentId }: { studentId: string }) {
             <th>NĐT</th>
             <th>Khám SK</th>
             <th>Giấy tờ</th>
-            <th></th>
+            <th>Thao tác</th>
           </tr>
         </thead>
         <tbody>
@@ -1214,8 +1055,8 @@ function EnrollmentRows({ studentId }: { studentId: string }) {
                   <td>
                     {e.id && (
                       <Button
-                        variant="ghost"
-                        className="ops-row-action"
+                        variant="soft"
+                        size="sm"
                         onClick={() => setExpanded(open ? null : e.id!)}
                       >
                         {open ? 'Thu gọn' : 'Kết quả'}
@@ -1464,6 +1305,70 @@ function EkycPanel({
 
 // ---------- Enrollment tab (list + filters + delete + docs) ----------
 
+function EnrollmentEditDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const detail = useGetEnrollment(id);
+  return <FormDialog open onOpenChange={(o) => !o && onClose()} title="Chỉnh sửa ghi danh">
+    {detail.isPending ? <Loading label="Đang tải ghi danh..." /> : detail.isError || !detail.data?.data ?
+      <p role="alert" className="text-sm text-destructive">{getErrorMessage(detail.error ?? new Error('Không có dữ liệu ghi danh.'))}</p> :
+      <EnrollmentEditForm key={id} enrollment={detail.data.data} onClose={onClose} />}
+  </FormDialog>;
+}
+
+function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; onClose: () => void }) {
+  const permissions = useAuthStore((s) => s.permissions);
+  const role = useAuthStore((s) => s.user?.role);
+  const canWrite = permissions.has('enrollment:write') && !!role &&
+    !['INVESTOR','TEACHER','STUDENT','OWNER'].includes(role);
+  const canInstructor = permissions.has('instructor:read');
+  const instructors = useListInstructors({ per_page: 100 }, { query: { enabled: canInstructor } });
+  const update = useUpdateEnrollment();
+  const lock = useRef(false);
+  const [assigned, setAssigned] = useState(enrollment.instructor_id ?? '');
+  const [contact, setContact] = useState(enrollment.contact_instructor_id ?? '');
+  const [health, setHealth] = useState(enrollment.health_check_date?.slice(0, 10) ?? '');
+  const [changedHealth, setChangedHealth] = useState(false);
+  const changed = (canInstructor && (assigned !== (enrollment.instructor_id ?? '') || contact !== (enrollment.contact_instructor_id ?? ''))) || changedHealth;
+  const options = (current?: string | null) => <>
+    <option value="">— Chưa phân công —</option>
+    {current && !instructors.data?.data?.some((i) => i.id === current) && <option value={current}>Giáo viên hiện tại</option>}
+    {(instructors.data?.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.code} · {i.full_name}</option>)}
+  </>;
+  async function save() {
+    if (!canWrite || !enrollment.id || !changed || update.isPending || lock.current) return;
+    lock.current = true;
+    try {
+      await update.mutateAsync({ id: enrollment.id, data: {
+        ...(canInstructor && assigned !== (enrollment.instructor_id ?? '') ?
+          assigned ? { instructor_id: assigned } : { clear_instructor: true } : {}),
+        ...(canInstructor && contact !== (enrollment.contact_instructor_id ?? '') ?
+          contact ? { contact_instructor_id: contact } : { clear_contact_instructor: true } : {}),
+        ...(changedHealth && health ? { health_check_date: health } : {}),
+      } });
+      await queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
+      await queryClient.invalidateQueries({ queryKey: [`/api/v1/enrollments/${enrollment.id}`] });
+      if (enrollment.student_id) await queryClient.invalidateQueries({ queryKey: [`/api/v1/students/${enrollment.student_id}/enrollments`] });
+      toast.success('Đã cập nhật thông tin ghi danh');
+      onClose();
+    } catch (error) { toast.error(getErrorMessage(error)); }
+    finally { lock.current = false; }
+  }
+  return <div className="space-y-3">
+    <p className="text-sm text-muted-foreground">Chỉnh thông tin giáo viên và ngày khám sức khỏe; không thay đổi khóa, nhà đầu tư hoặc bước đào tạo.</p>
+    <fieldset disabled={update.isPending || !canWrite} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {canInstructor && <>
+        <Field label="Giáo viên phụ trách"><Select value={assigned} onChange={(e) => setAssigned(e.target.value)}>{options(enrollment.instructor_id)}</Select></Field>
+        <Field label="Giáo viên liên hệ"><Select value={contact} onChange={(e) => setContact(e.target.value)}>{options(enrollment.contact_instructor_id)}</Select></Field>
+      </>}
+      <Field label="Ngày khám sức khỏe"><Input type="date" value={health} onChange={(e) => { setHealth(e.target.value); setChangedHealth(e.target.value !== (enrollment.health_check_date?.slice(0, 10) ?? '')); }} /></Field>
+    </fieldset>
+    {instructors.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(instructors.error)}</p>}
+    {changedHealth && !health && <p role="alert" className="text-sm text-destructive">Chưa có quy tắc xóa ngày khám sức khỏe; vui lòng nhập ngày hợp lệ.</p>}
+    <div className="flex justify-end gap-2"><Button variant="outline" disabled={update.isPending} onClick={onClose}>Quay lại</Button>
+      <Button disabled={!changed || !canWrite || (changedHealth && !health)} loading={update.isPending} onClick={() => void save()}>Lưu thông tin</Button></div>
+  </div>;
+}
+
 function EnrollmentsTab() {
   // ORM-073 — deep-link từ Quy trình khóa học: ?course_id&workflow_step
   // pre-fill bộ lọc (bấm số HV từng bước → danh sách tương ứng).
@@ -1493,9 +1398,13 @@ function EnrollmentsTab() {
   const instructors = useListInstructors({ per_page: 100 });
   const [deleting, setDeleting] = useState<Enrollment | null>(null);
   const [docsFor, setDocsFor] = useState<Enrollment | null>(null);
+  const [editingEnrollmentId, setEditingEnrollmentId] = useState('');
   const [progressFor, setProgressFor] = useState<Enrollment | null>(null);
   const del = useDeleteEnrollment();
-  const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
+  const permissions = useAuthStore((s) => s.permissions);
+  const role = useAuthStore((s) => s.user?.role);
+  const canWrite = hasPermission(permissions, 'enrollment:write') &&
+    !!role && !['INVESTOR','TEACHER','STUDENT','OWNER'].includes(role);
 
   const studentName = useMemo(
     () => (id?: string) =>
@@ -1579,6 +1488,8 @@ function EnrollmentsTab() {
             >
               <BarChart3 className="h-4 w-4" />
             </Button>
+            {canWrite && e.id && <Button variant="ghost" className="ops-row-action" title="Chỉnh sửa ghi danh"
+              aria-label="Chỉnh sửa ghi danh" onClick={() => setEditingEnrollmentId(e.id ?? '')}><Pencil className="h-4 w-4" /></Button>}
             {canWrite && (
               <Button
                 variant="ghost"
@@ -1680,6 +1591,7 @@ function EnrollmentsTab() {
         nghiệp vụ (Báo cáo 1 / transition).
       </p>
 
+      {editingEnrollmentId && canWrite && <EnrollmentEditDialog key={editingEnrollmentId} id={editingEnrollmentId} onClose={() => setEditingEnrollmentId('')} />}
       <FormDialog
         open={!!docsFor}
         onOpenChange={(open) => !open && setDocsFor(null)}
@@ -1687,11 +1599,8 @@ function EnrollmentsTab() {
         className="max-w-4xl"
       >
         {docsFor && (
-          <DocumentsPanel
-            enrollment={
-              (query.data?.data ?? []).find((e) => e.id === docsFor.id) ??
-              docsFor
-            }
+          <EnrollmentDocumentsPanel
+            enrollment={(query.data?.data ?? []).find((e) => e.id === docsFor.id) ?? docsFor}
           />
         )}
       </FormDialog>
@@ -1706,6 +1615,8 @@ function EnrollmentsTab() {
       </FormDialog>
 
       <ConfirmDialog
+        confirmLabel="Xóa ghi danh"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title="Xoá ghi danh?"
@@ -1744,6 +1655,7 @@ export default function StudentsPage() {
   );
   const [form, setForm] = useState<Student | 'new' | null>(null);
   const [intakeOpen, setIntakeOpen] = useState(false);
+  const [enrolling, setEnrolling] = useState<Student | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Student | null>(null);
   // ORM-070: deep-link ?student=<id> — trang Cảnh báo mở đúng hồ sơ
@@ -1761,8 +1673,13 @@ export default function StudentsPage() {
     }
   }, [searchParams, setSearchParams]);
   const del = useDeleteStudent();
-  const canManage = hasPermission(useAuthStore((s) => s.permissions), 'student:manage');
-  const canEnroll = hasPermission(useAuthStore((s) => s.permissions), 'enrollment:write');
+  const canManage = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'student:manage',
+  );
+  const canEnroll = useAuthStore(
+    (s) => s.permissions.has('enrollment:write') && s.permissions.has('course:read'),
+  );
 
   const columns: ServerColumn<Student>[] = useMemo(
     () => [
@@ -1772,7 +1689,12 @@ export default function StudentsPage() {
         sortKey: 'code',
         cell: (s) => <span className="font-semibold text-slate-800">{s.code}</span>,
       },
-      { id: 'name', header: 'Họ tên', sortKey: 'full_name', cell: (s) => s.full_name || '—' },
+      {
+        id: 'name',
+        header: 'Họ tên',
+        sortKey: 'full_name',
+        cell: (s) => <PersonCell name={s.full_name} />,
+      },
       {
         id: 'cccd',
         header: 'CCCD',
@@ -1794,43 +1716,62 @@ export default function StudentsPage() {
         id: 'actions',
         header: 'Thao tác',
         cell: (s) => (
-          <div className="flex gap-1">
+          <div className="ui-row-actions">
             <Button
               variant="ghost"
               className="ops-row-action"
-              title="Chi tiết"
-              aria-label="Chi tiết"
+              size="icon"
+              disabled={!s.id}
+              title="Xem hồ sơ"
+              aria-label={`Xem hồ sơ ${s.full_name ?? s.code ?? ''}`}
               onClick={() => s.id && setViewingId(s.id)}
             >
               <Eye className="h-4 w-4" />
             </Button>
-            {canManage && (
-              <>
-                <Button
-                  variant="ghost"
-                  className="ops-row-action"
-                  title="Chỉnh sửa"
-                  aria-label="Chỉnh sửa"
-                  onClick={() => setForm(s)}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="ops-row-action"
-                  title="Xoá"
-                  aria-label="Xoá"
-                  onClick={() => setDeleting(s)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </>
+            {canManage && s.id && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="ops-row-action"
+                aria-label={`Sửa hồ sơ ${s.full_name ?? s.code ?? ''}`}
+                title="Sửa hồ sơ"
+                onClick={() => setForm(s)}
+              >
+                <Pencil size={16} />
+              </Button>
+            )}
+            {s.id && (canEnroll || canManage) && (
+              <Dropdown
+                compact
+                label={`Thao tác hồ sơ ${s.full_name ?? s.code ?? ''}`}
+                items={[
+                  ...(canEnroll && s.id
+                    ? [
+                        {
+                          label: 'Ghi danh vào khoá',
+                          icon: <Plus size={16} />,
+                          onSelect: () => setEnrolling(s),
+                        },
+                      ]
+                    : []),
+                  ...(canManage
+                    ? [
+                        {
+                          label: 'Xoá',
+                          icon: <Trash2 size={16} />,
+                          danger: true,
+                          onSelect: () => setDeleting(s),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             )}
           </div>
         ),
       },
     ],
-    [canManage],
+    [canManage, canEnroll],
   );
 
   return (
@@ -1839,54 +1780,63 @@ export default function StudentsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Học viên</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Hồ sơ gốc (student master) tách khỏi ghi danh (enrollment) — một học viên có thể học
-            nhiều khoá.
+            Tiếp nhận & ghi danh vào khóa học, hoặc tạo hồ sơ riêng để bổ sung ghi danh sau.
           </p>
         </div>
-        <div className="flex gap-2">
-          {(canManage || canEnroll) && (
+        <div className="ui-page-actions">
+          {canManage && canEnroll && (
             <Button onClick={() => setIntakeOpen(true)}>
               <QrCode className="h-4 w-4" />
-              Tiếp nhận hồ sơ
+              Tiếp nhận & ghi danh
             </Button>
           )}
           <Can permission="student:manage">
-            <Button variant="outline" onClick={() => setForm('new')}>
+            <Button variant={canEnroll ? 'outline' : 'default'} onClick={() => setForm('new')}>
               <Plus className="h-4 w-4" />
-              Thêm hồ sơ
+              Tạo hồ sơ riêng
             </Button>
           </Can>
         </div>
       </header>
 
-      <div className="mb-4 flex gap-1 border-b">
-        {(
-          [
-            ['students', 'Hồ sơ học viên'],
-            ['enrollments', 'Ghi danh (enrollment)'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              'border-b-2 px-3 py-2 text-sm font-medium',
-              tab === key
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Phân hệ học viên"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'students', label: 'Hồ sơ học viên' },
+          { value: 'enrollments', label: 'Ghi danh (enrollment)' },
+        ]}
+      />
 
       {tab === 'students' ? (
         <ServerTable
           data={query.data?.data}
           meta={query.data?.meta}
           columns={columns}
+          preferenceKey="students-master"
+          onResetFilters={list.resetFilters}
+          filterKey={JSON.stringify(list.filters)}
+          contextActions={(s) => (
+            <>
+              <Button variant="outline" onClick={() => s.id && setViewingId(s.id)} disabled={!s.id}>
+                <Eye size={16} />
+                Xem hồ sơ
+              </Button>
+              {canManage && s.id && (
+                <Button variant="outline" onClick={() => setForm(s)}>
+                  <Pencil size={16} />
+                  Chỉnh sửa
+                </Button>
+              )}
+              {canEnroll && s.id && (
+                <Button onClick={() => setEnrolling(s)}>
+                  <Plus size={16} />
+                  Ghi danh
+                </Button>
+              )}
+            </>
+          )}
           rowKey={(s) => s.id ?? s.code ?? ''}
           isPending={query.isPending}
           isError={query.isError}
@@ -1917,19 +1867,19 @@ export default function StudentsPage() {
                 }
                 aria-label="4 số cuối CCCD"
               />
-              <Select
-                value={list.filters.alert ?? ''}
-                onChange={(e) => list.setFilter('alert', e.target.value || undefined)}
-                aria-label="Lọc cảnh báo"
-                className="w-52"
-              >
-                <option value="">Cảnh báo: tất cả</option>
-                {ALERT_GROUPS.map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
+              <div className="w-52 max-w-full">
+                <SearchSelect
+                  label="Lọc cảnh báo"
+                  value={list.filters.alert ?? ''}
+                  onChange={(value) =>
+                    list.setFilter('alert', (value || undefined) as ListStudentsAlert | undefined)
+                  }
+                  choices={[
+                    { value: '', label: 'Cảnh báo: tất cả' },
+                    ...ALERT_GROUPS.map(([value, label]) => ({ value, label })),
+                  ]}
+                />
+              </div>
             </div>
           }
         />
@@ -1938,18 +1888,20 @@ export default function StudentsPage() {
       )}
 
       {intakeOpen && <IntakeDialog onClose={() => setIntakeOpen(false)} />}
+      {enrolling && <IntakeDialog existing={enrolling} onClose={() => setEnrolling(null)} />}
       {form !== null && <StudentFormDialog student={form} onClose={() => setForm(null)} />}
 
-      <FormDialog
+      <Drawer
         open={!!viewingId}
         onOpenChange={(open) => !open && setViewingId(null)}
         title="Chi tiết học viên"
-        className="max-w-4xl"
       >
         {viewingId && <StudentDetail studentId={viewingId} />}
-      </FormDialog>
+      </Drawer>
 
       <ConfirmDialog
+        confirmLabel="Xóa hồ sơ"
+        tone="destructive"
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá hồ sơ ${deleting?.code ?? ''}?`}

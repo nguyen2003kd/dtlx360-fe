@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Field, Select } from '@/components/shared/Field';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { getErrorMessage } from '@/utils/error';
 import { useGetCourseStats, useListCourses } from '@/api/endpoints/courses/courses';
-import { cn } from '@/lib/utils';
+import { MetricCard } from './MetricCard';
 import { WORKFLOW_STEP_LABELS as STEP_LABELS } from '@/lib/workflow-steps';
 
 /**
@@ -17,19 +18,22 @@ export function WorkflowPage({ path }: { path: (page: string) => string }) {
   const courses = useListCourses({ per_page: 100 });
   const stats = useGetCourseStats(courseId, { query: { enabled: !!courseId } });
   const data = stats.data?.data;
-  const max = useMemo(() => {
-    if (!data?.by_workflow_step) return 1;
-    return Math.max(1, ...Object.values(data.by_workflow_step));
-  }, [data]);
+  const max = Math.max(1, ...Object.values(data?.by_workflow_step ?? {}));
 
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Quy trình khóa học</h1>
-      <p className="text-sm text-muted-foreground">
-        Phân bố hồ sơ theo 9 bước nghiệp vụ của từng khoá — dữ liệu thật từ enrollment.
-      </p>
-      <div className="rounded-lg border bg-card p-4 sm:p-5">
-        <Field label="Khoá học" className="max-w-md">
+    <section className="space-y-5">
+      <header className="ops-page-heading">
+        <div>
+          <span className="ops-eyebrow">PIPELINE 09 BƯỚC</span>
+          <h1>Quy trình khóa học</h1>
+          <p>
+            Phân bố hồ sơ theo 9 bước nghiệp vụ của từng khoá — dữ liệu thời gian thực từ
+            enrollment.
+          </p>
+        </div>
+      </header>
+      <div className="ops-dashboard-section">
+        <Field label="Chọn khoá học cần phân tích" className="max-w-md">
           <Select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
             <option value="">Chọn khoá…</option>
             {(courses.data?.data ?? []).map((c) => (
@@ -46,70 +50,81 @@ export function WorkflowPage({ path }: { path: (page: string) => string }) {
         )}
       </div>
       {!courseId ? (
-        <EmptyState title="Chọn khoá để xem phân bố" />
+        <div className="ops-panel">
+          <EmptyState title="Chọn một khoá học để hiển thị phân bố 9 bước nghiệp vụ" />
+        </div>
       ) : stats.isPending ? (
         <Loading label="Đang tải thống kê..." />
       ) : stats.isError || !data ? (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-destructive">
           {getErrorMessage(stats.error)}
         </p>
       ) : (
-        <div className="rounded-lg border bg-card p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap gap-4 text-sm">
-            <span>
-              Chỉ tiêu: <b>{data.target_students ?? '—'}</b>
-            </span>
-            <span>
-              Đã ghi danh: <b>{data.enrolled_total ?? 0}</b>
-            </span>
-            <span>
-              Lưu lượng:{' '}
-              <b>
-                {data.quota_locked
-                  ? `${data.submitted_slots ?? 0}/${data.allocated_slots ?? 0} đã nộp`
-                  : 'Chưa chốt'}
-              </b>
-            </span>
+        <div className="space-y-5">
+          <div className="ops-metric-grid">
+            <MetricCard
+              className="ops-metric-featured"
+              label="Chỉ tiêu khoá học"
+              value={data.target_students ?? '—'}
+              hint="Số lượng học viên theo kế hoạch"
+            />
+            <MetricCard
+              label="Đã ghi danh"
+              value={data.enrolled_total ?? 0}
+              hint="Tổng hồ sơ đang thuộc khoá"
+            />
+            <MetricCard
+              label="Trạng thái lưu lượng"
+              value={
+                data.quota_locked
+                  ? `${data.submitted_slots ?? 0} / ${data.allocated_slots ?? 0}`
+                  : 'Chưa chốt'
+              }
+              hint={data.quota_locked ? 'Suất đã nộp trên tổng phân bổ' : 'Chờ chốt phân bổ lưu lượng'}
+              warn={!data.quota_locked}
+            />
           </div>
-          <div className="space-y-2">
-            {STEP_LABELS.map((label, i) => {
-              const step = i + 1;
-              const count = data.by_workflow_step?.[String(step)] ?? 0;
-              return (
-                <div key={step} className="flex items-center gap-3 text-sm">
-                  <span className="w-44 shrink-0">
-                    <b className="mr-1 text-primary">{String(step).padStart(2, '0')}</b>
-                    {label}
-                  </span>
-                  <span
-                    className="h-3 flex-1 rounded bg-muted"
-                    role="progressbar"
-                    aria-label={label}
-                    aria-valuemin={0}
-                    aria-valuemax={max}
-                    aria-valuenow={count}
-                  >
+          <div className="ops-panel">
+            <header className="ops-panel-head">
+              <div>
+                <h2>Ma trận tiến độ 9 bước</h2>
+                <p>Nhấn vào số lượng từng bước để mở danh sách hồ sơ tương ứng</p>
+              </div>
+              <Link to={path('students')} className="ops-panel-link">
+                Hồ sơ học viên <ArrowRight size={14} />
+              </Link>
+            </header>
+            <div className="ops-panel-body">
+              {STEP_LABELS.map((label, i) => {
+                const step = i + 1;
+                const count = data.by_workflow_step?.[String(step)] ?? 0;
+                return (
+                  <div key={step} className="ops-stage-row">
+                    <span className="ops-stage-index">{String(step).padStart(2, '0')}</span>
+                    <span className="ops-stage-label">{label}</span>
                     <span
-                      className={cn('block h-3 rounded bg-primary/70')}
-                      style={{ width: `${(count / max) * 100}%` }}
-                    />
-                  </span>
-                  {/* ORM-073 — bấm số → danh sách ghi danh lọc
-                      theo khóa + bước (deep-link EnrollmentsTab). */}
-                  <Link
-                    to={`${path('students')}?tab=enrollments&course_id=${courseId}&workflow_step=${step}`}
-                    className="w-10 text-right font-bold text-primary hover:underline"
-                    aria-label={`Xem ${count} học viên ở bước ${step}`}
-                  >
-                    {count}
-                  </Link>
-                </div>
-              );
-            })}
+                      className="ops-stage-track"
+                      role="progressbar"
+                      aria-label={label}
+                      aria-valuemin={0}
+                      aria-valuemax={max}
+                      aria-valuenow={count}
+                    >
+                      <i style={{ width: `${(count / max) * 100}%` }} />
+                    </span>
+                    {/* ORM-073 — bấm số → danh sách ghi danh lọc theo khóa + bước */}
+                    <Link
+                      to={`${path('students')}?tab=enrollments&course_id=${courseId}&workflow_step=${step}`}
+                      className="text-right font-mono font-bold text-primary hover:underline"
+                      aria-label={`Xem ${count} học viên ở bước ${step}`}
+                    >
+                      {count}
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <Link to={path('students')} className="mt-4 inline-block text-sm text-primary">
-            Xem hồ sơ học viên
-          </Link>
         </div>
       )}
     </section>

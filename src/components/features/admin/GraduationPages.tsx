@@ -27,9 +27,9 @@ import {
 } from '@/api/endpoints/report2/report2';
 import {
   downloadEnrollmentDocument,
+  downloadEnrollmentDossier,
   useGetEnrollmentDossierStatus,
 } from '@/api/endpoints/enrollments/enrollments';
-import { customInstance } from '@/api/mutator/custom-instance';
 import {
   printPages,
   printTableHtml,
@@ -95,9 +95,9 @@ export function GraduationEligibilityPage() {
         <div>
           <h1>Điều kiện tốt nghiệp</h1>
           <p>
-            Đánh giá 5 chỉ số (lý thuyết, cabin, km DAT, DAT ban đêm, đường trường số tự động)
-            theo program_snapshot của khoá + hồ sơ giấy tờ + sức khỏe. Cùng một bộ đánh giá với
-            kỳ xét — thiếu định mức/dữ liệu → Chưa xác định, không coi là đủ.
+            Đánh giá 5 chỉ số (lý thuyết, cabin, km DAT, DAT ban đêm, đường trường số tự động) theo
+            program_snapshot của khoá + hồ sơ giấy tờ + sức khỏe. Cùng một bộ đánh giá với kỳ xét —
+            thiếu định mức/dữ liệu → Chưa xác định, không coi là đủ.
           </p>
         </div>
       </header>
@@ -188,8 +188,8 @@ export function GraduationResultsPage() {
         <div>
           <h1>Kết quả tốt nghiệp</h1>
           <p>
-            Nhập điểm/kết quả từng phần kiểm tra (catalog theo exam.config của kỳ), tổng hợp
-            kết quả, chốt kỳ. Kỳ đã chốt là bất biến.
+            Nhập điểm/kết quả từng phần kiểm tra (catalog theo exam.config của kỳ), tổng hợp kết
+            quả, chốt kỳ. Kỳ đã chốt là bất biến.
           </p>
         </div>
       </header>
@@ -253,15 +253,15 @@ export function Report2Page() {
         <div>
           <h1>Báo cáo 2 — danh sách tốt nghiệp</h1>
           <p>
-            Kiểm tra lại sức khỏe tại thời điểm lập báo cáo; rà soát định danh/hồ sơ. Export là
-            nội bộ — không phải biểu mẫu pháp lý và không đồng nghĩa đã gửi Sở (template chính
-            thức: NOT VERIFIED).
+            Kiểm tra lại sức khỏe tại thời điểm lập báo cáo; rà soát định danh/hồ sơ. Export là nội
+            bộ — không phải biểu mẫu pháp lý và không đồng nghĩa đã gửi Sở (template chính thức: NOT
+            VERIFIED).
           </p>
         </div>
       </header>
       <div className={panel}>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72">{picker}</div>
+          <div className="w-full sm:w-72">{picker}</div>
           {d && canMarkReport2 && eligibleIds.length > 0 && (
             <Button
               variant="outline"
@@ -420,7 +420,10 @@ export function Report2Page() {
                     </td>
                     <td className="p-3 font-mono text-xs">{e.cert_no || '—'}</td>
                     <td className="p-3">
-                      <StatusBadge label={e.graduated ? 'Đã TN' : 'Chưa'} tone={e.graduated ? 'good' : 'muted'} />
+                      <StatusBadge
+                        label={e.graduated ? 'Đã TN' : 'Chưa'}
+                        tone={e.graduated ? 'good' : 'muted'}
+                      />
                     </td>
                     <td className="p-3">
                       {e.health_expired ? (
@@ -440,7 +443,10 @@ export function Report2Page() {
                       {(e.missing ?? []).length ? (e.missing ?? []).join(', ') : '—'}
                     </td>
                     <td className="p-3">
-                      <StatusBadge label={e.sent ? 'Đã gửi' : 'Chưa gửi'} tone={e.sent ? 'warn' : 'muted'} />
+                      <StatusBadge
+                        label={e.sent ? 'Đã gửi' : 'Chưa gửi'}
+                        tone={e.sent ? 'warn' : 'muted'}
+                      />
                     </td>
                     <td className="p-3">
                       <StatusBadge
@@ -463,6 +469,8 @@ export function Report2Page() {
         ))}
       {!courseId && <EmptyState title="Chọn khoá để xem Báo cáo 2" />}
       <ConfirmDialog
+        confirmLabel="Ghi nhận đã lập BC2"
+        tone="success"
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Ghi nhận đã lập Báo cáo 2?"
@@ -493,13 +501,7 @@ export function Report2Page() {
 
 // ============================ Chứng chỉ & thẻ HV =======================
 
-function CertPrintDialog({
-  cert,
-  onClose,
-}: {
-  cert: CertificateView | null;
-  onClose: () => void;
-}) {
+function CertPrintDialog({ cert, onClose }: { cert: CertificateView | null; onClose: () => void }) {
   const eid = cert?.enrollment_id ?? '';
   const preview = useCertPreview(eid, { query: { enabled: !!eid } });
   const print = usePrintCertificate();
@@ -868,11 +870,7 @@ function DossierDialog({
     if (!eid) return;
     setBusyKey('all');
     try {
-      const blob = await customInstance<Blob>({
-        url: `/api/v1/enrollments/${eid}/dossier/download`,
-        method: 'GET',
-        responseType: 'blob',
-      });
+      const blob = await downloadEnrollmentDossier(eid);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -897,16 +895,17 @@ function DossierDialog({
     >
       {q.isPending ? (
         <Loading label="Đang tải hồ sơ..." />
+      ) : q.isError ? (
+        <p role="alert" className="text-sm text-destructive">{getErrorMessage(q.error)}</p>
       ) : (
         <div className="space-y-3">
           <table className="w-full text-left text-sm">
             <thead className="bg-muted">
               <tr>
-                {['Giấy tờ', 'File', 'Bản giấy', ''].map((c) => (
-                  <th key={c} className="whitespace-nowrap p-2">
-                    {c}
-                  </th>
-                ))}
+                <th>Giấy tờ</th>
+                <th>File</th>
+                <th>Bản giấy</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -931,7 +930,8 @@ function DossierDialog({
                   <td className="p-2 text-right">
                     {i.has_file && i.doc_type && (
                       <Button
-                        variant="ghost"
+                        variant="outline"
+                        size="sm"
                         onClick={() => downloadOne(i.doc_type as string)}
                         disabled={busyKey === i.doc_type}
                       >
@@ -1010,7 +1010,7 @@ export function CertificatesPage() {
       </header>
       <div className={panel}>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72">{picker}</div>
+          <div className="w-full sm:w-72">{picker}</div>
           <div className="flex gap-1 border-b">
             {(
               [
@@ -1031,7 +1031,7 @@ export function CertificatesPage() {
             ))}
           </div>
           {tab === 'certs' && (
-            <Field label="Trạng thái cấp">
+            <Field label="Trạng thái cấp" className="w-44">
               <Select value={issued} onChange={(e) => setIssued(e.target.value)}>
                 <option value="">Tất cả</option>
                 <option value="yes">Đã cấp số</option>
