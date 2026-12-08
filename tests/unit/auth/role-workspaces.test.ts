@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { ROLE_WORKSPACES } from '@/auth/role-workspaces';
+import { canAccessUserPage, defaultAdminPage, ROLE_PERMISSIONS, unavailableHtmlPage } from '@/auth/permissions';
+
+describe('role workspaces', () => {
+  it('covers exactly the current backend roles without adding unapproved roles', () => {
+    expect(Object.keys(ROLE_WORKSPACES).sort()).toEqual(Object.keys(ROLE_PERMISSIONS).sort());
+    for (const [role, workspace] of Object.entries(ROLE_WORKSPACES)) {
+      expect(workspace.steps.length).toBeGreaterThan(0);
+      const user = { role, linked_entity_id: 'entity' };
+      expect(canAccessUserPage(user, 'workspace')).toBe(true);
+      expect(workspace.steps.some((step) => canAccessUserPage(user, step.page))).toBe(true);
+    }
+  });
+  it('uses the role-specific HTML landing page and preserves A06 scoped homes', () => {
+    expect(defaultAdminPage('DIRECTOR')).toBe('overview');
+    expect(defaultAdminPage('SYSTEM_ADMIN')).toBe('settings');
+    expect(defaultAdminPage('DOCUMENT_STAFF')).toBe('workflow');
+    expect(defaultAdminPage('ACCOUNTANT')).toBe('finance');
+    expect(defaultAdminPage('ADMIN_STAFF')).toBe('alerts');
+    expect(defaultAdminPage('TECHNICIAN')).toBe('inspections');
+    expect(defaultAdminPage('TEACHER_LEADER')).toBe('teachers');
+    expect(
+      defaultAdminPage('TEACHER'),
+    ).toBe('my-teaching');
+    expect(defaultAdminPage('OWNER')).toBe('my-center');
+    expect(canAccessUserPage({ role: 'DIRECTOR' }, 'workspace')).toBe(true);
+    expect(canAccessUserPage({ role: 'OWNER' }, 'transactions')).toBe(false);
+    expect(canAccessUserPage({ role: 'OWNER', extra_permissions: ['owner:finance_detail'] }, 'transactions')).toBe(true);
+  });
+  it('restricts generic staff pages even when a scoped account holds related API permissions', () => {
+    const investor = { role: 'INVESTOR', linked_entity_id: 'inv' };
+    const teacher = { role: 'TEACHER', linked_entity_id: 'gv' };
+    const student = { role: 'STUDENT', linked_entity_id: 'hv' };
+    expect(canAccessUserPage(investor, 'my-group')).toBe(true);
+    for (const page of ['students', 'investors', 'courses', 'transactions', 'expenses', 'overview'])
+      expect(canAccessUserPage(investor, page)).toBe(false);
+    for (const page of ['students', 'exams', 'cabins', 'dat', 'overview'])
+      expect(canAccessUserPage(teacher, page)).toBe(false);
+    expect(canAccessUserPage(teacher, 'documents')).toBe(true);
+    expect(canAccessUserPage(student, 'documents')).toBe(false);
+    expect(canAccessUserPage(student, 'exams')).toBe(false);
+    expect(canAccessUserPage({ role: 'SYSTEM_ADMIN' }, 'students')).toBe(false);
+    expect(canAccessUserPage({ role: 'DOCUMENT_STAFF' }, 'submissions')).toBe(false);
+    expect(unavailableHtmlPage({ role: 'DOCUMENT_STAFF' }, 'pending-submissions')).toBe('submissions');
+    expect(unavailableHtmlPage(investor, 'pending-payroll')).toBeUndefined();
+    expect(unavailableHtmlPage({ role: 'ACCOUNTANT' }, 'pending-payroll')).toBe('payroll');
+    expect(unavailableHtmlPage({ role: 'BOARD_CHAIRMAN' }, 'pending-payroll')).toBeUndefined();
+    for (const role of Object.keys(ROLE_PERMISSIONS)) {
+      expect(canAccessUserPage({ role, linked_entity_id: 'linked' }, defaultAdminPage(role))).toBe(true);
+    }
+  });
+  it('does not grant workspace access to anonymous, unknown, proposed or unlinked scoped accounts', () => {
+    expect(canAccessUserPage(undefined, 'workspace')).toBe(false);
+    for (const role of [
+      'BOARD_CHAIRMAN',
+      'BOARD_MEMBER',
+      'COMPANY_DIRECTOR',
+      'INVESTOR',
+      'TEACHER',
+      'STUDENT',
+    ]) {
+      expect(canAccessUserPage({ role }, 'workspace')).toBe(false);
+    }
+  });
+});
