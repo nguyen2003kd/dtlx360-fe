@@ -29,6 +29,7 @@ import {
   usePayInvoice,
   usePaySubmission,
   useGetSubmission,
+  useGetInvoice,
   useGetYardBooking,
   useInvoiceFileUrl,
   useUploadInvoiceFile,
@@ -41,15 +42,14 @@ import {
   useYardFeeSummary,
 } from '@/api/endpoints/finance/finance';
 import { useListCourses } from '@/api/endpoints/courses/courses';
-import { useListEnrollments } from '@/api/endpoints/enrollments/enrollments';
 import {
   useListExamCandidates,
   useListExamSessions,
 } from '@/api/endpoints/examination/examination';
+import { useEnrollmentLookup, useStudentLookup } from '@/hooks/use-paged-lookups';
 import { useListInstructors } from '@/api/endpoints/instructors/instructors';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
 import { useListVehicles } from '@/api/endpoints/vehicles/vehicles';
-import { useListStudents } from '@/api/endpoints/students/students';
 import { useGetSetting } from '@/api/endpoints/settings/settings';
 import type {
   CreateInvoiceRequestKind,
@@ -57,7 +57,6 @@ import type {
   SubmissionView,
   SubmissionDetails,
   SubmissionFeeItemInput,
-  SubmissionPreview,
   VehicleInvoiceDetails,
   YardBookingView,
   YardParticipantView,
@@ -67,6 +66,12 @@ import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS } from './format';
 import { escapeHtml, printPages } from '@/lib/print';
 import { downloadCsv } from './download';
 import { prepareDocumentFile } from './upload';
+import {
+  canConfirmSubmission,
+  submissionRequestKey,
+  validSubmissionRequest,
+  type ConfirmedSubmissionPreview,
+} from './submission-preview';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
 
@@ -175,7 +180,13 @@ export function PaymentFormDialog({
     }
   };
   return (
-    <FormDialog open={open} onOpenChange={(o) => !o && onClose()} title={title} description={hint}>
+    <FormDialog
+      pending={pending}
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={title}
+      description={hint}
+    >
       <div className="grid grid-cols-2 gap-3">
         <Field label="Số tiền (VNĐ)" required>
           <Input
@@ -209,10 +220,10 @@ export function PaymentFormDialog({
         </Field>
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={onClose} disabled={pending}>
           Đóng
         </Button>
-        <Button onClick={() => void submit()} disabled={pending}>
+        <Button variant="success" onClick={() => void submit()} loading={pending}>
           {pending ? 'Đang ghi...' : 'Ghi nhận'}
         </Button>
       </div>
@@ -241,9 +252,18 @@ interface SubmissionForm {
   note: string;
 }
 
-export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
+export function SubmissionCreateDialog({
+  onClose,
+  scopedCourses,
+}: {
+  onClose: () => void;
+  scopedCourses?: { id: string; label: string }[];
+}) {
   const user = useAuthStore((s) => s.user);
-  const fixedInvestor = user?.role === 'INVESTOR' ? (user?.linked_entity_id ?? '') : '';
+  const isInvestor = user?.role === 'INVESTOR';
+  const fixedInvestor = isInvestor ? (user?.linked_entity_id ?? '') : '';
+  const permissions = useAuthStore((s) => s.permissions);
+  const allowed = permissions.has('finance:write') && (!isInvestor || !!fixedInvestor);
   const [form, setForm] = useState<SubmissionForm>({
     investor_id: fixedInvestor,
     course_id: '',
@@ -251,13 +271,25 @@ export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
     fee_items: [],
     note: '',
   });
-  const [preview, setPreview] = useState<SubmissionPreview | null>(null);
-  const investors = useListInvestors({ per_page: 100, is_active: true });
-  const courses = useListCourses({ per_page: 100 });
+  const [snapshot, setSnapshot] = useState<ConfirmedSubmissionPreview | null>(null);
+  const inFlight = useRef(false);
+  const investors = useListInvestors(
+    { per_page: 100, is_active: true },
+    { query: { enabled: allowed && !isInvestor && permissions.has('investor:read') } },
+  );
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: allowed && !isInvestor && permissions.has('course:read') } },
+  );
+  const courseOptions = isInvestor
+    ? (scopedCourses ?? [])
+    : (courses.data?.data ?? []).flatMap((c) =>
+        c.id ? [{ id: c.id, label: `${c.code ?? c.id} · ${c.license_class ?? ''}` }] : [],
+      );
   const fees = useFeeCatalog();
   const eligible = useListEligibleEnrollments(
     { investor_id: form.investor_id, course_id: form.course_id },
-    { query: { enabled: !!form.investor_id && !!form.course_id } },
+    { query: { enabled: allowed && !!form.investor_id && !!form.course_id } },
   );
   const previewMut = usePreviewSubmission();
   const create = useCreateSubmission();
@@ -269,27 +301,47 @@ export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
     fee_items: form.fee_items.length ? form.fee_items : undefined,
     note: form.note || undefined,
   });
+  const currentPayload = payload();
+  const preview =
+    snapshot?.requestKey === submissionRequestKey(currentPayload) ? snapshot.result : null;
+  const validScope =
+    allowed &&
+    (!isInvestor ||
+      (form.investor_id === fixedInvestor && courseOptions.some((c) => c.id === form.course_id)));
+  const canPreview = validScope && validSubmissionRequest(currentPayload);
+  const canCreate = validScope && canConfirmSubmission(currentPayload, snapshot);
   const blocked = new Map(
     (preview?.blocked_enrollments ?? []).map((b) => [b.enrollment_id ?? '', b.reason ?? '']),
   );
   const validIds = (preview?.enrollment_ids ?? []).filter((id) => !blocked.has(id));
 
   const onPreview = async () => {
+    if (pending || inFlight.current || !canPreview) return;
+    inFlight.current = true;
+    setSnapshot(null);
+    const data = payload();
     try {
-      const r = await previewMut.mutateAsync({ data: payload() });
-      setPreview(r.data ?? null);
+      const r = await previewMut.mutateAsync({ data });
+      setSnapshot(r.data ? { requestKey: submissionRequestKey(data), result: r.data } : null);
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      inFlight.current = false;
     }
   };
   const onCreate = async () => {
+    if (pending || inFlight.current || !canCreate) return;
+    inFlight.current = true;
     try {
       await create.mutateAsync({ data: payload() });
       toast.success('Đã tạo phiếu nộp hồ sơ');
       void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/submissions'] });
       onClose();
     } catch (err) {
+      setSnapshot(null);
       toast.error(getErrorMessage(err));
+    } finally {
+      inFlight.current = false;
     }
   };
   const toggleEnr = (id?: string) => {
@@ -300,188 +352,196 @@ export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
       else next.add(id);
       return { ...f, enrollment_ids: next };
     });
-    setPreview(null);
+    setSnapshot(null);
   };
 
   return (
     <FormDialog
       open
-      onOpenChange={(o) => !o && onClose()}
+      onOpenChange={(o) => !o && !pending && !inFlight.current && onClose()}
+      pending={pending}
       title="Lập phiếu nộp hồ sơ"
       description="Chọn hồ sơ của nhà đầu tư trong khóa và các khoản thu theo biểu phí. Tổng tiền do hệ thống tính — preview trước khi xác nhận."
       className="max-w-4xl"
     >
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Nhà đầu tư" required>
-          {fixedInvestor ? (
-            <Input value={fixedInvestor} disabled />
-          ) : (
-            <Select
-              value={form.investor_id}
-              onChange={(e) => {
-                setForm((f) => ({ ...f, investor_id: e.target.value, enrollment_ids: new Set() }));
-                setPreview(null);
-              }}
-            >
-              <option value="">— Chọn nhà đầu tư —</option>
-              {(investors.data?.data ?? []).map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.code} — {i.full_name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Khóa học" required>
-          <Select
-            value={form.course_id}
-            onChange={(e) => {
-              setForm((f) => ({ ...f, course_id: e.target.value, enrollment_ids: new Set() }));
-              setPreview(null);
-            }}
-          >
-            <option value="">— Chọn khóa —</option>
-            {(courses.data?.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} · {c.license_class}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-
-      {form.investor_id && form.course_id && (
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-medium">
-            Học viên đủ điều kiện ({eligible.data?.data?.length ?? 0})
-          </p>
-          <div className="max-h-44 overflow-y-auto rounded-md border p-2">
-            {eligible.isPending && <p className="p-2 text-sm">Đang tải...</p>}
-            {eligible.isError && (
-              <p className="p-2 text-sm text-destructive">{getErrorMessage(eligible.error)}</p>
-            )}
-            {(eligible.data?.data ?? []).map((e) => (
-              <label key={e.enrollment_id} className="flex items-center gap-2 px-1 py-1 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.enrollment_ids.has(e.enrollment_id ?? '')}
-                  onChange={() => toggleEnr(e.enrollment_id)}
-                />
-                {e.student_code} — {e.full_name}
-                <span className="text-xs text-muted-foreground">{workflowStepLabel(e.workflow_step)}</span>
-              </label>
-            ))}
-            {eligible.isSuccess && !(eligible.data?.data ?? []).length && (
-              <p className="p-2 text-sm text-muted-foreground">
-                Không có hồ sơ nào đủ điều kiện — mọi học viên đã nằm trong phiếu còn hiệu lực.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-sm font-medium">Khoản thu theo biểu phí</p>
-          <Button
-            variant="outline"
-           
-            onClick={() => {
-              setForm((f) => ({
-                ...f,
-                fee_items: [...f.fee_items, { fee_code: '', quantity: 0 }],
-              }));
-              setPreview(null);
-            }}
-          >
-            <Plus size={14} /> Thêm khoản
-          </Button>
-        </div>
-        {!form.fee_items.length && (
-          <p className="text-xs text-muted-foreground">
-            Để trống → áp phí SUBMISSION_FEE × số hồ sơ (biểu phí mặc định).
-          </p>
-        )}
-        {form.fee_items.map((item, i) => (
-          <div key={i} className="mb-2 grid grid-cols-12 items-end gap-2">
-            <Field label="Khoản phí" required className="col-span-5">
+      <fieldset disabled={pending || !allowed}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Nhà đầu tư" required>
+            {fixedInvestor ? (
+              <Input value={fixedInvestor} disabled />
+            ) : (
               <Select
-                value={item.fee_code}
-                onChange={(e) =>
+                value={form.investor_id}
+                onChange={(e) => {
                   setForm((f) => ({
                     ...f,
-                    fee_items: f.fee_items.map((x, j) =>
-                      j === i ? { ...x, fee_code: e.target.value } : x,
-                    ),
-                  }))
-                }
+                    investor_id: e.target.value,
+                    enrollment_ids: new Set(),
+                  }));
+                  setSnapshot(null);
+                }}
               >
-                <option value="">— Chọn khoản phí —</option>
-                {fees.map((f) => (
-                  <option key={f.code} value={f.code}>
-                    {f.code} — {f.name} ({fmtMoney(f.amount)})
+                <option value="">— Chọn nhà đầu tư —</option>
+                {(investors.data?.data ?? []).map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.code} — {i.full_name}
                   </option>
                 ))}
               </Select>
-            </Field>
-            <Field label="Số lượng" hint="0 = theo đầu hồ sơ" className="col-span-3">
-              <Input
-                type="number"
-                min={0}
-                step={1}
-                value={item.quantity ?? 0}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    fee_items: f.fee_items.map((x, j) =>
-                      j === i ? { ...x, quantity: Math.max(0, Math.round(Number(e.target.value))) } : x,
-                    ),
-                  }))
-                }
-              />
-            </Field>
-            <Field label="Ghi chú" className="col-span-3">
-              <Input
-                value={item.note ?? ''}
-                maxLength={300}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    fee_items: f.fee_items.map((x, j) =>
-                      j === i ? { ...x, note: e.target.value || undefined } : x,
-                    ),
-                  }))
-                }
-              />
-            </Field>
-            <Button
-              variant="outline"
-             
-              className="col-span-1"
-              onClick={() => {
-                setForm((f) => ({ ...f, fee_items: f.fee_items.filter((_, j) => j !== i) }));
-                setPreview(null);
+            )}
+          </Field>
+          <Field label="Khóa học" required>
+            <Select
+              value={form.course_id}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, course_id: e.target.value, enrollment_ids: new Set() }));
+                setSnapshot(null);
               }}
             >
-              Xoá
+              <option value="">— Chọn khóa —</option>
+              {courseOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        {form.investor_id && form.course_id && (
+          <div className="mt-4">
+            <p className="mb-2 text-sm font-medium">
+              Học viên đủ điều kiện ({eligible.data?.data?.length ?? 0})
+            </p>
+            <div className="max-h-44 overflow-y-auto rounded-md border p-2">
+              {eligible.isPending && <p className="p-2 text-sm">Đang tải...</p>}
+              {eligible.isError && (
+                <p className="p-2 text-sm text-destructive">{getErrorMessage(eligible.error)}</p>
+              )}
+              {(eligible.data?.data ?? []).map((e) => (
+                <label key={e.enrollment_id} className="flex items-center gap-2 px-1 py-1 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.enrollment_ids.has(e.enrollment_id ?? '')}
+                    onChange={() => toggleEnr(e.enrollment_id)}
+                  />
+                  {e.student_code} — {e.full_name}
+                  <span className="text-xs text-muted-foreground">{workflowStepLabel(e.workflow_step)}</span>
+                </label>
+              ))}
+              {eligible.isSuccess && !(eligible.data?.data ?? []).length && (
+                <p className="p-2 text-sm text-muted-foreground">
+                  Không có hồ sơ nào đủ điều kiện — mọi học viên đã nằm trong phiếu còn hiệu lực.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-sm font-medium">Khoản thu theo biểu phí</p>
+            <Button
+              variant="outline"
+
+              onClick={() => {
+                setForm((f) => ({
+                  ...f,
+                  fee_items: [...f.fee_items, { fee_code: '', quantity: 0 }],
+                }));
+                setSnapshot(null);
+              }}
+            >
+              <Plus size={14} /> Thêm khoản
             </Button>
           </div>
-        ))}
-        {!fees.length && form.fee_items.length > 0 && (
-          <p className="text-xs text-amber-700">
-            Biểu phí fees.schedule chưa cấu hình — khoản thu sẽ bị chặn (CONFIGURATION_REQUIRED).
-          </p>
-        )}
-      </div>
+          {!form.fee_items.length && (
+            <p className="text-xs text-muted-foreground">
+              Để trống → áp phí SUBMISSION_FEE × số hồ sơ (biểu phí mặc định).
+            </p>
+          )}
+          {form.fee_items.map((item, i) => (
+            <div key={i} className="mb-2.5 grid grid-cols-1 items-start gap-2.5 sm:grid-cols-12">
+              <Field label="Khoản phí" required className="sm:col-span-5">
+                <Select
+                  value={item.fee_code}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      fee_items: f.fee_items.map((x, j) =>
+                        j === i ? { ...x, fee_code: e.target.value } : x,
+                      ),
+                    }))
+                  }
+                >
+                  <option value="">— Chọn khoản phí —</option>
+                  {fees.map((f) => (
+                    <option key={f.code} value={f.code}>
+                      {f.code} — {f.name} ({fmtMoney(f.amount)})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Số lượng" hint="0 = theo đầu hồ sơ" className="sm:col-span-3">
+                <Input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={item.quantity ?? 0}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      fee_items: f.fee_items.map((x, j) =>
+                        j === i
+                          ? { ...x, quantity: Math.max(0, Math.round(Number(e.target.value))) }
+                          : x,
+                      ),
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Ghi chú" className="sm:col-span-3">
+                <Input
+                  value={item.note ?? ''}
+                  maxLength={300}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      fee_items: f.fee_items.map((x, j) =>
+                        j === i ? { ...x, note: e.target.value || undefined } : x,
+                      ),
+                    }))
+                  }
+                />
+              </Field>
+              <Button
+                variant="outline"
+                size="icon"
+                className="sm:col-span-1 sm:mt-6"
+                onClick={() => {
+                  setForm((f) => ({ ...f, fee_items: f.fee_items.filter((_, j) => j !== i) }));
+                  setSnapshot(null);
+                }}
+              >
+                Xoá
+              </Button>
+            </div>
+          ))}
+          {!fees.length && form.fee_items.length > 0 && (
+            <p className="text-xs text-amber-700">
+              Biểu phí fees.schedule chưa cấu hình — khoản thu sẽ bị chặn (CONFIGURATION_REQUIRED).
+            </p>
+          )}
+        </div>
 
-      <Field label="Ghi chú phiếu" className="mt-3">
-        <Input
-          value={form.note}
-          maxLength={500}
-          onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-        />
-      </Field>
-
+        <Field label="Ghi chú phiếu" className="mt-3">
+          <Input
+            value={form.note}
+            maxLength={500}
+            onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+          />
+        </Field>
+      </fieldset>
       {preview && (
         <div className="mt-4 rounded-md border bg-slate-50 p-3 text-sm">
           <p className="font-medium">
@@ -525,27 +585,29 @@ export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+      {!canCreate && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Xem trước tổng tiền hợp lệ và không còn hồ sơ bị chặn trước khi tạo phiếu. Khi thay đổi dữ
+          liệu, cần xem trước lại.
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={pending}>
           Đóng
         </Button>
         <Button
-          variant="outline"
+          variant={canCreate ? 'outline' : 'default'}
+          loading={previewMut.isPending}
           onClick={() => void onPreview()}
-          disabled={pending || !form.investor_id || !form.course_id || !form.enrollment_ids.size}
+          disabled={pending || !canPreview}
         >
           {previewMut.isPending ? 'Đang tính...' : 'Xem trước tổng tiền'}
         </Button>
         <Button
+          variant={canCreate ? 'default' : 'outline'}
+          loading={create.isPending}
           onClick={() => void onCreate()}
-          disabled={
-            pending ||
-            !form.investor_id ||
-            !form.course_id ||
-            !form.enrollment_ids.size ||
-            form.fee_items.some((f) => !f.fee_code) ||
-            (preview !== null && !validIds.length)
-          }
+          disabled={pending || !canCreate}
         >
           {create.isPending ? 'Đang tạo...' : 'Tạo phiếu'}
         </Button>
@@ -554,14 +616,14 @@ export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function SubmissionDetailDialog({
+export function SubmissionDetailDialog({
   submission,
   onClose,
   onPay,
 }: {
   submission: SubmissionView | null;
   onClose: () => void;
-  onPay: (s: SubmissionView) => void;
+  onPay?: (s: SubmissionView) => void;
 }) {
   const id = submission?.id;
   const q = useGetSubmission(id ?? '', { query: { enabled: !!id } });
@@ -577,7 +639,12 @@ function SubmissionDetailDialog({
       className="max-w-3xl"
     >
       {q.isPending && <p className="p-2 text-sm">Đang tải...</p>}
-      {view && (
+      {q.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {getErrorMessage(q.error)}
+        </p>
+      )}
+      {view && !q.isError && (
         <div className="space-y-3 text-sm">
           <div className="grid grid-cols-2 gap-x-4">
             <DetailRow label="Ngày lập">{fmtDateTime(view.created_at)}</DetailRow>
@@ -660,7 +727,7 @@ function SubmissionDetailDialog({
             >
               In phiếu
             </Button>
-            {canWrite && view.approval_status !== 'CANCELLED' && outstanding > 0 && (
+            {onPay && canWrite && view.approval_status !== 'CANCELLED' && outstanding > 0 && (
               <Button onClick={() => view && onPay(view as SubmissionView)}>Ghi nhận thanh toán</Button>
             )}
           </div>
@@ -763,19 +830,24 @@ export function SubmissionsPage() {
     { id: 'status', header: 'Trạng thái', cell: (r) => submissionBadge(r.approval_status) },
     {
       id: 'act',
-      header: '',
+      header: 'Thao tác',
       cell: (r) => (
-        <div className="flex gap-1">
-          <Button variant="outline" onClick={() => setDetail(r)}>
+        <div className="flex flex-wrap gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => setDetail(r)}>
             <Eye size={14} /> Chi tiết
           </Button>
           {canWrite && r.approval_status !== 'CANCELLED' && (r.outstanding ?? 0) > 0 && (
-            <Button variant="outline" onClick={() => setPaying(r)}>
+            <Button variant="success" size="sm" onClick={() => setPaying(r)}>
               Ghi thu
             </Button>
           )}
           {canWrite && r.approval_status !== 'CANCELLED' && (
-            <Button variant="outline" onClick={() => setCancelling(r)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-destructive/30 text-destructive hover:bg-destructive/10"
+              onClick={() => setCancelling(r)}
+            >
               Huỷ
             </Button>
           )}
@@ -906,6 +978,8 @@ export function SubmissionsPage() {
         }}
       />
       <ConfirmDialog
+        confirmLabel="Hủy phiếu"
+        tone="destructive"
         open={!!cancelling}
         onOpenChange={(o) => !o && setCancelling(null)}
         title="Huỷ phiếu nộp hồ sơ?"
@@ -997,6 +1071,7 @@ export function InvoiceCreateDialog({
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      pending={create.isPending}
       title="Ghi nhận hóa đơn phương tiện"
       description="Trùng (nhà cung cấp, số HĐ) → 409; vượt hạn mức → chờ duyệt. Đã duyệt KHÔNG đồng nghĩa đã trả — thực chi ghi riêng."
       className="max-w-3xl"
@@ -1116,10 +1191,10 @@ export function InvoiceCreateDialog({
         </Field>
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={onClose} disabled={create.isPending}>
           Đóng
         </Button>
-        <Button onClick={() => void submit()} disabled={create.isPending}>
+        <Button onClick={() => void submit()} loading={create.isPending}>
           {create.isPending ? 'Đang lưu...' : 'Ghi nhận'}
         </Button>
       </div>
@@ -1128,12 +1203,14 @@ export function InvoiceCreateDialog({
 }
 
 function InvoiceDetailDialog({
-  invoice,
+  invoice: selected,
   onClose,
 }: {
   invoice: InvoiceView | null;
   onClose: () => void;
 }) {
+  const detail = useGetInvoice(selected?.id ?? '', { query: { enabled: !!selected?.id } });
+  const invoice = detail.data?.data;
   const d = invoice ? detailsOf(invoice) : {};
   const payments = (d.payments ?? []) as { amount?: number; paid_at?: string; payment_method?: string; reference?: string; paid_by?: string; note?: string }[];
   // A03 §8 — vết duyệt hai tầng (actor/tier/action/at).
@@ -1145,12 +1222,15 @@ function InvoiceDetailDialog({
   const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
   return (
     <FormDialog
-      open={!!invoice}
+      open={!!selected}
       onOpenChange={(o) => !o && onClose()}
+      pending={upload.isPending}
       title={`Hóa đơn ${d.invoice_no ?? ''} — ${invoice?.plate_number ?? ''}`}
       className="max-w-3xl"
     >
-      {invoice && (
+      {detail.isPending && <p role="status" className="text-sm">Đang tải hóa đơn...</p>}
+      {detail.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(detail.error)}</p>}
+      {invoice && !detail.isError && (
         <div className="space-y-3 text-sm">
           <div className="grid grid-cols-2 gap-x-4">
             <DetailRow label="Loại">{INVOICE_KINDS[String(d.kind ?? '')] ?? '—'}</DetailRow>
@@ -1219,6 +1299,8 @@ function InvoiceDetailDialog({
                     await upload.mutateAsync({ id: invoice.id, data: { file: prepared } });
                     toast.success('Đã tải chứng từ');
                     void queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
+                    void detail.refetch();
+                    void fileUrl.refetch();
                   } catch (err) {
                     toast.error(getErrorMessage(err));
                   }
@@ -1305,6 +1387,7 @@ export function InvoicesPage() {
   const [detail, setDetail] = useState<InvoiceView | null>(null);
   const [paying, setPaying] = useState<InvoiceView | null>(null);
   const [rejecting, setRejecting] = useState<InvoiceView | null>(null);
+  const [approving, setApproving] = useState<InvoiceView | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const approve = useApproveInvoice();
   const reject = useRejectInvoice();
@@ -1376,32 +1459,31 @@ export function InvoicesPage() {
     },
     {
       id: 'act',
-      header: '',
+      header: 'Thao tác',
       cell: (r) => (
-        <div className="flex flex-wrap gap-1">
-          <Button variant="outline" onClick={() => setDetail(r)}>
+        <div className="flex flex-wrap gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => setDetail(r)}>
             <Eye size={14} /> Chi tiết
           </Button>
           {canApproveTier(r) && (
             <>
               <Button
-                variant="outline"
-               
-                disabled={approve.isPending}
-                onClick={async () => {
-                  if (!r.id) return;
-                  try {
-                    await approve.mutateAsync({ id: r.id });
-                    toast.success('Đã duyệt hóa đơn');
-                    void queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
-                  } catch (err) {
-                    toast.error(getErrorMessage(err));
-                  }
-                }}
+                variant="success"
+                size="sm"
+                disabled={approve.isPending || reject.isPending}
+                onClick={() => setApproving(r)}
               >
                 {r.required_tier === 'OWNER' ? 'Duyệt (CSH)' : 'Duyệt'}
               </Button>
-              <Button variant="outline" onClick={() => setRejecting(r)}>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={approve.isPending || reject.isPending}
+                onClick={() => {
+                  setRejectReason('');
+                  setRejecting(r);
+                }}
+              >
                 Từ chối
               </Button>
             </>
@@ -1528,9 +1610,38 @@ export function InvoicesPage() {
           void queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
         }}
       />
+      <ConfirmDialog
+        open={!!approving}
+        onOpenChange={(o) => {
+          if (!o) setApproving(null);
+        }}
+        title="Duyệt hóa đơn?"
+        confirmLabel="Duyệt hóa đơn"
+        tone="success"
+        pending={approve.isPending}
+        description={`Hóa đơn ${String(approving ? (detailsOf(approving).invoice_no ?? '—') : '—')} · Xe ${approving?.plate_number ?? '—'} · Số tiền ${fmtMoney(approving?.amount)}. Duyệt không đồng nghĩa đã thực chi.`}
+        onConfirm={async () => {
+          if (
+            !approving?.id ||
+            approve.isPending ||
+            !canApprove ||
+            approving.approval_status !== 'PENDING'
+          )
+            return;
+          try {
+            await approve.mutateAsync({ id: approving.id });
+            toast.success('Đã duyệt hóa đơn');
+            void queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
+            setApproving(null);
+          } catch (err) {
+            toast.error(getErrorMessage(err));
+          }
+        }}
+      />
       <FormDialog
         open={!!rejecting}
         onOpenChange={(o) => !o && setRejecting(null)}
+        pending={reject.isPending}
         title="Từ chối hóa đơn"
       >
         <Field label="Lý do từ chối">
@@ -1541,11 +1652,12 @@ export function InvoicesPage() {
           />
         </Field>
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setRejecting(null)}>
+          <Button variant="outline" disabled={reject.isPending} onClick={() => setRejecting(null)}>
             Đóng
           </Button>
           <Button
-            disabled={reject.isPending}
+            variant="destructive"
+            loading={reject.isPending}
             onClick={async () => {
               if (!rejecting?.id) return;
               try {
@@ -1605,18 +1717,12 @@ export function YardCreateDialog({ onClose }: { onClose: () => void }) {
       ),
     [sessionCands.data],
   );
-  const enrollments = useListEnrollments(
-    { per_page: 200, ...(form.course_id ? { course_id: form.course_id } : {}) },
-    { query: { enabled: !!form.course_id } },
+  const enrollments = useEnrollmentLookup(
+    form.course_id ? { course_id: form.course_id } : {},
+    !!form.course_id,
   );
-  const enrollmentRows = (enrollments.data?.data ?? []).filter((e) => {
-    if (!form.exam_session_id) return true;
-    return (
-      (e.id ? candEnrollIds.has(e.id) : false) &&
-      e.instructor_id === form.instructor_id
-    );
-  });
-  const students = useListStudents({ per_page: 500 });
+  const students = useStudentLookup({}, !!form.course_id);
+  const enrollmentRows = (enrollments.data?.data ?? []).filter((e) => !form.exam_session_id || (!!e.id && candEnrollIds.has(e.id) && e.instructor_id === form.instructor_id));
   const create = useCreateYardBooking();
   const studentLabel = (e: { student_id?: string }) =>
     (students.data?.data ?? []).find((s) => s.id === e.student_id)?.full_name ?? '—';
@@ -1660,6 +1766,7 @@ export function YardCreateDialog({ onClose }: { onClose: () => void }) {
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      pending={create.isPending}
       title="Đăng ký giờ tập sân"
       description="Đơn giá lấy từ biểu phí cấu hình — thiếu cấu hình hệ thống sẽ báo lỗi, không tự đặt giá. Đăng ký ≠ đã thanh toán."
       className="max-w-3xl"
@@ -1754,6 +1861,14 @@ export function YardCreateDialog({ onClose }: { onClose: () => void }) {
       {form.course_id && (
         <div className="mt-4">
           <p className="mb-2 text-sm font-medium">Học viên tham gia</p>
+          {(enrollments.isError || students.isError) && (
+            <p role="alert" className="text-sm text-destructive">
+              {getErrorMessage(enrollments.error ?? students.error)}
+            </p>
+          )}
+          {(enrollments.isPending || students.isPending) && (
+            <p className="text-sm text-muted-foreground">Đang tải danh sách...</p>
+          )}
           <div className="max-h-44 overflow-y-auto rounded-md border p-2">
             {enrollmentRows.map((e) => (
               <label key={e.id} className="flex items-center gap-2 px-1 py-1 text-sm">
@@ -1787,10 +1902,10 @@ export function YardCreateDialog({ onClose }: { onClose: () => void }) {
         <Input value={form.note} maxLength={300} onChange={(e) => set('note', e.target.value)} />
       </Field>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={onClose} disabled={create.isPending}>
           Đóng
         </Button>
-        <Button onClick={() => void submit()} disabled={create.isPending}>
+        <Button onClick={() => void submit()} loading={create.isPending}>
           {create.isPending ? 'Đang đăng ký...' : 'Đăng ký'}
         </Button>
       </div>
@@ -1984,9 +2099,9 @@ export function YardBookingsPage() {
     },
     {
       id: 'act',
-      header: '',
+      header: 'Thao tác',
       cell: (r) => (
-        <Button variant="outline" onClick={() => setDetail(r)}>
+        <Button variant="outline" size="sm" onClick={() => setDetail(r)}>
           <Eye size={14} /> Chi tiết
         </Button>
       ),
@@ -2008,7 +2123,7 @@ export function YardBookingsPage() {
           </Button>
         </Can>
       </div>
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {[
           ['Phải thu', s?.expected],
           ['GV đã thu hộ', s?.collected],
