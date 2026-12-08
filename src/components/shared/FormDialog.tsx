@@ -9,21 +9,47 @@ interface Props {
   title: string;
   description?: string;
   children: ReactNode;
+  pending?: boolean;
+  footer?: ReactNode;
+  validationSummary?: string;
   /** Dialog width override (default max-w-3xl). */
   className?: string;
 }
 
 /** Modal form dialog matching the existing ops-record-dialog chrome. */
-export function FormDialog({ open, onOpenChange, title, description, children, className }: Props) {
+export function FormDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  className,
+  pending,
+  footer,
+  validationSummary,
+}: Props) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(value) => {
+        if (!pending) onOpenChange(value);
+      }}
+    >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Overlay className="ui-overlay fixed inset-0 z-40" />
         <Dialog.Content
+          aria-busy={pending || undefined}
+          onEscapeKeyDown={(e) => {
+            if (pending) e.preventDefault();
+          }}
+          onInteractOutside={(e) => {
+            if (pending) e.preventDefault();
+          }}
           className={cn(
-            'ops-record-dialog fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-card shadow-xl',
+            'ops-record-dialog ui-modal ui-v4-form fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-card shadow-xl',
             className,
           )}
+          {...(!description ? { 'aria-describedby': undefined } : {})}
         >
           <div className="ops-dialog-head">
             <div>
@@ -38,13 +64,24 @@ export function FormDialog({ open, onOpenChange, title, description, children, c
               <button
                 type="button"
                 aria-label="Đóng biểu mẫu"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-md hover:bg-slate-100"
+                disabled={pending}
+                className="ui-dialog-close"
               >
                 <X size={19} />
               </button>
             </Dialog.Close>
           </div>
-          {children}
+          <div className="ops-dialog-body">{children}</div>
+          {(footer || validationSummary) && (
+            <div className="ui-form-footer">
+              {validationSummary && (
+                <p role="status" className="ui-validation-summary">
+                  {validationSummary}
+                </p>
+              )}
+              {footer}
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

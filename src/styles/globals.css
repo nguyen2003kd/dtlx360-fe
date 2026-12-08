@@ -1,32 +1,49 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
 @layer base {
   :root {
-    --background: 210 33% 97%;
-    --foreground: 215 35% 17%;
+    --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --background: 150 16% 96%;
+    --foreground: 164 36% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 215 35% 17%;
-    --primary: 211 69% 30%;
+    --card-foreground: 164 36% 10%;
+    --primary: 163 66% 23%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 30% 94%;
-    --secondary-foreground: 215 35% 17%;
-    --muted: 210 25% 94%;
-    --muted-foreground: 215 16% 43%;
-    --destructive: 0 72% 45%;
+    --secondary: 152 18% 93%;
+    --secondary-foreground: 164 36% 12%;
+    --muted: 150 16% 94%;
+    --muted-foreground: 162 12% 38%;
+    --destructive: 2 72% 45%;
     --destructive-foreground: 0 0% 100%;
-    --border: 213 25% 87%;
-    --input: 213 25% 82%;
-    --ring: 211 69% 40%;
-    --radius: 0.625rem;
+    --border: 155 16% 87%;
+    --input: 155 16% 81%;
+    --ring: 163 62% 34%;
+    --radius: 0.5rem;
   }
+
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-family:
+      'Be Vietnam Pro',
+      system-ui,
+      -apple-system,
+      sans-serif;
+    text-rendering: optimizeLegibility;
   }
+
+  ::selection {
+    background: rgba(20, 99, 77, 0.16);
+    color: #09241c;
+  }
+
   :focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2;
   }

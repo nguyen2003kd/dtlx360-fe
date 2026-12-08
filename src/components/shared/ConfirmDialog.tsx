@@ -1,6 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { useRef } from 'react';
+import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -9,6 +12,8 @@ interface Props {
   onConfirm: () => void;
   pending?: boolean;
   className?: string;
+  confirmLabel?: string;
+  tone?: 'default' | 'success' | 'warning' | 'destructive';
 }
 export function ConfirmDialog({
   open,
@@ -18,27 +23,57 @@ export function ConfirmDialog({
   onConfirm,
   pending,
   className,
+  confirmLabel = 'Xác nhận',
+  tone = 'default',
 }: Props) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const Icon =
+    tone === 'destructive' ? ShieldAlert : tone === 'warning' ? AlertTriangle : CheckCircle2;
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(value) => {
+        if (!pending) onOpenChange(value);
+      }}
+    >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Overlay className="ui-overlay fixed inset-0 z-40" />
         <Dialog.Content
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            cancelRef.current?.focus();
+          }}
+          onEscapeKeyDown={(e) => {
+            if (pending) e.preventDefault();
+          }}
+          onInteractOutside={(e) => e.preventDefault()}
+          aria-busy={pending || undefined}
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 shadow-xl',
+            'ops-record-dialog ui-modal ui-confirm fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl bg-card p-6 shadow-xl',
             className,
           )}
         >
-          <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
+          <span className="ui-confirm-icon" data-tone={tone}>
+            <Icon size={24} aria-hidden="true" />
+          </span>
+          <Dialog.Title className="mt-4 text-lg font-semibold">{title}</Dialog.Title>
           <Dialog.Description className="mt-2 text-sm text-muted-foreground">
             {description}
           </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
+          <div className="ui-confirm-actions mt-6 flex justify-end gap-2">
             <Dialog.Close asChild>
-              <Button variant="outline">Hủy</Button>
+              <Button ref={cancelRef} variant="outline" disabled={pending}>
+                Quay lại
+              </Button>
             </Dialog.Close>
-            <Button disabled={pending} onClick={onConfirm}>
-              Xác nhận
+            <Button
+              variant={tone}
+              loading={pending}
+              onClick={() => {
+                if (!pending) onConfirm();
+              }}
+            >
+              {pending ? 'Đang xử lý...' : confirmLabel}
             </Button>
           </div>
         </Dialog.Content>

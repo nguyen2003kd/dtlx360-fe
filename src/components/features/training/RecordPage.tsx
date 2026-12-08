@@ -169,8 +169,8 @@ export default function RecordPage({ module }: { module: Module }) {
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-          <Dialog.Content className="ops-record-dialog fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-card shadow-xl">
+          <Dialog.Overlay className="ui-overlay fixed inset-0 z-40" />
+          <Dialog.Content className="ops-record-dialog ui-modal fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[12px] bg-card shadow-xl">
             <div className="ops-dialog-head">
               <div>
                 <Dialog.Title className="text-xl font-semibold">
@@ -212,7 +212,7 @@ export default function RecordPage({ module }: { module: Module }) {
                         </span>
                         {f.type === 'select' ? (
                           <select
-                            className="h-10 w-full rounded-md border border-input bg-card px-3"
+                            className="ui-select ui-select-standalone h-[38px] w-full rounded-[8px] border border-input bg-card px-3 text-[13.5px] font-medium"
                             required={f.required}
                             value={value}
                             onChange={(e) => change(e.target.value)}
