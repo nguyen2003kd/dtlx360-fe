@@ -19,6 +19,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'alert:read',
     'quality:read',
     'dashboard:read',
+    'data:import',
   ],
   [UserRole.OWNER]: [
     'dashboard:read',
@@ -63,6 +64,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'alert:read',
     'quality:read',
     'dashboard:read',
+    'audit:read',
     'data:import',
     'data:export',
   ],
@@ -85,6 +87,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'schedule:manage',
     'exam:read',
     'exam:manage',
+    'yard:book',
     'document:read',
     'document:write',
     'report:read',
@@ -92,6 +95,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'alert:read',
     'quality:read',
     'dashboard:read',
+    'data:import',
     'data:export',
   ],
   [UserRole.DOCUMENT_STAFF]: [
@@ -103,6 +107,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'enrollment:write',
     'exam:read',
     'exam:manage',
+    'submission:read',
     'document:read',
     'document:write',
     'report:read',
@@ -140,10 +145,12 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'instructor:read',
     'instructor:manage',
     'schedule:read',
+    'yard:book',
     'finance:read',
     'document:read',
     'document:write',
     'alert:read',
+    'data:import',
   ],
   [UserRole.TEACHER_LEADER]: [
     'setting:read',
@@ -156,6 +163,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly string[]> = {
     'enrollment:read',
     'exam:read',
     'exam:manage',
+    'yard:book',
     'document:read',
     'report:read',
     'quality:read',
@@ -272,7 +280,7 @@ export const PAGE_PERMISSIONS: Record<string, readonly string[]> = {
   // chỉ mở tab báo cáo bên trong, không đủ để tải trang).
   report1: ['course:read'],
   students: ['student:read'],
-  submissions: ['finance:read'],
+  submissions: ['finance:read', 'submission:read'],
   violations: ['student:read'],
   cabins: ['schedule:read'],
   dat: ['schedule:read'],
@@ -285,12 +293,17 @@ export const PAGE_PERMISSIONS: Record<string, readonly string[]> = {
   candidates: ['exam:read'],
   'yard-bookings': ['finance:read', 'yard:book'],
   finance: ['finance:read'],
+  vouchers: ['finance:read'],
+  payroll: ['finance:read'],
+  budgets: ['finance:read'],
+  'finance-reports': ['finance:read'],
   expenses: ['finance:read'],
   transactions: ['finance:read'],
   reconcile: ['finance:read'],
   // FinanceAlertsPage gọi /finance/alerts — alert:read một mình
   // (STUDENT/ADMIN_STAFF/DOCUMENT_STAFF) không đủ → 403.
   'finance-alerts': ['finance:read'],
+  'data-hub': ['data:import'],
   documents: ['document:read'],
   // [BUG-08] HDSD §1.2 tr.4–5: "Quy định & lộ trình" thuộc menu mọi
   // vai trò trừ học viên — gate bằng setting:read (khớp BE, không
@@ -319,8 +332,10 @@ export const PAGE_AGGREGATE_OVERRIDE: Record<string, readonly string[]> = {
   transactions: ['owner:finance_detail'],
   reconcile: ['owner:finance_detail', 'owner:debt_view'],
   'yard-bookings': ['owner:finance_detail'],
-  // Duyệt khoản chi lớn cần xem danh sách hóa đơn chờ duyệt.
+  // Duyệt khoản chi lớn cần xem danh sách hóa đơn / phiếu chi chờ duyệt.
   expenses: ['owner:finance_detail', 'owner:approve_large'],
+  vouchers: ['owner:finance_detail', 'owner:approve_large'],
+  payroll: ['owner:salary_view', 'owner:finance_detail'],
 };
 
 export const AGGREGATE_BLOCKED_PAGES: ReadonlySet<string> = new Set(
@@ -364,7 +379,7 @@ export function canAccessPage(perms: ReadonlySet<string>, page: string): boolean
  */
 export const ROLE_ADDITIONAL_PAGES: Readonly<Record<UserRole, readonly string[]>> = {
   SYSTEM_ADMIN: ['regulations', 'quality', 'expenses'],
-  OWNER: ['my-center', 'allocation', 'finance', 'alerts', 'quality', 'regulations', 'expenses', 'transactions', 'reconcile', 'submissions', 'yard-bookings', 'finance-alerts'],
+  OWNER: ['my-center', 'allocation', 'finance', 'alerts', 'quality', 'regulations', 'expenses', 'transactions', 'reconcile', 'submissions', 'yard-bookings', 'finance-alerts', 'vouchers', 'payroll', 'budgets', 'finance-reports'],
   DIRECTOR: ['accounts', 'settings', 'quality', 'evaluations'],
   TRAINING_DIRECTOR: ['accounts', 'settings', 'quality', 'evaluations'],
   DOCUMENT_STAFF: ['evaluations'],

@@ -29,8 +29,16 @@ import {
   downloadEnrollmentDocument,
   downloadEnrollmentDossier,
   useGetEnrollmentDossierStatus,
+  useListEnrollments,
 } from '@/api/endpoints/enrollments/enrollments';
 import {
+  downloadCourseDossiersZip,
+  useUpdateEnrollmentGplx,
+  type GplxIssuanceInfo,
+} from '@/api/v4-extensions';
+import { fmtDate } from './format';
+import {
+  downloadStudentCardPng,
   printPages,
   printTableHtml,
   escapeHtml as escapeHtmlShared,
@@ -95,9 +103,8 @@ export function GraduationEligibilityPage() {
         <div>
           <h1>Điều kiện tốt nghiệp</h1>
           <p>
-            Đánh giá 5 chỉ số (lý thuyết, cabin, km DAT, DAT ban đêm, đường trường số tự động) theo
-            program_snapshot của khoá + hồ sơ giấy tờ + sức khỏe. Cùng một bộ đánh giá với kỳ xét —
-            thiếu định mức/dữ liệu → Chưa xác định, không coi là đủ.
+            Đánh giá 5 chỉ số đào tạo (lý thuyết, cabin, km DAT, DAT ban đêm, đường trường số tự
+            động) theo định mức của khoá cùng hồ sơ giấy tờ và sức khỏe học viên.
           </p>
         </div>
       </header>
@@ -188,8 +195,7 @@ export function GraduationResultsPage() {
         <div>
           <h1>Kết quả tốt nghiệp</h1>
           <p>
-            Nhập điểm/kết quả từng phần kiểm tra (catalog theo exam.config của kỳ), tổng hợp kết
-            quả, chốt kỳ. Kỳ đã chốt là bất biến.
+            Chọn kỳ xét tốt nghiệp để nhập điểm từng môn kiểm tra, tổng hợp kết quả và chốt kỳ.
           </p>
         </div>
       </header>
@@ -201,7 +207,7 @@ export function GraduationResultsPage() {
           <SessionDetail session={session} />
         </div>
       ) : (
-        <ExamSessionsPage type="GRADUATION" onPick={setSession} />
+        <ExamSessionsPage type="GRADUATION" onPick={setSession} hideHeader />
       )}
     </div>
   );
@@ -253,9 +259,8 @@ export function Report2Page() {
         <div>
           <h1>Báo cáo 2 — danh sách tốt nghiệp</h1>
           <p>
-            Kiểm tra lại sức khỏe tại thời điểm lập báo cáo; rà soát định danh/hồ sơ. Export là nội
-            bộ — không phải biểu mẫu pháp lý và không đồng nghĩa đã gửi Sở (template chính thức: NOT
-            VERIFIED).
+            Rà soát điều kiện sức khỏe, định danh và hồ sơ học viên trước khi lập danh sách đề nghị
+            sát hạch. Bản xuất dùng cho đối chiếu nội bộ.
           </p>
         </div>
       </header>
@@ -816,11 +821,25 @@ function CardPrintDialog({
                     Chưa có ảnh
                   </div>
                 )}
-                <div className="text-sm">
+                <div className="flex-1 text-sm">
                   <p className="font-medium">{r.view?.full_name}</p>
                   <p className="text-xs text-muted-foreground">{r.view?.student_code}</p>
                   <p className="text-xs">Hạng: {r.view?.license_class || '—'}</p>
                   <p className="text-xs">CCCD: {r.view?.cccd_number || '—'}</p>
+                  {r.view && (
+                    <Button
+                      variant="outline"
+                      className="mt-2 h-7 px-2 text-xs"
+                      onClick={() =>
+                        void downloadStudentCardPng(r.view as CertPrintView, r.photo).catch((err) =>
+                          toast.error(getErrorMessage(err)),
+                        )
+                      }
+                    >
+                      <Download size={12} />
+                      Tải ảnh PNG
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -963,25 +982,216 @@ function DossierDialog({
   );
 }
 
+const GPLX_STATUS_META: Record<
+  string,
+  { label: string; tone: 'good' | 'warn' | 'muted' }
+> = {
+  WAITING_ISSUANCE: { label: 'Chờ cấp GPLX', tone: 'warn' },
+  ISSUED: { label: 'Đã có số GPLX', tone: 'good' },
+  DELIVERED: { label: 'Đã trả bằng & lưu trữ', tone: 'good' },
+};
+
+function GplxIssuanceDialog({
+  target,
+  initial,
+  onClose,
+  courseId,
+}: {
+  target: { enrollment_id: string; student_code?: string; full_name?: string } | null;
+  initial?: GplxIssuanceInfo;
+  onClose: () => void;
+  courseId: string;
+}) {
+  const [status, setStatus] = useState<
+    'WAITING_ISSUANCE' | 'ISSUED' | 'DELIVERED'
+  >(initial?.status ?? 'ISSUED');
+  const [licenseNo, setLicenseNo] = useState(initial?.license_no ?? '');
+  const [issuedDate, setIssuedDate] = useState(initial?.issued_date ?? '');
+  const [deliveredDate, setDeliveredDate] = useState(initial?.delivered_date ?? '');
+  const [receiverName, setReceiverName] = useState(
+    initial?.receiver_name ?? target?.full_name ?? '',
+  );
+  const [archiveCode, setArchiveCode] = useState(initial?.archive_code ?? '');
+  const [note, setNote] = useState(initial?.note ?? '');
+  const update = useUpdateEnrollmentGplx();
+
+  if (!target) return null;
+
+  const submit = async () => {
+    try {
+      await update.mutateAsync({
+        id: target.enrollment_id,
+        data: {
+          status,
+          license_no: licenseNo || undefined,
+          issued_date: issuedDate || undefined,
+          delivered_date: deliveredDate || undefined,
+          receiver_name: receiverName || undefined,
+          archive_code: archiveCode || undefined,
+          note: note || undefined,
+        },
+      });
+      toast.success('Đã cập nhật trạng thái cấp phát GPLX & lưu trữ');
+      void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
+      void queryClient.invalidateQueries({
+        queryKey: [`/api/v1/courses/${courseId}/certificates`],
+      });
+      onClose();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  return (
+    <FormDialog
+      open={!!target}
+      onOpenChange={(o) => !o && onClose()}
+      title={`Cấp phát GPLX & lưu trữ — ${target.student_code ?? ''} ${target.full_name ?? ''}`}
+      description="Theo dõi giai đoạn sau khi học viên Đạt sát hạch: nhận số GPLX từ Sở, bàn giao bằng cho học viên/NĐT và đóng gói lưu trữ hồ sơ gốc."
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Trạng thái" required>
+          <Select
+            value={status}
+            onChange={(e) =>
+              setStatus(e.target.value as 'WAITING_ISSUANCE' | 'ISSUED' | 'DELIVERED')
+            }
+          >
+            <option value="WAITING_ISSUANCE">Chờ cấp GPLX</option>
+            <option value="ISSUED">Đã có số GPLX (chờ trả bằng)</option>
+            <option value="DELIVERED">Đã trả bằng & lưu trữ hồ sơ</option>
+          </Select>
+        </Field>
+        <Field
+          label="Số GPLX"
+          required={status !== 'WAITING_ISSUANCE'}
+          hint="Bắt buộc khi Đã cấp / Đã trả bằng"
+        >
+          <Input
+            value={licenseNo}
+            maxLength={50}
+            onChange={(e) => setLicenseNo(e.target.value)}
+            placeholder="VD: 790249182736"
+          />
+        </Field>
+        <Field label="Ngày cấp GPLX">
+          <Input
+            type="date"
+            value={issuedDate}
+            onChange={(e) => setIssuedDate(e.target.value)}
+          />
+        </Field>
+        <Field label="Ngày bàn giao bằng">
+          <Input
+            type="date"
+            value={deliveredDate}
+            onChange={(e) => setDeliveredDate(e.target.value)}
+          />
+        </Field>
+        <Field label="Người nhận bằng">
+          <Input
+            value={receiverName}
+            maxLength={150}
+            onChange={(e) => setReceiverName(e.target.value)}
+            placeholder="Học viên hoặc đại diện NĐT"
+          />
+        </Field>
+        <Field label="Mã hộp / tủ lưu trữ hồ sơ">
+          <Input
+            value={archiveCode}
+            maxLength={80}
+            onChange={(e) => setArchiveCode(e.target.value)}
+            placeholder="VD: TU-B2-2026-H04"
+          />
+        </Field>
+      </div>
+      <div className="mt-3">
+        <Field label="Ghi chú bàn giao">
+          <Input
+            value={note}
+            maxLength={500}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Ghi chú biên bản trả bằng / đối chiếu CCCD..."
+          />
+        </Field>
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>
+          Đóng
+        </Button>
+        <Button onClick={() => void submit()} disabled={update.isPending}>
+          {update.isPending ? 'Đang lưu...' : 'Lưu cập nhật'}
+        </Button>
+      </div>
+    </FormDialog>
+  );
+}
+
 export function CertificatesPage() {
-  const { courseId, picker } = useCoursePicker();
-  const [tab, setTab] = useState<'certs' | 'cards' | 'dossier'>('certs');
+  const { courseId, picker, courses } = useCoursePicker();
+  const [tab, setTab] = useState<'certs' | 'cards' | 'dossier' | 'gplx'>('certs');
   const [issued, setIssued] = useState<string>('');
   const q = useListCertificates(
     courseId,
     tab === 'certs' && issued !== '' ? { issued: issued === 'yes' } : {},
     { query: { enabled: !!courseId } },
   );
+  const enrollmentsQ = useListEnrollments(
+    { course_id: courseId, per_page: 200 },
+    { query: { enabled: !!courseId && tab === 'gplx' } },
+  );
   const [viewing, setViewing] = useState<CertificateView | null>(null);
   const [batch, setBatch] = useState<CertificateView[]>([]);
   const [cardBatch, setCardBatch] = useState<CertificateView[]>([]);
   const [dossierFor, setDossierFor] = useState<CertificateView | null>(null);
+  const [gplxTarget, setGplxTarget] = useState<{
+    enrollment_id: string;
+    student_code?: string;
+    full_name?: string;
+    info?: GplxIssuanceInfo;
+  } | null>(null);
+  const [zippingCourse, setZippingCourse] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const permissions = useAuthStore((s) => s.permissions);
+  const user = useAuthStore((s) => s.user);
+  const canWriteGplx =
+    hasPermission(permissions, 'enrollment:write') &&
+    !['INVESTOR', 'TEACHER', 'STUDENT', 'OWNER'].includes(user?.role ?? '');
+
   useEffect(() => {
     setSelected(new Set());
   }, [courseId, tab]);
 
   const rows = q.data?.data ?? [];
+  const gplxMap = useMemo(() => {
+    const m = new Map<string, GplxIssuanceInfo>();
+    for (const e of enrollmentsQ.data?.data ?? []) {
+      const raw = (e.progress as Record<string, unknown> | undefined)?.gplx_issuance;
+      if (e.id && raw && typeof raw === 'object') {
+        m.set(e.id, raw as GplxIssuanceInfo);
+      }
+    }
+    return m;
+  }, [enrollmentsQ.data]);
+  const passedRows = useMemo(
+    () => rows.filter((c) => c.workflow_step === 9),
+    [rows],
+  );
+  const selectedCourseCode =
+    (courses.data?.data ?? []).find((c) => c.id === courseId)?.code ?? '';
+
+  const onDownloadCourseZip = async () => {
+    if (!courseId) return;
+    setZippingCourse(true);
+    try {
+      await downloadCourseDossiersZip(courseId, selectedCourseCode || undefined);
+      toast.success('Đã tải gói hồ sơ ZIP toàn khóa');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setZippingCourse(false);
+    }
+  };
   const selectable = (c: CertificateView) =>
     tab === 'certs' ? !!c.graduated : tab === 'cards';
   const selectedCerts = rows.filter(
@@ -1011,12 +1221,13 @@ export function CertificatesPage() {
       <div className={panel}>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-72">{picker}</div>
-          <div className="flex gap-1 border-b">
+          <div className="flex flex-wrap gap-1 border-b">
             {(
               [
                 ['certs', 'Chứng chỉ'],
                 ['cards', 'Thẻ học viên đi đường trường'],
                 ['dossier', 'Tải hồ sơ học'],
+                ['gplx', 'Cấp phát GPLX & Lưu trữ'],
               ] as const
             ).map(([k, l]) => (
               <button
@@ -1030,6 +1241,16 @@ export function CertificatesPage() {
               </button>
             ))}
           </div>
+          {tab === 'dossier' && courseId && (
+            <Button
+              variant="outline"
+              onClick={() => void onDownloadCourseZip()}
+              disabled={zippingCourse}
+            >
+              <Download size={14} />
+              {zippingCourse ? 'Đang đóng gói ZIP khóa...' : 'Tải ZIP cả khoá'}
+            </Button>
+          )}
           {tab === 'certs' && (
             <Field label="Trạng thái cấp" className="w-44">
               <Select value={issued} onChange={(e) => setIssued(e.target.value)}>
@@ -1039,7 +1260,7 @@ export function CertificatesPage() {
               </Select>
             </Field>
           )}
-          {tab !== 'dossier' && selected.size > 0 && (
+          {tab !== 'dossier' && tab !== 'gplx' && selected.size > 0 && (
             <>
               <Button variant="outline" onClick={toggleAll}>
                 Bỏ chọn ({selected.size})
@@ -1070,6 +1291,100 @@ export function CertificatesPage() {
             <Button className="mt-2" onClick={() => q.refetch()}>
               Thử lại
             </Button>
+          </div>
+        ) : tab === 'gplx' ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge
+                label={`${passedRows.length} HV đạt sát hạch (bước 9)`}
+                tone="muted"
+              />
+              <StatusBadge
+                label={`${passedRows.filter((r) => (gplxMap.get(r.enrollment_id ?? '')?.status ?? 'WAITING_ISSUANCE') === 'WAITING_ISSUANCE').length} chờ cấp GPLX`}
+                tone="warn"
+              />
+              <StatusBadge
+                label={`${passedRows.filter((r) => gplxMap.get(r.enrollment_id ?? '')?.status === 'ISSUED').length} đã có số GPLX`}
+                tone="good"
+              />
+              <StatusBadge
+                label={`${passedRows.filter((r) => gplxMap.get(r.enrollment_id ?? '')?.status === 'DELIVERED').length} đã trả bằng & lưu trữ`}
+                tone="good"
+              />
+            </div>
+            <div className="overflow-x-auto rounded-lg border bg-card">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-muted">
+                  <tr>
+                    {[
+                      'Học viên',
+                      'Trạng thái GPLX',
+                      'Số GPLX / Ngày cấp',
+                      'Ngày trả / Người nhận',
+                      'Mã lưu trữ',
+                      '',
+                    ].map((h) => (
+                      <th key={h} className="whitespace-nowrap p-3">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {passedRows.map((c) => {
+                    const info = gplxMap.get(c.enrollment_id ?? '');
+                    const st = info?.status ?? 'WAITING_ISSUANCE';
+                    const meta = GPLX_STATUS_META[st] ?? GPLX_STATUS_META.WAITING_ISSUANCE;
+                    return (
+                      <tr key={c.enrollment_id} className="border-t">
+                        <td className="p-3">
+                          <p className="font-medium">{c.student_code}</p>
+                          <p className="text-xs text-muted-foreground">{c.full_name}</p>
+                        </td>
+                        <td className="p-3">
+                          <StatusBadge label={meta.label} tone={meta.tone} />
+                        </td>
+                        <td className="p-3 text-xs">
+                          <p className="font-mono font-medium">{info?.license_no || '—'}</p>
+                          <p className="text-muted-foreground">
+                            {info?.issued_date ? `Cấp: ${fmtDate(info.issued_date)}` : ''}
+                          </p>
+                        </td>
+                        <td className="p-3 text-xs">
+                          <p>{info?.delivered_date ? fmtDate(info.delivered_date) : '—'}</p>
+                          <p className="text-muted-foreground">{info?.receiver_name || ''}</p>
+                        </td>
+                        <td className="p-3 font-mono text-xs">{info?.archive_code || '—'}</td>
+                        <td className="p-3 text-right">
+                          {canWriteGplx && c.enrollment_id && (
+                            <Button
+                              variant="outline"
+                              onClick={() =>
+                                setGplxTarget({
+                                  enrollment_id: c.enrollment_id as string,
+                                  student_code: c.student_code,
+                                  full_name: c.full_name,
+                                  info,
+                                })
+                              }
+                            >
+                              Cập nhật GPLX
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!passedRows.length && (
+                    <tr>
+                      <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                        Chưa có học viên đạt sát hạch (bước 9) trong khóa này.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-lg border bg-card">
@@ -1178,6 +1493,14 @@ export function CertificatesPage() {
       <BatchCertDialog certs={batch} onClose={() => setBatch([])} />
       <CardPrintDialog certs={cardBatch} onClose={() => setCardBatch([])} />
       <DossierDialog cert={dossierFor} onClose={() => setDossierFor(null)} />
+      {gplxTarget && (
+        <GplxIssuanceDialog
+          target={gplxTarget}
+          initial={gplxTarget.info}
+          courseId={courseId}
+          onClose={() => setGplxTarget(null)}
+        />
+      )}
     </div>
   );
 }

@@ -93,7 +93,7 @@ function TransitionDialog({
       onOpenChange={(open) => !open && onClose()}
       pending={pending}
       title={`Chuyển bước xét xe — ${vehicle?.plate_number ?? ''}`}
-      description="Chuyển bước được ghi audit log; PATCH /vehicles không đổi được trạng thái này."
+      description="Mọi thay đổi trạng thái xét xe đều được lưu vào nhật ký hoạt động."
     >
       <div className="space-y-4">
         <p className="text-sm">
@@ -214,10 +214,9 @@ export function InspectionsPage() {
     <section className="space-y-4">
       <header className="ops-page-heading">
         <div>
-          <h2 className="text-xl font-semibold">Xét xe hằng tháng</h2>
+          <h1 className="text-2xl font-semibold">Xét xe hằng tháng</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Quy trình 5 bước theo inspection_step — chuyển bước qua endpoint chuyên dụng, có
-            audit. Xe không tồn tại trong scope không hiển thị.
+            Theo dõi và cập nhật tiến độ xét giấy tờ xe theo quy trình 5 bước.
           </p>
         </div>
         {/* HDSD §7.2: "Khi đủ hồ sơ bấm Sao chép danh sách xe đủ hồ
@@ -271,11 +270,12 @@ export function InspectionsPage() {
         onSearchInput={list.setSearchInput}
         searchPlaceholder="Tìm biển số / số GP / IMEI..."
         toolbar={
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <>
             {/* ORM-023 — mặc định 30 ngày theo [D] §7.2; có thể đổi
                 sang "Mọi xe" hoặc khoảng khác. */}
             <Select
               aria-label="Hạn giấy tờ"
+              className="w-auto"
               value={
                 list.filters.docs_expiring_days === undefined
                   ? ''
@@ -288,13 +288,14 @@ export function InspectionsPage() {
                 )
               }
             >
-              <option value="30">Giấy tờ hết/sắp hết hạn ≤30 ngày</option>
+              <option value="30">Hết/sắp hết hạn ≤30 ngày</option>
               <option value="60">Hết/sắp hết hạn ≤60 ngày</option>
               <option value="90">Hết/sắp hết hạn ≤90 ngày</option>
               <option value="">Mọi xe (không lọc hạn)</option>
             </Select>
             <Select
               aria-label="Bước xét xe"
+              className="w-auto"
               value={list.filters.inspection_step === undefined ? '' : String(list.filters.inspection_step)}
               onChange={(e) =>
                 list.setFilter(
@@ -312,6 +313,7 @@ export function InspectionsPage() {
             </Select>
             <Select
               aria-label="Trạng thái xe"
+              className="w-auto"
               value={list.filters.status ?? ''}
               onChange={(e) =>
                 list.setFilter('status', e.target.value || undefined)
@@ -324,6 +326,7 @@ export function InspectionsPage() {
             </Select>
             <Select
               aria-label="Loại sở hữu"
+              className="w-auto"
               value={list.filters.ownership_type ?? ''}
               onChange={(e) =>
                 list.setFilter('ownership_type', e.target.value || undefined)
@@ -334,7 +337,7 @@ export function InspectionsPage() {
               <option value="INVESTOR">Xe nhà đầu tư</option>
               <option value="RENTED">Xe thuê</option>
             </Select>
-          </div>
+          </>
         }
         sort={list.sort}
         order={list.order}
@@ -577,10 +580,9 @@ export function ViolationsPage() {
     <section className="space-y-4">
       <header className="ops-page-heading">
         <div>
-          <h2 className="text-xl font-semibold">Danh sách vi phạm</h2>
+          <h1 className="text-2xl font-semibold">Danh sách vi phạm</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Học viên có bản ghi vi phạm từ import C08 (students.violations). C08 chỉ là cảnh
-            báo — không tự chặn xét tốt nghiệp; mẫu file chính thức vẫn chờ xác nhận.
+            Theo dõi học viên có ghi nhận vi phạm giao thông (C08). Thông tin dùng để cảnh báo và kiểm tra trước khi dự sát hạch.
           </p>
         </div>
       </header>
@@ -626,7 +628,7 @@ function PayloadDialog({
       open={!!entry}
       onOpenChange={(open) => !open && onClose()}
       title={`${entry?.action ?? ''} — ${entry?.entity_type ?? ''}`}
-      description="Dữ liệu JSONB nguyên trạng — bằng chứng sự kiện, chỉ đọc."
+      description="Chi tiết dữ liệu ghi nhận tại thời điểm phát sinh sự kiện (chỉ đọc)."
     >
       <div className="space-y-2 text-sm">
         <DetailRow label="Thời gian">{fmtDateTime(entry?.created_at)}</DetailRow>
@@ -725,10 +727,9 @@ export function AuditLogPage() {
     <section className="space-y-4">
       <header className="ops-page-heading">
         <div>
-          <h2 className="text-xl font-semibold">Nhật ký audit</h2>
+          <h1 className="text-2xl font-semibold">Nhật ký hoạt động</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Audit trail append-only của hệ thống — không xoá/sửa; mặc định sắp xếp mới nhất
-            trước. Quyền audit:read (SYSTEM_ADMIN).
+            Lịch sử toàn bộ thao tác trên hệ thống (chỉ đọc, không thể sửa/xoá), sắp xếp mới nhất trước.
           </p>
         </div>
       </header>
@@ -743,12 +744,12 @@ export function AuditLogPage() {
         onRetry={() => void q.refetch()}
         searchInput={list.searchInput}
         onSearchInput={list.setSearchInput}
-        searchPlaceholder="Tìm action / entity / username..."
+        searchPlaceholder="Tìm hành động, đối tượng, tài khoản..."
         toolbar={
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <>
             <Input
-              aria-label="Entity type"
-              placeholder="entity_type (vd: students)"
+              aria-label="Loại đối tượng"
+              placeholder="Đối tượng (vd: students)"
               value={list.filters.entity_type ?? ''}
               onChange={(e) =>
                 list.setFilter('entity_type', e.target.value || undefined)
@@ -756,8 +757,8 @@ export function AuditLogPage() {
               className="w-44"
             />
             <Input
-              aria-label="Action"
-              placeholder="action (vd: CREATE)"
+              aria-label="Hành động"
+              placeholder="Hành động (vd: LOGIN)"
               value={list.filters.action ?? ''}
               onChange={(e) =>
                 list.setFilter('action', e.target.value || undefined)
@@ -782,7 +783,7 @@ export function AuditLogPage() {
                 list.setFilter('to', e.target.value || undefined)
               }
             />
-          </div>
+          </>
         }
         sort={list.sort}
         order={list.order}

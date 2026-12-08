@@ -57,11 +57,11 @@ export const HTML_PAGES = {
     source: '724–736',
   },
   transactions: { label: 'Sổ thu chi', routes: ['transactions', 'expenses'], source: '737–757' },
-  payroll: { label: 'Lương và bảo hiểm', routes: [], source: '631–642' },
-  budgets: { label: 'Ngân sách', routes: [], source: '643–650' },
-  approvals: { label: 'Duyệt chi', routes: [], source: '1342–1349' },
-  reports: { label: 'Báo cáo', routes: [], source: '1350–1360' },
-  imports: { label: 'Nhập và kết nối dữ liệu', routes: [], source: '478–487, 1616–1632' },
+  payroll: { label: 'Lương và bảo hiểm', routes: ['payroll'], source: '631–642' },
+  budgets: { label: 'Ngân sách', routes: ['budgets'], source: '643–650' },
+  approvals: { label: 'Duyệt chi', routes: ['vouchers'], source: '1342–1349' },
+  reports: { label: 'Báo cáo', routes: ['finance-reports'], source: '1350–1360' },
+  imports: { label: 'Nhập và kết nối dữ liệu', routes: ['data-hub'], source: '478–487, 1616–1632' },
   audit: { label: 'Nhật ký', routes: ['audit'], source: '1038–1049' },
   documents: {
     label: 'Giáo án, tài liệu',
@@ -196,9 +196,9 @@ export const HTML_GAPS: Partial<Record<HtmlPage, string>> = {
   finance:
     'Dashboard tổng hợp hiện có; ngân sách, lương và công nợ theo mẫu HĐQT còn thiếu hợp đồng API.',
   transactions: 'API sổ cái hiện hành chủ yếu đọc; thêm/sửa/xoá thu chi tự do chưa được xác nhận.',
-  payroll: 'Chưa có API nhân viên, lương, bảo hiểm và sinh giao dịch lương tháng.',
-  budgets: 'Chưa có API dự toán năm, đơn giá và so sánh thực hiện với ngân sách.',
-  approvals: 'Chưa có hợp đồng API duyệt chi theo hạn mức HĐQT/GĐ công ty.',
+  payroll: 'A07 có màn hình và API client mở rộng; cần xác nhận hợp đồng BE và kiểm thử thực tế.',
+  budgets: 'A07 có màn hình ngân sách; cần xác nhận hợp đồng BE và kiểm thử thực tế.',
+  approvals: 'A07 có duyệt phiếu chi; phân quyền HĐQT/GĐ công ty và API BE cần xác nhận.',
   reports:
     'Có báo cáo/xuất tài chính hiện hành nhưng chưa có hợp đồng đầy đủ cho báo cáo HĐQT theo tháng/quý/năm.',
   imports:

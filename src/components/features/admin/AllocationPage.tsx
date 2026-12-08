@@ -22,8 +22,8 @@ export default function AllocationPage() {
         <div>
           <h1 className="text-2xl font-semibold">Phân bổ lưu lượng</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Điểm = GV ACTIVE loại TH/LT+TH, chứng chỉ còn hạn, gắn xe còn hạn GP tập lái của NĐT
-            và hạng xe phù hợp khoá. Chốt trong 1 transaction, chống trùng bằng preview_hash.
+            Tính điểm lưu lượng dựa trên giáo viên thực hành đang hoạt động và xe tập lái đủ điều
+            kiện của từng nhà đầu tư theo hạng khoá học.
           </p>
         </div>
         <ChartNoAxesColumnIncreasing className="h-6 w-6 text-muted-foreground" />

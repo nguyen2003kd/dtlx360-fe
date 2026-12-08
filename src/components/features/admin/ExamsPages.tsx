@@ -1769,14 +1769,25 @@ export function SessionDetail({ session: sourceSession }: { session: ExamSession
 export function ExamSessionsPage({
   type,
   onPick,
+  hideHeader = false,
+  titleOverride,
+  subtitleOverride,
 }: {
   type: SessionType;
   onPick?: (s: ExamSession) => void;
+  hideHeader?: boolean;
+  titleOverride?: string;
+  subtitleOverride?: string;
 }) {
   const list = useListExamSessions({ session_type: type, per_page: 100 });
   const [editing, setEditing] = useState<ExamSession | null | 'new'>(null);
   const [detail, setDetail] = useState<ExamSession | null>(null);
-  const title = type === 'GRADUATION' ? 'Kỳ xét tốt nghiệp' : 'Kỳ sát hạch';
+  const title = titleOverride ?? (type === 'GRADUATION' ? 'Kỳ xét tốt nghiệp' : 'Kỳ sát hạch');
+  const subtitle =
+    subtitleOverride ??
+    (type === 'GRADUATION'
+      ? 'Quản lý kỳ xét tốt nghiệp theo hạng và khoá học; chọn học viên đủ điều kiện dự xét.'
+      : 'Quản lý ngày đăng ký CSGT, ngày thi, địa điểm, hạng sát hạch, thí sinh, SBD và lệ phí.');
 
   if (detail) {
     return (
@@ -1799,25 +1810,19 @@ export function ExamSessionsPage({
 
   return (
     <div className="space-y-5">
-      <header className="ops-page-heading">
-        <div>
-          <span className="ops-eyebrow">TỐT NGHIỆP &amp; SÁT HẠCH</span>
-          <h1>{title}</h1>
-          <p>
-            {type === 'GRADUATION'
-              ? 'Một hoặc nhiều hạng theo tài liệu; gắn khoá học; chọn từng/toàn bộ học viên đủ điều kiện.'
-              : 'Ngày đăng ký CSGT, ngày thi 1/2, giờ, địa điểm, hạng sát hạch; quản lý thí sinh, SBD, kết quả, lệ phí.'}
-          </p>
-        </div>
-        <Can permission="exam:manage">
-          <div className="ops-heading-actions">
+      {!hideHeader && (
+        <header className="ops-page-heading">
+          <div><h1>{title}</h1><p>{subtitle}</p></div>
+          <Can permission="exam:manage">
+            <div className="ops-heading-actions">
             <Button onClick={() => setEditing('new')}>
               <Plus size={15} />
               Tạo kỳ mới
             </Button>
-          </div>
-        </Can>
-      </header>
+            </div>
+          </Can>
+        </header>
+      )}
       {list.isPending ? (
         <Loading label="Đang tải danh sách kỳ..." />
       ) : list.isError ? (

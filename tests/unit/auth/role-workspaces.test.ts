@@ -41,10 +41,13 @@ describe('role workspaces', () => {
     expect(canAccessUserPage(student, 'documents')).toBe(false);
     expect(canAccessUserPage(student, 'exams')).toBe(false);
     expect(canAccessUserPage({ role: 'SYSTEM_ADMIN' }, 'students')).toBe(false);
-    expect(canAccessUserPage({ role: 'DOCUMENT_STAFF' }, 'submissions')).toBe(false);
-    expect(unavailableHtmlPage({ role: 'DOCUMENT_STAFF' }, 'pending-submissions')).toBe('submissions');
+    expect(canAccessUserPage({ role: 'DOCUMENT_STAFF' }, 'submissions')).toBe(true);
+    expect(unavailableHtmlPage({ role: 'DOCUMENT_STAFF' }, 'pending-submissions')).toBeUndefined();
     expect(unavailableHtmlPage(investor, 'pending-payroll')).toBeUndefined();
-    expect(unavailableHtmlPage({ role: 'ACCOUNTANT' }, 'pending-payroll')).toBe('payroll');
+    expect(unavailableHtmlPage({ role: 'ACCOUNTANT' }, 'pending-payroll')).toBeUndefined();
+    expect(canAccessUserPage({ role: 'ACCOUNTANT' }, 'payroll')).toBe(true);
+    expect(canAccessUserPage(student, 'payroll')).toBe(false);
+    expect(canAccessUserPage({ role: 'SYSTEM_ADMIN' }, 'data-hub')).toBe(true);
     expect(unavailableHtmlPage({ role: 'BOARD_CHAIRMAN' }, 'pending-payroll')).toBeUndefined();
     for (const role of Object.keys(ROLE_PERMISSIONS)) {
       expect(canAccessUserPage({ role, linked_entity_id: 'linked' }, defaultAdminPage(role))).toBe(true);

@@ -581,7 +581,7 @@ export default function UsersPage() {
         <div>
           <h1 className="text-2xl font-semibold">Tài khoản và phân quyền</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Quản lý tài khoản đăng nhập, vai trò và quyền mở rộng (SYSTEM_ADMIN).
+            Quản lý tài khoản đăng nhập, vai trò nghiệp vụ và quyền mở rộng.
           </p>
         </div>
         <Can permission="user:manage">

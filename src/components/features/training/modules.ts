@@ -301,6 +301,10 @@ export const NAV_GROUPS = [
       ['finance', 'Tổng quan tài chính'],
       ['submissions', 'Phiếu nộp hồ sơ'],
       ['expenses', 'Hóa đơn phương tiện'],
+      ['vouchers', 'Thu – chi vận hành'],
+      ['payroll', 'Lương & bảo hiểm'],
+      ['budgets', 'Ngân sách & dự toán'],
+      ['finance-reports', 'Báo cáo tài chính'],
       ['transactions', 'Sổ cái giao dịch'],
       ['reconcile', 'Đối soát tài chính'],
       ['finance-alerts', 'Cảnh báo tài chính'],
@@ -318,10 +322,10 @@ export const NAV_GROUPS = [
   {
     title: 'Hệ thống',
     items: [
+      ['data-hub', 'Nhập & kết nối dữ liệu'],
       ['accounts', 'Tài khoản và phân quyền'],
       ['settings', 'Cài đặt'],
       ['audit', 'Nhật ký hoạt động'],
-      ['roadmap', 'Phạm vi còn lại'],
     ],
   },
 ];

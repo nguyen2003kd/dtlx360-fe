@@ -31,6 +31,7 @@ interface Props<T> {
   searchInput: string;
   onSearchInput: (v: string) => void;
   searchPlaceholder?: string;
+  hideSearch?: boolean;
   toolbar?: ReactNode;
   preferenceKey?: string;
   contextActions?: (row: T) => ReactNode;
@@ -64,6 +65,7 @@ export function ServerTable<T>({
   searchInput,
   onSearchInput,
   searchPlaceholder = 'Tìm kiếm...',
+  hideSearch = false,
   toolbar,
   preferenceKey,
   contextActions,
@@ -127,7 +129,7 @@ export function ServerTable<T>({
   return (
     <div className="ops-data-table ui-v4-table" data-layout={prefs.value.layout}>
       <div className="ops-table-toolbar">
-        <div className="ops-table-search">
+        {!hideSearch && <div className="ops-table-search">
           <Search size={17} />
           <Input
             aria-label="Tìm kiếm"
@@ -135,7 +137,7 @@ export function ServerTable<T>({
             value={searchInput}
             onChange={(e) => onSearchInput(e.target.value)}
           />
-        </div>
+        </div>}
         <div className="ui-table-toolbar-actions">
           {selected && rowActions && (
             <ContextToolbar onClear={() => setSelection(null)}>
@@ -195,7 +197,7 @@ export function ServerTable<T>({
               </div>
             )}
           </TableTools>
-          {searchInput && (
+          {!hideSearch && searchInput && (
             <Button variant="ghost" onClick={() => onSearchInput('')}>
               <X size={14} />
               Xoá tìm kiếm

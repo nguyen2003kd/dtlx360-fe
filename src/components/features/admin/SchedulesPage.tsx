@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, Eye, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
+import { Copy, Download, Eye, Pencil, Plus, Settings2, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { CalendarDatePicker } from '@/components/ui/calendar-date-picker';
@@ -8,7 +8,7 @@ import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
-import { EmptyState, Loading } from '@/components/shared/Feedback';
+import { Loading } from '@/components/shared/Feedback';
 import { useAuthStore } from '@/stores/auth';
 import { useServerList } from '@/hooks/use-server-list';
 import { getErrorMessage } from '@/utils/error';
@@ -17,6 +17,7 @@ import { queryClient } from '@/lib/query-client';
 import { cn } from '@/lib/utils';
 import {
   exportSchedules,
+  getSchedule,
   listSchedules,
   useConfirmPlan,
   useCreateSchedule,
@@ -717,9 +718,13 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
   };
   const query = useListSchedules(params);
   const del = useDeleteSchedule();
+  const updateSched = useUpdateSchedule();
   const [viewing, setViewing] = useState<Schedule | null>(null);
   const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Schedule | null>(null);
+  const [editingMeta, setEditingMeta] = useState<Schedule | null>(null);
+  const [machineNo, setMachineNo] = useState('');
+  const [cabinShift, setCabinShift] = useState('');
   const [genOpen, setGenOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -769,6 +774,38 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
     }
   };
 
+  const copyZaloForSchedule = async (s: Schedule) => {
+    try {
+      const meta = (s.meta ?? {}) as Record<string, unknown>;
+      const machine = meta.machine_no ? String(meta.machine_no) : '';
+      const shift = meta.shift ? String(meta.shift) : '';
+      let parts = s.participants ?? [];
+      if (!parts.length && s.id) {
+        const full = await getSchedule(s.id);
+        parts = full.data?.participants ?? [];
+      }
+      const header =
+        type === 'CABIN'
+          ? `[LỊCH HỌC CABIN MÔ PHỎNG — ${courseName.get(s.course_id ?? '') ?? 'Khoá'}]`
+          : `[LỊCH THỰC HÀNH DAT — ${courseName.get(s.course_id ?? '') ?? 'Khoá'}]`;
+      const lines = [
+        header,
+        `• Thời gian: ${fmtDateTime(s.start_at)}${s.end_at ? ` → ${fmtDateTime(s.end_at)}` : ''}`,
+        ...(shift ? [`• Ca học: ${shift}`] : []),
+        ...(type === 'CABIN'
+          ? [`• Máy Cabin: ${machine || 'Theo điều phối phòng máy'}`]
+          : [`• Xe tập lái: ${s.vehicle_id ? (vehicleName.get(s.vehicle_id) ?? '—') : '—'}`]),
+        `• Giáo viên phụ trách: ${s.instructor_id ? (instructorName.get(s.instructor_id) ?? '—') : '—'}`,
+        `• Số lượng học viên: ${parts.length} HV`,
+        'Vui lòng mang theo CCCD & Thẻ học viên có mặt trước 15 phút.',
+      ];
+      await navigator.clipboard.writeText(lines.join('\n'));
+      toast.success('Đã sao chép tin nhắn lịch học để dán gửi Zalo');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
   const columns: ServerColumn<Schedule>[] = [
     {
       id: 'time',
@@ -793,11 +830,26 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
       header: 'Giáo viên',
       cell: (s) => (s.instructor_id ? instructorName.get(s.instructor_id) ?? '—' : '—'),
     },
-    {
-      id: 'vehicle',
-      header: 'Xe',
-      cell: (s) => (s.vehicle_id ? vehicleName.get(s.vehicle_id) ?? '—' : '—'),
-    },
+    type === 'CABIN'
+      ? {
+          id: 'cabin_machine',
+          header: 'Máy Cabin / Ca',
+          cell: (s) => {
+            const meta = (s.meta ?? {}) as Record<string, unknown>;
+            const m = meta.machine_no ? `Máy ${String(meta.machine_no)}` : '';
+            const sh = meta.shift ? String(meta.shift) : '';
+            return m || sh ? (
+              <span className="text-xs font-medium">{[m, sh].filter(Boolean).join(' · ')}</span>
+            ) : (
+              <span className="text-xs text-muted-foreground">Chưa gán máy</span>
+            );
+          },
+        }
+      : {
+          id: 'vehicle',
+          header: 'Xe',
+          cell: (s) => (s.vehicle_id ? vehicleName.get(s.vehicle_id) ?? '—' : '—'),
+        },
     {
       id: 'count',
       header: 'HV tham gia',
@@ -808,7 +860,32 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
       header: 'Thao tác',
       cell: (s) => (
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="icon" className="ops-row-action" onClick={() => setViewing(s)} title="Xem HV" aria-label="Xem HV">
+          <Button
+            variant="ghost"
+            onClick={() => void copyZaloForSchedule(s)}
+            title="Sao chép lịch gửi Zalo"
+            aria-label="Sao chép lịch gửi Zalo"
+          >
+            <Copy size={15} />
+          </Button>
+          {type === 'CABIN' && canManage && (
+            <>
+              <Button
+                variant="ghost"
+                title="Gán số máy Cabin & ca học"
+                aria-label="Gán máy Cabin"
+                onClick={() => {
+                  const meta = (s.meta ?? {}) as Record<string, unknown>;
+                  setMachineNo(meta.machine_no ? String(meta.machine_no) : '');
+                  setCabinShift(meta.shift ? String(meta.shift) : '');
+                  setEditingMeta(s);
+                }}
+              >
+                <Settings2 size={15} />
+              </Button>
+            </>
+          )}
+          <Button variant="ghost" onClick={() => setViewing(s)} aria-label="Xem HV">
             <Eye size={15} />
           </Button>
           {canManage && <>
@@ -947,6 +1024,7 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
         searchPlaceholder="Lọc theo các điều kiện phía trên"
         preferenceKey={`schedules-${type.toLowerCase()}`}
         filterKey={JSON.stringify(list.filters)}
+        hideSearch
         sort={list.sort}
         order={list.order}
         onToggleSort={list.toggleSort}
@@ -955,20 +1033,73 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
         perPage={list.perPage}
         onPerPage={list.setPageSize}
       />
-      {!query.isPending && !query.data?.data?.length && !query.isError && (
-        <EmptyState title="Chưa có lịch nào" />
-      )}
 
       {genOpen && canManage && <PlanGeneratorDialog type={type} open onOpenChange={setGenOpen} />}
       {viewing && <ParticipantsDialog key={viewing.id} schedule={viewing} onClose={() => setViewing(null)} />}
       {editing && canManage && <ScheduleEditorDialog type={type} schedule={editing} onClose={() => setEditing(null)} />}
+      {editingMeta && canManage && (
+        <FormDialog
+          open={!!editingMeta}
+          onOpenChange={(o) => !o && setEditingMeta(null)}
+          title="Gán số máy Cabin & ca học"
+          description="Cập nhật máy Cabin mô phỏng và nhãn ca học để gửi lịch Zalo cho giáo viên & học viên."
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Số máy Cabin">
+              <Input
+                value={machineNo}
+                maxLength={30}
+                placeholder="VD: Cabin 01, Cabin 02..."
+                onChange={(e) => setMachineNo(e.target.value)}
+              />
+            </Field>
+            <Field label="Ca học">
+              <Select value={cabinShift} onChange={(e) => setCabinShift(e.target.value)}>
+                <option value="">— Tự động theo giờ —</option>
+                <option value="Ca sáng (07:30 - 11:30)">Ca sáng (07:30 - 11:30)</option>
+                <option value="Ca chiều (13:30 - 17:30)">Ca chiều (13:30 - 17:30)</option>
+                <option value="Ca tối (18:00 - 21:00)">Ca tối (18:00 - 21:00)</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setEditingMeta(null)}>
+              Đóng
+            </Button>
+            <Button
+              disabled={updateSched.isPending}
+              onClick={async () => {
+                if (!editingMeta.id) return;
+                try {
+                  const nextMeta = {
+                    ...(editingMeta.meta ?? {}),
+                    machine_no: machineNo.trim() || undefined,
+                    shift: cabinShift || undefined,
+                  };
+                  await updateSched.mutateAsync({
+                    id: editingMeta.id,
+                    data: { meta: nextMeta },
+                  });
+                  void queryClient.invalidateQueries({ queryKey: ['/api/v1/schedules'] });
+                  toast.success('Đã cập nhật số máy Cabin & ca học');
+                  setEditingMeta(null);
+                } catch (err) {
+                  toast.error(getErrorMessage(err));
+                }
+              }}
+            >
+              {updateSched.isPending ? 'Đang lưu...' : 'Lưu'}
+            </Button>
+          </div>
+        </FormDialog>
+      )}
       <ConfirmDialog
         confirmLabel="Hủy lịch"
         tone="destructive"
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title="Huỷ lịch?"
-        description="Xoá mềm lịch và toàn bộ participants trong cùng transaction. Tiến độ đã ghi nhận không bị ảnh hưởng."
+        description="Huỷ lịch học này cùng danh sách học viên tham gia. Tiến độ đào tạo đã ghi nhận sẽ không bị ảnh hưởng."
         pending={del.isPending}
         onConfirm={async () => {
           if (!deleting?.id) return;

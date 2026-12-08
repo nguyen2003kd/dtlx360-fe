@@ -465,7 +465,11 @@ export default function InvestorsPage() {
         cell: (i) => <span className="font-semibold text-slate-800">{i.code}</span>,
       },
       { id: 'name', header: 'Họ tên', sortKey: 'full_name', cell: (i) => i.full_name || '—' },
-      { id: 'phone', header: 'Điện thoại', cell: (i) => i.phone || '—' },
+      {
+        id: 'phone',
+        header: 'Điện thoại',
+        cell: (i) => <span className="whitespace-nowrap">{i.phone || '—'}</span>,
+      },
       // ORM-017 — bảng NĐT tự cập nhật ([D] §6): số xe, xe hết hạn,
       // số GV, điểm lưu lượng, phần lẻ — BE enrich per page.
       {

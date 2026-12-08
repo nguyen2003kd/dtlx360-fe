@@ -16,6 +16,15 @@ export function fmtMoney(value?: number | null): string {
   return `${(value ?? 0).toLocaleString('vi-VN')}đ`;
 }
 
+/** Định dạng các chuỗi tiền chưa có dấu phân cách nghìn (vd: 6000000đ → 6.000.000đ). */
+export function fmtInlineMoney(text?: string | null): string {
+  if (!text) return '';
+  return text.replace(/\b(\d{4,})(đ)\b/g, (_, num: string, unit: string) => {
+    const n = Number(num);
+    return Number.isFinite(n) ? `${n.toLocaleString('vi-VN')}${unit}` : `${num}${unit}`;
+  });
+}
+
 /** Phương thức thanh toán nội bộ (BC-05 §9) — mirror enum BE/OpenAPI. */
 export const PAYMENT_METHODS: Record<string, string> = {
   CASH: 'Tiền mặt',

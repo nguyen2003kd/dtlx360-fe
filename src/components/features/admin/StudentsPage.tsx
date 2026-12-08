@@ -1,7 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BarChart3, Camera, Eye, Pencil, Plus, QrCode, Trash2 } from 'lucide-react';
+import {
+  BarChart3,
+  Camera,
+  Eye,
+  Pencil,
+  Plus,
+  Printer,
+  QrCode,
+  Trash2,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -45,6 +54,14 @@ import type { ProgressDomain } from '@/api/models/progressDomain';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
 import { useListStudentAlerts } from '@/api/endpoints/alerts/alerts';
+import { useGetSetting } from '@/api/endpoints/settings/settings';
+import {
+  applicationFormHtml,
+  commitmentFormHtml,
+  printPages,
+  trainingContractHtml,
+  type IntakePrintData,
+} from '@/lib/print';
 import {
   useExamHistory,
   useListExamSessions,
@@ -1400,6 +1417,17 @@ function EnrollmentsTab() {
   const [docsFor, setDocsFor] = useState<Enrollment | null>(null);
   const [editingEnrollmentId, setEditingEnrollmentId] = useState('');
   const [progressFor, setProgressFor] = useState<Enrollment | null>(null);
+  const [printFor, setPrintFor] = useState<Enrollment | null>(null);
+  const canReadSetting = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'setting:read',
+  );
+  const centerSetting = useGetSetting('center.info', {
+    query: { enabled: canReadSetting && !!printFor },
+  });
+  const printStudentQ = useGetStudent(printFor?.student_id ?? '', {
+    query: { enabled: !!printFor?.student_id },
+  });
   const del = useDeleteEnrollment();
   const permissions = useAuthStore((s) => s.permissions);
   const role = useAuthStore((s) => s.user?.role);
@@ -1490,6 +1518,15 @@ function EnrollmentsTab() {
             </Button>
             {canWrite && e.id && <Button variant="ghost" className="ops-row-action" title="Chỉnh sửa ghi danh"
               aria-label="Chỉnh sửa ghi danh" onClick={() => setEditingEnrollmentId(e.id ?? '')}><Pencil className="h-4 w-4" /></Button>}
+            <Button
+              variant="ghost"
+              className="ops-row-action"
+              title="In biểu mẫu tiếp nhận (Đơn / Cam kết / Hợp đồng)"
+              aria-label="In biểu mẫu"
+              onClick={() => setPrintFor(e)}
+            >
+              <Printer className="h-4 w-4" />
+            </Button>
             {canWrite && (
               <Button
                 variant="ghost"
@@ -1521,7 +1558,7 @@ function EnrollmentsTab() {
         onRetry={() => query.refetch()}
         searchInput={list.searchInput}
         onSearchInput={list.setSearchInput}
-        searchPlaceholder="(Lọc theo select bên dưới — không tìm text)"
+        hideSearch
         sort={list.sort}
         order={list.order}
         onToggleSort={list.toggleSort}
@@ -1612,6 +1649,86 @@ function EnrollmentsTab() {
         className="max-w-3xl"
       >
         {progressFor && <ProgressPanel enrollment={progressFor} />}
+      </FormDialog>
+
+      <FormDialog
+        open={!!printFor}
+        onOpenChange={(open) => !open && setPrintFor(null)}
+        title="In biểu mẫu hồ sơ tiếp nhận"
+        description="Bản in tự động điền thông tin học viên và khóa học để học viên ký trực tiếp khi nộp hồ sơ."
+      >
+        {printFor && (() => {
+          const st =
+            printStudentQ.data?.data ??
+            (students.data?.data ?? []).find((x) => x.id === printFor.student_id);
+          const co = (courses.data?.data ?? []).find((c) => c.id === printFor.course_id);
+          const centerVal = (centerSetting.data?.data?.value ?? {}) as Record<string, string>;
+          const pData: IntakePrintData = {
+            student_code: st?.code,
+            full_name: st?.full_name,
+            cccd_number: st?.cccd_number,
+            birth_year: st?.birth_year,
+            phone: st?.phone,
+            address: st?.address,
+            course_code: co?.code,
+            course_name: co?.name,
+            license_class: co?.license_class,
+            health_check_date: printFor.health_check_date,
+            center_name: centerVal.name,
+            center_address: centerVal.address,
+            center_phone: centerVal.phone,
+          };
+          return (
+            <div className="space-y-3 text-sm">
+              <div className="rounded-md border bg-muted/30 p-3">
+                <p className="font-medium">
+                  {st?.code ?? '—'} — {st?.full_name ?? 'Đang tải...'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Khóa: {co?.code ?? '—'} ({co?.license_class ?? '—'}) · CCCD:{' '}
+                  {st?.cccd_number ?? '—'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Button
+                  variant="outline"
+                  onClick={() => void printPages(applicationFormHtml(pData))}
+                >
+                  <Printer className="h-4 w-4" />
+                  1. Đơn đề nghị học & sát hạch
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void printPages(commitmentFormHtml(pData))}
+                >
+                  <Printer className="h-4 w-4" />
+                  2. Bản cam kết học viên
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void printPages(trainingContractHtml(pData))}
+                >
+                  <Printer className="h-4 w-4" />
+                  3. Hợp đồng đào tạo lái xe
+                </Button>
+                <Button
+                  onClick={() =>
+                    void printPages(
+                      [
+                        applicationFormHtml(pData),
+                        commitmentFormHtml(pData),
+                        trainingContractHtml(pData),
+                      ].join('\n'),
+                    )
+                  }
+                >
+                  <Printer className="h-4 w-4" />
+                  In trọn bộ 3 biểu mẫu
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
       </FormDialog>
 
       <ConfirmDialog
