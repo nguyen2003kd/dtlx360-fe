@@ -3,7 +3,9 @@ import { UserRole } from '@/api/models/userRole';
 import {
   AGGREGATE_BLOCKED_PAGES,
   canAccessPage,
+  defaultHomePathForRole,
   hasPermission,
+  isPageAccessibleForRole,
   PAGE_PERMISSIONS,
   ROLE_PERMISSIONS,
 } from './permissions';
@@ -125,5 +127,41 @@ describe('Alignment-01 permission matrix', () => {
     // STUDENT vẫn đọc được documents (tài liệu khóa mình) — giữ
     // nguyên từ trước; trang Quy định không nằm trong menu HV.
     expect(canAccessPage(perms(UserRole.STUDENT), 'documents')).toBe(true);
+  });
+
+  it('UAT-RBAC: ẩn menu Tài chính trung tâm cho TECHNICIAN/INVESTOR và trang Cài đặt cho vai trò vận hành', () => {
+    const tech = perms(UserRole.TECHNICIAN);
+    const inv = perms(UserRole.INVESTOR);
+    for (const centerFinancePage of [
+      'finance',
+      'vouchers',
+      'payroll',
+      'budgets',
+      'finance-reports',
+      'transactions',
+      'reconcile',
+      'finance-alerts',
+    ]) {
+      expect(isPageAccessibleForRole(UserRole.TECHNICIAN, tech, centerFinancePage)).toBe(false);
+      expect(isPageAccessibleForRole(UserRole.INVESTOR, inv, centerFinancePage)).toBe(false);
+    }
+    expect(isPageAccessibleForRole(UserRole.TECHNICIAN, tech, 'expenses')).toBe(true);
+    expect(isPageAccessibleForRole(UserRole.TECHNICIAN, tech, 'yard-bookings')).toBe(true);
+    expect(isPageAccessibleForRole(UserRole.INVESTOR, inv, 'submissions')).toBe(true);
+    expect(isPageAccessibleForRole(UserRole.INVESTOR, inv, 'expenses')).toBe(true);
+
+    // Trang Cài đặt hệ thống chỉ mở cho SYSTEM_ADMIN, OWNER, DIRECTOR
+    expect(isPageAccessibleForRole(UserRole.SYSTEM_ADMIN, perms(UserRole.SYSTEM_ADMIN), 'settings')).toBe(true);
+    expect(isPageAccessibleForRole(UserRole.OWNER, perms(UserRole.OWNER), 'settings')).toBe(true);
+    expect(isPageAccessibleForRole(UserRole.DIRECTOR, perms(UserRole.DIRECTOR), 'settings')).toBe(true);
+    expect(isPageAccessibleForRole(UserRole.ADMIN_STAFF, perms(UserRole.ADMIN_STAFF), 'settings')).toBe(false);
+    expect(isPageAccessibleForRole(UserRole.TEACHER, perms(UserRole.TEACHER), 'settings')).toBe(false);
+
+    // Default post-login home path per role
+    expect(defaultHomePathForRole(UserRole.OWNER)).toBe('/admin/my-center');
+    expect(defaultHomePathForRole(UserRole.INVESTOR)).toBe('/admin/my-group');
+    expect(defaultHomePathForRole(UserRole.TEACHER)).toBe('/admin/my-teaching');
+    expect(defaultHomePathForRole(UserRole.STUDENT)).toBe('/admin/my-learning');
+    expect(defaultHomePathForRole(UserRole.DIRECTOR)).toBe('/admin');
   });
 });

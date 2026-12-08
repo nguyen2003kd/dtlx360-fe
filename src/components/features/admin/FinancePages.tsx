@@ -294,7 +294,8 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
           />
         </div>
         {(s?.expense_by_kind ?? []).length > 0 && (
-          <table className="mt-4 w-full text-sm">
+          <div className="ops-mini-table mt-4">
+            <table>
             <thead>
               <tr className="border-b text-left">
                 <th className="p-2">Nhóm chi phí</th>
@@ -311,7 +312,8 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
         {canExport && (
           <div className="mt-4 flex flex-wrap gap-2">
@@ -754,7 +756,8 @@ export function ReconcilePage() {
       </div>
       <div className={panel}>
         <h3 className="mb-3 font-semibold">Đối soát theo chân dữ liệu</h3>
-        <table className="w-full text-sm">
+        <div className="ops-mini-table">
+          <table>
           <thead>
             <tr className="border-b text-left">
               <th className="p-2">Chân</th>
@@ -781,7 +784,8 @@ export function ReconcilePage() {
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
       {r?.exam_fees && (
         <div className={panel}>
@@ -798,7 +802,8 @@ export function ReconcilePage() {
             />
           </div>
           {(r.exam_fees.rows ?? []).filter((x) => (x.mismatch ?? 0) !== 0).length > 0 && (
-            <table className="w-full text-xs">
+            <div className="ops-mini-table">
+              <table>
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-1">Thí sinh</th>
@@ -825,7 +830,8 @@ export function ReconcilePage() {
                     </tr>
                   ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           )}
         </div>
       )}

@@ -1661,8 +1661,8 @@ export default function SettingsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Cài đặt hệ thống</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Quản lý 7 nhóm thiết lập chung: thông tin trung tâm, chương trình đào tạo, biểu phí,
-            hạn mức duyệt chi và ngưỡng cảnh báo.
+            Quản lý các nhóm thiết lập chung của hệ thống: thông tin trung tâm, chương trình đào tạo,
+            biểu phí, chỉ tiêu lưu lượng, hạn mức duyệt chi và ngưỡng cảnh báo vận hành.
           </p>
         </div>
       </header>
