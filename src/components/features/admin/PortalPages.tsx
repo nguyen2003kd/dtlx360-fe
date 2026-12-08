@@ -51,7 +51,8 @@ import {
 } from '@/api/endpoints/finance/finance';
 import { useListQuotaAllocations } from '@/api/endpoints/quota/quota';
 import { certPreview } from '@/api/endpoints/report2/report2';
-import { printPages, studentCardPageHtml } from '@/lib/print';
+import { downloadStudentCardPng, printPages, studentCardPageHtml } from '@/lib/print';
+import type { GplxIssuanceInfo } from '@/api/v4-extensions';
 import { prepareDocumentFile, validateUploadFile } from './upload';
 import { SubmissionCreateDialog, YardDetailDialog } from './BillingPages';
 import { hasPermission } from '@/auth/permissions';
@@ -72,9 +73,36 @@ import type {
   TeacherDashboard,
   YardBookingView,
 } from '@/api/models';
-import { fmtDate, fmtDateTime, fmtMoney } from './format';
+import { fmtDate, fmtDateTime, fmtInlineMoney, fmtMoney } from './format';
 import { CATEGORY_LABELS } from './format';
-import { LegalStatusBadge } from './common';
+import { LegalStatusBadge, StatusBadge } from './common';
+
+const SHIFT_LABELS: Record<string, string> = {
+  SANG: 'Ca sáng',
+  CHIEU: 'Ca chiều',
+};
+const EXAM_RESULT_LABELS: Record<string, { label: string; tone: 'good' | 'bad' | 'warn' | 'muted' }> = {
+  PASS: { label: 'Đạt', tone: 'good' },
+  FAIL: { label: 'Chưa đạt', tone: 'bad' },
+  ABSENT: { label: 'Vắng thi', tone: 'warn' },
+  PENDING: { label: 'Chờ kết quả', tone: 'muted' },
+};
+const EXAM_PART_LABELS: Record<string, string> = {
+  LT: 'Lý thuyết',
+  MP: 'Mô phỏng',
+  SH: 'Sa hình',
+  DT: 'Đường trường',
+};
+function fmtExamParts(raw?: string | null): string {
+  if (!raw) return '';
+  return raw
+    .split(',')
+    .map((p) => {
+      const k = p.trim().toUpperCase();
+      return EXAM_PART_LABELS[k] ?? p.trim();
+    })
+    .join(', ');
+}
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -362,9 +390,12 @@ export function MyCenterPage() {
         ) : (
           <ul className="space-y-1.5">
             {alertsList.map((a, i) => (
-              <li key={i} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-                <span>{a.message ?? a.type}</span>
-                <span className="text-xs text-muted-foreground">{a.severity}</span>
+              <li key={i} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
+                <span>{fmtInlineMoney(a.message ?? a.type)}</span>
+                <StatusBadge
+                  label={a.severity === 'warning' ? 'Cần xử lý' : 'Thông tin'}
+                  tone={a.severity === 'warning' ? 'warn' : 'muted'}
+                />
               </li>
             ))}
           </ul>
@@ -928,7 +959,7 @@ function TeacherYardSection() {
           cols={
             [
               { h: 'Ngày', c: (b: { date?: string }) => fmtDate(b.date) },
-              { h: 'Ca', c: (b: { shift?: string }) => b.shift },
+              { h: 'Ca', c: (b: { shift?: string }) => SHIFT_LABELS[b.shift ?? ''] ?? b.shift ?? '—' },
               { h: 'Giờ', c: (b: { hours?: number }) => b.hours },
               {
                 h: 'HV',
@@ -1047,25 +1078,51 @@ function TeacherStudentRow({
 }) {
   const [open, setOpen] = useState(false);
   const progress = useGetEnrollmentProgress(e.id ?? '', { query: { enabled: open } });
+  const examHist = useExamHistory(e.id ?? '', { query: { enabled: open && !!e.id } });
   const upload = useUploadEnrollmentDocument();
   const [docType, setDocType] = useState('giay_to');
   const [cardBusy, setCardBusy] = useState(false);
   const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'document:write');
   const pv = progress.data?.data as ProgressView | undefined;
   const p = pv?.progress;
+  const attempts = examHist.data?.data ?? [];
+  const nextExam = attempts.find((a) => !a.result_status);
+  const totalFeeDebt = attempts.reduce(
+    (acc, a) => acc + Math.max(0, (a.fee_amount ?? 0) - (a.fee_paid ?? 0)),
+    0,
+  );
+
+  const loadCardData = async () => {
+    if (!e.id) throw new Error('Thiếu mã hồ sơ');
+    const res = await certPreview(e.id);
+    let photo: string | undefined;
+    try {
+      photo = (await downloadEnrollmentDocument(e.id, 'portrait')).data?.url;
+    } catch {
+      photo = undefined;
+    }
+    return { view: res.data as CertPrintView, photo };
+  };
 
   const printCard = async () => {
     if (!e.id || cardBusy) return;
     setCardBusy(true);
     try {
-      const res = await certPreview(e.id);
-      let photo: string | undefined;
-      try {
-        photo = (await downloadEnrollmentDocument(e.id, 'portrait')).data?.url;
-      } catch {
-        photo = undefined;
-      }
-      await printPages(studentCardPageHtml(res.data as CertPrintView, photo));
+      const { view, photo } = await loadCardData();
+      await printPages(studentCardPageHtml(view, photo));
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setCardBusy(false);
+    }
+  };
+
+  const downloadCardPng = async () => {
+    if (!e.id || cardBusy) return;
+    setCardBusy(true);
+    try {
+      const { view, photo } = await loadCardData();
+      await downloadStudentCardPng(view, photo);
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -1141,11 +1198,30 @@ function TeacherStudentRow({
               </div>
             </div>
           )}
+          {(nextExam || totalFeeDebt > 0) && (
+            <div className="flex flex-wrap gap-2 rounded-md bg-muted/40 p-2 text-xs">
+              {nextExam && (
+                <span>
+                  Lượt thi sắp tới: <b>SBD {nextExam.sbd || 'chưa cấp'}</b>
+                  {nextExam.exam_parts ? ` (${fmtExamParts(nextExam.exam_parts)})` : ''}
+                </span>
+              )}
+              {totalFeeDebt > 0 && (
+                <span className="font-medium text-amber-800">
+                  Còn nợ lệ phí thi: {fmtMoney(totalFeeDebt)}
+                </span>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-end gap-2">
             <Can permission="exam:read">
               <Button variant="outline" disabled={cardBusy} onClick={printCard}>
                 <Printer className="h-4 w-4" />
                 {cardBusy ? 'Đang chuẩn bị…' : 'In thẻ HV'}
+              </Button>
+              <Button variant="outline" disabled={cardBusy} onClick={() => void downloadCardPng()}>
+                <Download className="h-4 w-4" />
+                Tải thẻ PNG
               </Button>
             </Can>
             {canWrite && (
@@ -1207,6 +1283,38 @@ export function MyTeachingPage() {
         ? `Đăng kiểm còn ${permitDays} ngày`
         : null;
 
+  const [batchPrinting, setBatchPrinting] = useState(false);
+  const printAllCards = async () => {
+    const list = enrollments.data?.data ?? [];
+    if (!list.length || batchPrinting) return;
+    setBatchPrinting(true);
+    try {
+      const htmlPages: string[] = [];
+      for (const item of list) {
+        if (!item.id) continue;
+        try {
+          const pv = await certPreview(item.id);
+          let photo: string | undefined;
+          try {
+            photo = (await downloadEnrollmentDocument(item.id, 'portrait')).data?.url;
+          } catch {
+            photo = undefined;
+          }
+          if (pv.data) htmlPages.push(studentCardPageHtml(pv.data as CertPrintView, photo));
+        } catch {
+          // Bỏ qua hồ sơ lỗi lẻ
+        }
+      }
+      if (!htmlPages.length) {
+        toast.error('Không tải được dữ liệu thẻ học viên');
+        return;
+      }
+      await printPages(htmlPages.join('\n'));
+    } finally {
+      setBatchPrinting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <Section title="Công việc của tôi">
@@ -1236,6 +1344,22 @@ export function MyTeachingPage() {
       </Section>
 
       <Section title="Học viên phụ trách">
+        {(enrollments.data?.data ?? []).length > 0 && (
+          <div className="flex justify-end">
+            <Can permission="exam:read">
+              <Button
+                variant="outline"
+                disabled={batchPrinting}
+                onClick={() => void printAllCards()}
+              >
+                <Printer className="h-4 w-4" />
+                {batchPrinting
+                  ? 'Đang tạo bộ thẻ…'
+                  : `In thẻ hàng loạt (${(enrollments.data?.data ?? []).length} HV)`}
+              </Button>
+            </Can>
+          </div>
+        )}
         {enrollments.isPending ? (
           <Loading />
         ) : enrollments.isError ? (
@@ -1327,7 +1451,23 @@ function UpcomingExamInfo({ sessionId }: { sessionId: string }) {
   );
 }
 
-function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string }) {
+function addMonthsIso(isoDate?: string | null, months = 12): string | null {
+  if (!isoDate) return null;
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setMonth(d.getMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
+
+function EnrollmentCard({
+  e,
+  courseName,
+  defermentMonths = 12,
+}: {
+  e: Enrollment;
+  courseName?: string;
+  defermentMonths?: number;
+}) {
   const history = useExamHistory(e.id!, { query: { enabled: !!e.id } });
   const progress = useGetEnrollmentProgress(e.id ?? '', { query: { enabled: !!e.id } });
   const dossier = useGetEnrollmentDossierStatus(e.id ?? '', { query: { enabled: !!e.id } });
@@ -1338,6 +1478,8 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
   const attempts = history.data?.data ?? [];
   const pv = progress.data?.data as ProgressView | undefined;
   const p = pv?.progress;
+  const gplxInfo = ((e.progress as Record<string, unknown> | undefined)?.gplx_issuance ??
+    undefined) as GplxIssuanceInfo | undefined;
   // Lượt sắp tới = candidate mới nhất chưa có kết quả.
   const upcoming = attempts.find((a) => !a.result_status);
   const missingDocs = dossier.data?.data?.missing_required ?? [];
@@ -1346,13 +1488,70 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
     : attempts[0]?.retained_results
       ? Object.values(attempts[0].retained_results)
       : [];
+  const feeDebt = attempts.reduce(
+    (acc, a) => acc + Math.max(0, (a.fee_amount ?? 0) - (a.fee_paid ?? 0)),
+    0,
+  );
+  const todos: string[] = [];
+  if (missingDocs.length > 0) {
+    todos.push(`Bổ sung giấy tờ hồ sơ còn thiếu: ${missingDocs.join(', ')}.`);
+  }
+  if (feeDebt > 0) {
+    todos.push(`Hoàn tất lệ phí thi còn thiếu: ${fmtMoney(feeDebt)}.`);
+  }
+  if (upcoming) {
+    todos.push(
+      `Chuẩn bị dự thi kỳ sắp tới (SBD: ${upcoming.sbd || 'chờ cấp'}) — mang theo CCCD bản gốc.`,
+    );
+  }
+  if ((e.workflow_step ?? 0) >= 5 && e.satisfaction_score == null) {
+    todos.push('Gửi đánh giá mức độ hài lòng khóa học (1–5 sao).');
+  }
+  if (e.workflow_step === 9 && gplxInfo?.status === 'ISSUED') {
+    todos.push(
+      `Bằng lái đã được cấp số ${gplxInfo.license_no ?? ''} — liên hệ Trung tâm để nhận bằng.`,
+    );
+  }
   return (
     <article className="space-y-3 rounded-lg border bg-card p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-medium">{courseName ?? e.course_id?.slice(0, 8)}</h3>
-        <span className="text-xs text-muted-foreground">Bước {e.workflow_step ?? '—'}/9</span>
+        <h3 className="font-semibold">
+          {courseName ?? `Khoá học #${e.course_id?.slice(0, 8) ?? '—'}`}
+        </h3>
+        <StatusBadge label={`Bước ${e.workflow_step ?? '—'}/9`} tone="muted" />
       </header>
       <StepProgress step={e.workflow_step} />
+
+      {todos.length > 0 && (
+        <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
+          <p className="mb-1 font-semibold">Việc cần làm của bạn:</p>
+          <ul className="list-inside list-disc space-y-0.5">
+            {todos.map((t, idx) => (
+              <li key={idx}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {e.workflow_step === 9 && (
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
+          <p className="font-semibold">
+            Trạng thái cấp phát GPLX:{' '}
+            {gplxInfo?.status === 'DELIVERED'
+              ? 'Đã bàn giao bằng lái'
+              : gplxInfo?.status === 'ISSUED'
+                ? 'Đã có số GPLX — chờ nhận bằng'
+                : 'Đạt sát hạch — đang chờ Sở cấp GPLX'}
+          </p>
+          {gplxInfo?.license_no && (
+            <p className="mt-0.5 text-xs">
+              Số GPLX: <b>{gplxInfo.license_no}</b>
+              {gplxInfo.issued_date ? ` · Ngày cấp: ${fmtDate(gplxInfo.issued_date)}` : ''}
+              {gplxInfo.delivered_date ? ` · Ngày nhận: ${fmtDate(gplxInfo.delivered_date)}` : ''}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-2 text-sm sm:grid-cols-5">
         <div>
@@ -1391,32 +1590,45 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
           <b>{upcoming.sbd ?? 'chưa cấp'}</b>
           {' · '}
           <UpcomingExamInfo sessionId={upcoming.session_id ?? ''} />
-          {upcoming.exam_parts ? ` · phần thi: ${upcoming.exam_parts}` : ''}
+          {upcoming.exam_parts ? ` · phần thi: ${fmtExamParts(upcoming.exam_parts)}` : ''}
         </div>
       )}
 
       {retained.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Phần được bảo lưu: {retained.map((r) => `${r.part} (${r.recorded_at})`).join(', ')}
-        </p>
+        <div className="rounded-md border bg-muted/30 p-2 text-xs">
+          <p className="font-medium">Kết quả phần thi được bảo lưu ({defermentMonths} tháng):</p>
+          <p className="mt-0.5 text-muted-foreground">
+            {retained
+              .map((r) => {
+                const exp = addMonthsIso(r.recorded_at, defermentMonths);
+                return `${EXAM_PART_LABELS[r.part ?? ''] ?? r.part} (đạt ${fmtDate(r.recorded_at)}${exp ? ` · hạn bảo lưu ${fmtDate(exp)}` : ''})`;
+              })
+              .join(' · ')}
+          </p>
+        </div>
       )}
 
       <div className="space-y-1 text-sm">
         <p className="font-medium">Lịch sử sát hạch</p>
         {!attempts.length && <p className="text-muted-foreground">Chưa có lượt thi.</p>}
-        {attempts.map((a) => (
-          <div key={a.id} className="flex flex-wrap items-center gap-3 rounded border p-2 text-xs">
-            <span>SBD {a.sbd ?? '—'}</span>
-            <span>{a.session_type === 'GRADUATION' ? 'Xét TN' : 'Sát hạch'}</span>
-            <span>
-              {a.result_status ?? 'chưa có kết quả'}
-              {a.exam_parts ? ` · phần: ${a.exam_parts}` : ''}
-            </span>
-            <span>
-              Lệ phí {fmtMoney(a.fee_amount)} · còn {fmtMoney((a.fee_amount ?? 0) - (a.fee_paid ?? 0))}
-            </span>
-          </div>
-        ))}
+        {attempts.map((a) => {
+          const resMeta = a.result_status
+            ? EXAM_RESULT_LABELS[a.result_status] ?? { label: a.result_status, tone: 'muted' as const }
+            : { label: 'Chưa có kết quả', tone: 'muted' as const };
+          return (
+            <div key={a.id} className="flex flex-wrap items-center gap-3 rounded border p-2 text-xs">
+              <span className="font-medium">SBD {a.sbd ?? '—'}</span>
+              <span>{a.session_type === 'GRADUATION' ? 'Xét tốt nghiệp' : 'Sát hạch'}</span>
+              <StatusBadge label={resMeta.label} tone={resMeta.tone} />
+              {a.exam_parts && (
+                <span className="text-muted-foreground">Phần: {fmtExamParts(a.exam_parts)}</span>
+              )}
+              <span className="tabular-nums">
+                Lệ phí {fmtMoney(a.fee_amount)} · còn {fmtMoney((a.fee_amount ?? 0) - (a.fee_paid ?? 0))}
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-t pt-3 text-sm">
@@ -1499,7 +1711,16 @@ function EnrollmentCard({ e, courseName }: { e: Enrollment; courseName?: string 
 export function MyLearningPage() {
   const user = useAuthStore((s) => s.user);
   const me = useDashboardMe();
-  const dash = me.data?.data as StudentDashboard | undefined;
+  const dash = me.data?.data as
+    | (StudentDashboard & {
+        instructor_name?: string;
+        instructor_phone?: string;
+        center_name?: string;
+        center_phone?: string;
+        center_address?: string;
+        deferment_months?: number;
+      })
+    | undefined;
   const enrollments = useListEnrollments({ per_page: 20, sort: 'created_at' });
   const schedules = useListSchedules({ per_page: 10, sort: 'start_at' });
   const docs = useListDocuments({ per_page: 10, sort: 'updated_at', order: 'desc' });
@@ -1544,6 +1765,7 @@ export function MyLearningPage() {
                 key={e.id}
                 e={e}
                 courseName={e.course_id ? courseName.get(e.course_id) : undefined}
+                defermentMonths={dash?.deferment_months ?? 12}
               />
             ))}
           </div>
@@ -1580,6 +1802,42 @@ export function MyLearningPage() {
           <LegalStatusBadge status="UNVERIFIED" /> Văn bản chưa xác nhận chỉ mang tính tham khảo.
         </p>
       )}
+
+      <Section title="Liên hệ Giáo viên & Trung tâm">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border bg-card p-4 text-sm">
+            <p className="text-xs text-muted-foreground">Giáo viên phụ trách</p>
+            <p className="mt-1 font-semibold">{dash?.instructor_name || 'Đang phân công'}</p>
+            {dash?.instructor_phone ? (
+              <a
+                href={`tel:${dash.instructor_phone}`}
+                className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+              >
+                Điện thoại / Zalo: {dash.instructor_phone}
+              </a>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">Chưa cập nhật số điện thoại</p>
+            )}
+          </div>
+          <div className="rounded-lg border bg-card p-4 text-sm">
+            <p className="text-xs text-muted-foreground">Trung tâm đào tạo</p>
+            <p className="mt-1 font-semibold">
+              {dash?.center_name || 'Trung tâm Đào tạo & Sát hạch Lái xe'}
+            </p>
+            {dash?.center_phone && (
+              <a
+                href={`tel:${dash.center_phone}`}
+                className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+              >
+                Hotline hỗ trợ: {dash.center_phone}
+              </a>
+            )}
+            {dash?.center_address && (
+              <p className="mt-0.5 text-xs text-muted-foreground">{dash.center_address}</p>
+            )}
+          </div>
+        </div>
+      </Section>
     </div>
   );
 }

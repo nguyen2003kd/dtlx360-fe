@@ -889,7 +889,7 @@ function EkycRoadmapPanel({
           </>
         ) : (
           <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">
-            Chưa cấu hình mốc hạn (ekyc.roadmap) — chưa xác nhận
+            Chưa cấu hình mốc hạn định danh điện tử
           </span>
         )}
       </div>
@@ -931,47 +931,49 @@ function EkycRoadmapPanel({
             />
           </div>
           {students.length > 0 && (
-            <div className="ops-table-scroll max-h-64 overflow-auto">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Mã HV</th>
-                    <th>Họ tên</th>
-                    <th>CCCD</th>
-                    {canManage && <th></th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {students.map((s) => (
-                    <tr key={s.id}>
-                      <td>{s.code}</td>
-                      <td>{s.full_name}</td>
-                      <td>{s.cccd_number ?? '—'}</td>
-                      {canManage && (
-                        <td>
-                          <Button
-                            variant="outline"
-                            onClick={() => {
-                              const ek = (s.ekyc_info ?? {}) as Record<
-                                string,
-                                unknown
-                              >;
-                              setMethod((ek.method as string) ?? '');
-                              setVerifiedAt(
-                                (ek.verified_at as string) ?? '',
-                              );
-                              setNote((ek.note as string) ?? '');
-                              setEditing(s);
-                            }}
-                          >
-                            Cập nhật
-                          </Button>
-                        </td>
-                      )}
+            <div className="ops-data-table">
+              <div className="ops-table-scroll max-h-72 overflow-auto">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã HV</th>
+                      <th>Họ tên</th>
+                      <th>CCCD</th>
+                      {canManage && <th className="w-28 text-right">Thao tác</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {students.map((s) => (
+                      <tr key={s.id}>
+                        <td className="font-medium whitespace-nowrap">{s.code}</td>
+                        <td>{s.full_name}</td>
+                        <td className="whitespace-nowrap">{s.cccd_number ?? '—'}</td>
+                        {canManage && (
+                          <td className="text-right">
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                const ek = (s.ekyc_info ?? {}) as Record<
+                                  string,
+                                  unknown
+                                >;
+                                setMethod((ek.method as string) ?? '');
+                                setVerifiedAt(
+                                  (ek.verified_at as string) ?? '',
+                                );
+                                setNote((ek.note as string) ?? '');
+                                setEditing(s);
+                              }}
+                            >
+                              Cập nhật
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </>
@@ -1182,7 +1184,7 @@ export function QualityDashboardPage() {
             <StatTile
               label="Chỉ tiêu đạt lần đầu"
               value={r.targets_configured ? pct(t?.first_attempt_pass_target) : 'Chưa cấu hình'}
-              sub="quality.targets trong Settings"
+              sub="Thiết lập tại Cài đặt hệ thống"
             />
           </div>
 
@@ -1216,8 +1218,8 @@ export function QualityDashboardPage() {
           </h2>
           {!r.targets_configured ? (
             <p className="text-sm text-muted-foreground">
-              Chưa cấu hình <code>quality.targets</code> — không xếp giáo viên
-              dưới chỉ tiêu (không tự đặt ngưỡng 75% vận hành).
+              Chưa cấu hình chỉ tiêu chất lượng trong Cài đặt hệ thống — hệ thống chưa xếp loại
+              giáo viên dưới chỉ tiêu.
             </p>
           ) : (r.instructors ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">Chưa có dữ liệu giáo viên.</p>

@@ -1062,7 +1062,7 @@ export default function VehiclesPage() {
         <div>
           <h1 className="text-2xl font-semibold">Xe tập lái</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Quản lý xe, quy trình xét xe 5 bước và hồ sơ giấy tờ trên MinIO.
+            Quản lý danh sách xe tập lái, quy trình xét xe 5 bước và hồ sơ giấy tờ đính kèm.
           </p>
         </div>
         <div className="flex gap-2">
@@ -1202,7 +1202,7 @@ export default function VehiclesPage() {
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá xe ${deleting?.plate_number ?? ''}?`}
-        description="Xoá mềm — không xoá được khi xe đang được phân công hoặc còn dữ liệu liên quan (409)."
+        description="Không thể xoá xe khi đang được phân công giảng dạy hoặc còn dữ liệu liên quan."
         pending={del.isPending}
         onConfirm={() => {
           if (!deleting?.id || del.isPending) return;

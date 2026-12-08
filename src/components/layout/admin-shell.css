@@ -75,11 +75,13 @@
   white-space: nowrap;
 }
 .ops-nav-scroll {
-  padding: 17px 10px 12px;
+  padding: 17px 10px 24px;
   overflow: auto;
   flex: 1;
   scrollbar-width: thin;
   scrollbar-color: #416b5a transparent;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 20px), transparent 100%);
 }
 .ops-nav-group {
   margin-bottom: 17px;
@@ -146,6 +148,7 @@
   border-top: 1px solid #ffffff18;
   padding: 12px 17px;
   flex: none;
+  box-shadow: 0 -10px 18px -8px #081a16;
 }
 .ops-public-link {
   display: flex;
@@ -652,16 +655,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 15px 17px;
+  gap: 10px 12px;
+  padding: 14px 17px;
   border-bottom: 1px solid #dde5dc;
   flex-wrap: wrap;
 }
+.ops-table-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ops-table-toolbar-controls select,
+.ops-table-toolbar-controls input[type='date'] {
+  width: auto;
+  min-width: max-content;
+}
 .ops-table-search {
   position: relative;
-  flex: 1;
+  flex: 1 1 220px;
   max-width: 340px;
-  min-width: 170px;
+  min-width: 200px;
 }
 .ops-table-search svg {
   position: absolute;
@@ -678,6 +693,9 @@
 .ops-table-count {
   font-size: 12px;
   color: #536b60;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 .ops-table-scroll {
   overflow-x: auto;
@@ -710,11 +728,13 @@
   flex: none;
 }
 .ops-data-table td {
-  padding: 10px 15px;
-  line-height: 1.5;
+  padding: 10px 14px;
+  line-height: 1.45;
   border-bottom: 1px solid #ebf0e9;
   max-width: 360px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
 }
 .ops-data-table tr:hover td {
   background: #f7faf5;
@@ -761,13 +781,30 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-radius: 4px;
-  padding: 4px 7px;
+  border-radius: 999px;
+  padding: 3px 9px;
   background: #edf3ec;
   color: #496e5d;
   font-size: 11px;
   font-weight: 650;
-  line-height: 1.5;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ops-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #fff2db;
+  color: #855715;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ops-badge-ok {
+  background: #e8f5ed;
+  color: #246442;
 }
 .ops-status:before {
   content: '';

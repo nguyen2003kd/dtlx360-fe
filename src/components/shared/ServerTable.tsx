@@ -36,6 +36,7 @@ interface Props<T> {
   searchInput: string;
   onSearchInput: (v: string) => void;
   searchPlaceholder?: string;
+  hideSearch?: boolean;
   toolbar?: ReactNode;
   // Sorting
   sort?: string;
@@ -65,6 +66,7 @@ export function ServerTable<T>({
   searchInput,
   onSearchInput,
   searchPlaceholder = 'Tìm kiếm...',
+  hideSearch = false,
   toolbar,
   sort,
   order,
@@ -80,18 +82,20 @@ export function ServerTable<T>({
   return (
     <div className="ops-data-table">
       <div className="ops-table-toolbar">
-        <div className="ops-table-search">
-          <Search size={17} />
-          <Input
-            aria-label="Tìm kiếm"
-            placeholder={searchPlaceholder}
-            value={searchInput}
-            onChange={(e) => onSearchInput(e.target.value)}
-          />
-        </div>
-        <div className="flex items-center gap-2">
+        {!hideSearch && (
+          <div className="ops-table-search">
+            <Search size={17} />
+            <Input
+              aria-label="Tìm kiếm"
+              placeholder={searchPlaceholder}
+              value={searchInput}
+              onChange={(e) => onSearchInput(e.target.value)}
+            />
+          </div>
+        )}
+        <div className="ops-table-toolbar-controls">
           {toolbar}
-          {searchInput && (
+          {!hideSearch && searchInput && (
             <Button variant="ghost" onClick={() => onSearchInput('')}>
               <X size={14} />
               Xoá tìm kiếm

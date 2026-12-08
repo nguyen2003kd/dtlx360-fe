@@ -54,6 +54,7 @@ import { useGetSetting } from '@/api/endpoints/settings/settings';
 import type {
   CreateInvoiceRequestKind,
   InvoiceView,
+  PaymentRequest,
   SubmissionView,
   SubmissionDetails,
   SubmissionFeeItemInput,
@@ -62,6 +63,7 @@ import type {
   YardBookingView,
   YardParticipantView,
 } from '@/api/models';
+import { useRefundSubmission } from '@/api/v4-extensions';
 import { DetailRow, StatusBadge } from './common';
 import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS } from './format';
 import { escapeHtml, printPages } from '@/lib/print';
@@ -111,7 +113,7 @@ const TIER_LABELS: Record<string, { label: string; tone: 'warn' | 'bad' | 'muted
 function tierBadge(r: InvoiceView) {
   if (r.approval_status !== 'PENDING') return null;
   if (r.tier_configured === false)
-    return <StatusBadge label="Thiếu spending.limits" tone="warn" />;
+    return <StatusBadge label="Chưa cấu hình hạn mức duyệt" tone="warn" />;
   const t = TIER_LABELS[r.required_tier ?? ''];
   return t ? <StatusBadge label={t.label} tone={t.tone} /> : null;
 }
@@ -119,8 +121,20 @@ function submissionBadge(s?: string) {
   const meta = (s && SUBMISSION_STATUS[s]) || { label: s || '—', tone: 'muted' as const };
   return <StatusBadge label={meta.label} tone={meta.tone} />;
 }
+type SubmissionExt = SubmissionView & {
+  overpaid_amount?: number;
+  refunded_amount?: number;
+};
+type RefundEntryView = {
+  amount?: number;
+  payment_method?: string;
+  paid_by?: string;
+  reference?: string;
+  paid_at?: string;
+  note?: string;
+};
 const detailsOf = (v: { details?: Record<string, unknown> }) =>
-  (v.details ?? {}) as SubmissionDetails & VehicleInvoiceDetails;
+  (v.details ?? {}) as SubmissionDetails & VehicleInvoiceDetails & { refunds?: RefundEntryView[] };
 
 /** Form ghi nhận tiền — dùng chung cho phiếu nộp, thực chi hóa đơn,
  * thu hộ/nộp TT tập sân. reference = idempotency key. */
@@ -129,12 +143,16 @@ export function PaymentFormDialog({
   onClose,
   title,
   hint,
+  showAllowOverpay,
+  defaultAmount,
   onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   hint?: string;
+  showAllowOverpay?: boolean;
+  defaultAmount?: number;
   onSubmit: (v: {
     amount: number;
     payment_method?: string;
@@ -142,14 +160,16 @@ export function PaymentFormDialog({
     reference?: string;
     paid_at?: string;
     note?: string;
+    allow_overpay?: boolean;
   }) => Promise<void>;
 }) {
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(defaultAmount ? String(defaultAmount) : '');
   const [method, setMethod] = useState('CASH');
   const [paidBy, setPaidBy] = useState('');
   const [reference, setReference] = useState('');
   const [paidAt, setPaidAt] = useState('');
   const [note, setNote] = useState('');
+  const [allowOverpay, setAllowOverpay] = useState(false);
   const [pending, setPending] = useState(false);
   const submit = async () => {
     const n = Math.round(Number(amount));
@@ -166,6 +186,7 @@ export function PaymentFormDialog({
         reference: reference || undefined,
         paid_at: paidAt || undefined,
         note: note || undefined,
+        ...(showAllowOverpay && allowOverpay ? { allow_overpay: true } : {}),
       });
       onClose();
     } catch (err) {
@@ -195,7 +216,7 @@ export function PaymentFormDialog({
             ))}
           </Select>
         </Field>
-        <Field label="Người nộp/chi">
+        <Field label="Người nộp/nhận">
           <Input value={paidBy} maxLength={150} onChange={(e) => setPaidBy(e.target.value)} />
         </Field>
         <Field label="Ngày thanh toán">
@@ -208,6 +229,16 @@ export function PaymentFormDialog({
           <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
+      {showAllowOverpay && (
+        <label className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={allowOverpay}
+            onChange={(e) => setAllowOverpay(e.target.checked)}
+          />
+          Cho phép thu vượt số phải thu (ghi nhận khoản thu dư để đối trừ hoặc hoàn trả sau)
+        </label>
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Đóng
@@ -558,17 +589,21 @@ function SubmissionDetailDialog({
   submission,
   onClose,
   onPay,
+  onRefund,
 }: {
   submission: SubmissionView | null;
   onClose: () => void;
   onPay: (s: SubmissionView) => void;
+  onRefund: (s: SubmissionExt) => void;
 }) {
   const id = submission?.id;
   const q = useGetSubmission(id ?? '', { query: { enabled: !!id } });
-  const view = q.data?.data;
+  const view = q.data?.data as SubmissionExt | undefined;
   const d = view?.details ? detailsOf(view as { details?: Record<string, unknown> }) : {};
   const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
   const outstanding = view?.outstanding ?? 0;
+  const overpaid = view?.overpaid_amount ?? 0;
+  const refunded = view?.refunded_amount ?? 0;
   return (
     <FormDialog
       open={!!submission}
@@ -585,12 +620,20 @@ function SubmissionDetailDialog({
             <DetailRow label="Khóa học">{String(d.course_code ?? '—')}</DetailRow>
             <DetailRow label="Số hồ sơ">{(d.enrollment_ids ?? []).length}</DetailRow>
             <DetailRow label="Tổng phải thu">{fmtMoney(view.amount)}</DetailRow>
-            <DetailRow label="Đã thu">{fmtMoney(view.paid_amount)}</DetailRow>
+            <DetailRow label="Đã thu ròng">{fmtMoney(view.paid_amount)}</DetailRow>
             <DetailRow label="Còn nợ">
               <span className={outstanding > 0 ? 'font-semibold text-amber-700' : ''}>
                 {fmtMoney(outstanding)}
               </span>
             </DetailRow>
+            {overpaid > 0 && (
+              <DetailRow label="Thu dư (chờ hoàn)">
+                <span className="font-semibold text-sky-700">{fmtMoney(overpaid)}</span>
+              </DetailRow>
+            )}
+            {refunded > 0 && (
+              <DetailRow label="Đã hoàn tiền dư">{fmtMoney(refunded)}</DetailRow>
+            )}
             {d.fee_per_student != null && !d.fee_items?.length && (
               <DetailRow label="Đơn giá/hồ sơ">{fmtMoney(d.fee_per_student)}</DetailRow>
             )}
@@ -651,6 +694,33 @@ function SubmissionDetailDialog({
               <p className="text-xs text-muted-foreground">Chưa ghi nhận khoản thanh toán nào.</p>
             )}
           </div>
+          {(d.refunds ?? []).length > 0 && (
+            <div>
+              <p className="mb-1 font-medium">Lịch sử hoàn tiền thu dư</p>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b text-left">
+                    <th className="p-1">Ngày</th>
+                    <th className="p-1 text-right">Số tiền hoàn</th>
+                    <th className="p-1">Phương thức</th>
+                    <th className="p-1">Tham chiếu</th>
+                    <th className="p-1">Người nhận</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(d.refunds ?? []).map((p, i) => (
+                    <tr key={i} className="border-b last:border-none">
+                      <td className="p-1">{fmtDate(p.paid_at)}</td>
+                      <td className="p-1 text-right text-rose-700">-{fmtMoney(p.amount)}</td>
+                      <td className="p-1">{PAYMENT_METHODS[p.payment_method ?? ''] ?? '—'}</td>
+                      <td className="p-1">{p.reference ?? '—'}</td>
+                      <td className="p-1">{p.paid_by ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             {/* ORM-064 — in phiếu nộp (bản in nội bộ; phôi phiếu thu
                 chính thức chờ khách hàng cung cấp). */}
@@ -660,8 +730,15 @@ function SubmissionDetailDialog({
             >
               In phiếu
             </Button>
-            {canWrite && view.approval_status !== 'CANCELLED' && outstanding > 0 && (
-              <Button onClick={() => view && onPay(view as SubmissionView)}>Ghi nhận thanh toán</Button>
+            {canWrite && view.approval_status !== 'CANCELLED' && overpaid > 0 && (
+              <Button variant="outline" onClick={() => onRefund(view)}>
+                Hoàn tiền thu dư
+              </Button>
+            )}
+            {canWrite && view.approval_status !== 'CANCELLED' && (
+              <Button onClick={() => view && onPay(view as SubmissionView)}>
+                {outstanding > 0 ? 'Ghi nhận thanh toán' : 'Ghi thu bổ sung'}
+              </Button>
             )}
           </div>
         </div>
@@ -723,8 +800,10 @@ export function SubmissionsPage() {
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<SubmissionView | null>(null);
   const [paying, setPaying] = useState<SubmissionView | null>(null);
+  const [refunding, setRefunding] = useState<SubmissionExt | null>(null);
   const [cancelling, setCancelling] = useState<SubmissionView | null>(null);
   const pay = usePaySubmission();
+  const refund = useRefundSubmission();
   const cancel = useCancelSubmission();
   const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'finance:write');
   const canExport = hasPermission(useAuthStore((s) => s.permissions), 'data:export');
@@ -753,34 +832,50 @@ export function SubmissionsPage() {
     { id: 'paid', header: 'Đã thu', cell: (r) => fmtMoney(r.paid_amount) },
     {
       id: 'debt',
-      header: 'Còn nợ',
-      cell: (r) => (
-        <span className={(r.outstanding ?? 0) > 0 ? 'font-medium text-amber-700' : ''}>
-          {fmtMoney(r.outstanding)}
-        </span>
-      ),
+      header: 'Còn nợ / Thu dư',
+      cell: (r) => {
+        const over = (r as SubmissionExt).overpaid_amount ?? 0;
+        return (
+          <div>
+            <span className={(r.outstanding ?? 0) > 0 ? 'font-medium text-amber-700' : ''}>
+              {fmtMoney(r.outstanding)}
+            </span>
+            {over > 0 && (
+              <div className="text-xs font-medium text-sky-700">Thu dư: {fmtMoney(over)}</div>
+            )}
+          </div>
+        );
+      },
     },
     { id: 'status', header: 'Trạng thái', cell: (r) => submissionBadge(r.approval_status) },
     {
       id: 'act',
       header: '',
-      cell: (r) => (
-        <div className="flex gap-1">
-          <Button variant="outline" onClick={() => setDetail(r)}>
-            <Eye size={14} /> Chi tiết
-          </Button>
-          {canWrite && r.approval_status !== 'CANCELLED' && (r.outstanding ?? 0) > 0 && (
-            <Button variant="outline" onClick={() => setPaying(r)}>
-              Ghi thu
+      cell: (r) => {
+        const over = (r as SubmissionExt).overpaid_amount ?? 0;
+        return (
+          <div className="flex flex-wrap gap-1">
+            <Button variant="outline" onClick={() => setDetail(r)}>
+              <Eye size={14} /> Chi tiết
             </Button>
-          )}
-          {canWrite && r.approval_status !== 'CANCELLED' && (
-            <Button variant="outline" onClick={() => setCancelling(r)}>
-              Huỷ
-            </Button>
-          )}
-        </div>
-      ),
+            {canWrite && r.approval_status !== 'CANCELLED' && (r.outstanding ?? 0) > 0 && (
+              <Button variant="outline" onClick={() => setPaying(r)}>
+                Ghi thu
+              </Button>
+            )}
+            {canWrite && r.approval_status !== 'CANCELLED' && over > 0 && (
+              <Button variant="outline" onClick={() => setRefunding(r as SubmissionExt)}>
+                Hoàn dư
+              </Button>
+            )}
+            {canWrite && r.approval_status !== 'CANCELLED' && (
+              <Button variant="outline" onClick={() => setCancelling(r)}>
+                Huỷ
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -888,23 +983,52 @@ export function SubmissionsPage() {
             setDetail(null);
             setPaying(s);
           }}
+          onRefund={(s) => {
+            setDetail(null);
+            setRefunding(s);
+          }}
         />
       )}
-      <PaymentFormDialog
-        open={!!paying}
-        onClose={() => setPaying(null)}
-        title={`Ghi nhận thanh toán — còn nợ ${fmtMoney(paying?.outstanding)}`}
-        hint="Ghi nhiều lần tới hết số phải thu; vượt số nợ → 409."
-        onSubmit={async (v) => {
-          if (!paying?.id) return;
-          await pay.mutateAsync({
-            id: paying.id,
-            data: { ...v, payment_method: v.payment_method as 'CASH' },
-          });
-          toast.success('Đã ghi nhận thanh toán');
-          void queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey() });
-        }}
-      />
+      {paying && (
+        <PaymentFormDialog
+          open={!!paying}
+          onClose={() => setPaying(null)}
+          title={`Ghi nhận thanh toán — còn nợ ${fmtMoney(paying?.outstanding)}`}
+          hint="Ghi nhiều lần tới hết số phải thu; tích chọn 'Cho phép thu vượt' nếu NĐT chuyển dư."
+          showAllowOverpay
+          defaultAmount={paying.outstanding && paying.outstanding > 0 ? paying.outstanding : undefined}
+          onSubmit={async (v) => {
+            if (!paying?.id) return;
+            await pay.mutateAsync({
+              id: paying.id,
+              data: {
+                ...v,
+                payment_method: v.payment_method as 'CASH',
+              } as PaymentRequest,
+            });
+            toast.success('Đã ghi nhận thanh toán');
+            void queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey() });
+          }}
+        />
+      )}
+      {refunding && (
+        <PaymentFormDialog
+          open={!!refunding}
+          onClose={() => setRefunding(null)}
+          title={`Hoàn tiền thu dư — tối đa ${fmtMoney(refunding.overpaid_amount)}`}
+          hint="Ghi nhận phiếu chi hoàn lại khoản thu dư trên phiếu nộp hồ sơ."
+          defaultAmount={refunding.overpaid_amount}
+          onSubmit={async (v) => {
+            if (!refunding.id) return;
+            await refund.mutateAsync({
+              id: refunding.id,
+              data: v,
+            });
+            toast.success('Đã hoàn tiền thu dư');
+            void queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey() });
+          }}
+        />
+      )}
       <ConfirmDialog
         open={!!cancelling}
         onOpenChange={(o) => !o && setCancelling(null)}
@@ -1353,13 +1477,24 @@ export function InvoicesPage() {
       header: 'Loại',
       cell: (r) => INVOICE_KINDS[String(detailsOf(r).kind ?? '')] ?? '—',
     },
-    { id: 'amount', header: 'Số tiền', sortKey: 'amount', cell: (r) => fmtMoney(r.amount) },
-    { id: 'paid', header: 'Đã chi', cell: (r) => fmtMoney(r.paid_amount) },
+    {
+      id: 'amount',
+      header: 'Số tiền',
+      sortKey: 'amount',
+      cell: (r) => <span className="whitespace-nowrap font-medium">{fmtMoney(r.amount)}</span>,
+    },
+    {
+      id: 'paid',
+      header: 'Đã chi',
+      cell: (r) => <span className="whitespace-nowrap">{fmtMoney(r.paid_amount)}</span>,
+    },
     {
       id: 'left',
       header: 'Còn phải chi',
       cell: (r) => (
-        <span className={(r.outstanding ?? 0) > 0 ? 'font-medium text-amber-700' : ''}>
+        <span
+          className={`whitespace-nowrap ${(r.outstanding ?? 0) > 0 ? 'font-medium text-amber-700' : ''}`}
+        >
           {fmtMoney(r.outstanding)}
         </span>
       ),
