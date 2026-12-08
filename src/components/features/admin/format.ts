@@ -49,3 +49,6 @@ export const CATEGORY_LABELS: Record<string, string> = {
   OTHER: 'Khác',
   TEMPLATE: 'Mẫu (cũ)',
 };
+
+// Use A06 canonical enrollment workflow labels.
+export { WORKFLOW_STEP_LABELS as WORKFLOW_STEPS } from '@/lib/workflow-steps';

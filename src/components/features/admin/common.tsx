@@ -22,9 +22,11 @@ export function LegalStatusBadge({ status }: { status?: DocMetaLegalStatus | str
 /** Label/value row used inside detail dialogs. */
 export function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b py-2 text-sm last:border-none sm:flex-row sm:items-start sm:gap-4">
-      <span className="w-40 shrink-0 text-muted-foreground">{label}</span>
-      <span className="font-medium">{children}</span>
+    <div className="flex flex-col gap-0.5 border-b border-border/70 py-2.5 text-sm last:border-none sm:flex-row sm:items-start sm:gap-4">
+      <span className="w-44 shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </span>
+      <span className="font-medium text-foreground">{children}</span>
     </div>
   );
 }
