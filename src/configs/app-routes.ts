@@ -2,6 +2,8 @@ export const appRoutes = {
   home: '/',
   admin: '/admin',
   login: '/admin/login',
+  rolePreview: '/admin/role-preview',
+  componentShowcase: '/admin/component-showcase',
   changePassword: '/admin/change-password',
   demo: '/admin/demo',
   forbidden: '/403',
@@ -16,7 +18,9 @@ export function adminPagePath(page?: string, demoMode = false) {
   if (
     !page ||
     page === 'overview' ||
-    ['login', 'demo', 'change-password'].includes(page.toLowerCase()) ||
+    ['login', 'demo', 'role-preview', 'component-showcase', 'change-password'].includes(
+      page.toLowerCase(),
+    ) ||
     !/^[a-z][a-z0-9-]*$/.test(page)
   )
     return root;
@@ -29,8 +33,10 @@ export function adminReturnPath(value: unknown): string {
     pathname === appRoutes.admin ||
     (/^\/admin\/[a-z][a-z0-9-]*$/.test(pathname) &&
       pathname !== appRoutes.login &&
-      pathname !== appRoutes.changePassword &&
-      pathname !== appRoutes.demo)
+      pathname !== appRoutes.demo &&
+      pathname !== appRoutes.rolePreview &&
+      pathname !== appRoutes.componentShowcase &&
+      pathname !== appRoutes.changePassword)
   )
     return value;
   return appRoutes.admin;

@@ -1,0 +1,213 @@
+/** Exact effective V4 NAV from index(2).html L769–807, L1442–1445, L1495–1496.
+ * Menu metadata only. Never grants any API permission. */
+export const HTML_ROLE_ORDER = [
+  'BOARD_CHAIRMAN',
+  'BOARD_MEMBER',
+  'COMPANY_DIRECTOR',
+  'DIRECTOR',
+  'TRAINING_DIRECTOR',
+  'DOCUMENT_STAFF',
+  'ACCOUNTANT',
+  'ADMIN_STAFF',
+  'TECHNICIAN',
+  'TEACHER_LEADER',
+  'INVESTOR',
+  'TEACHER',
+  'STUDENT',
+  'SYSTEM_ADMIN',
+] as const;
+export type HtmlRole = (typeof HTML_ROLE_ORDER)[number];
+
+export const HTML_PAGES = {
+  hdqt: { label: 'Tổng quan HĐQT', routes: [], source: '1327–1341' },
+  overview: { label: 'Tổng quan', routes: ['overview'], source: '363–378' },
+  workflow: { label: 'Quy trình khoá học', routes: ['workflow'], source: '1123–1134' },
+  alerts: { label: 'Cảnh báo hồ sơ', routes: ['alerts', 'violations'], source: '1135–1147' },
+  courses: { label: 'Khoá học – báo cáo 1', routes: ['courses', 'report1'], source: '1203–1224' },
+  students: { label: 'Học viên', routes: ['students'], source: '1148–1200' },
+  certificates: {
+    label: 'Chứng chỉ, thẻ học viên',
+    routes: ['certificates', 'report2'],
+    source: '1447–1474',
+  },
+  cabins: { label: 'Lịch cabin – DAT', routes: ['cabins', 'dat'], source: '1498–1545' },
+  exams: {
+    label: 'Kỳ sát hạch',
+    routes: ['exams', 'candidates', 'graduation', 'graduation-sessions', 'graduation-results'],
+    source: '1227–1273',
+  },
+  'yard-bookings': {
+    label: 'Giờ tập sân sát hạch',
+    routes: ['yard-bookings'],
+    source: '1276–1289',
+  },
+  teachers: { label: 'Giáo viên', routes: ['teachers'], source: '1377–1389' },
+  vehicles: { label: 'Xe tập lái', routes: ['vehicles'], source: '381–406' },
+  inspections: {
+    label: 'Xét xe – giấy phép tập lái',
+    routes: ['inspections'],
+    source: '1364–1376',
+  },
+  investors: { label: 'Nhà đầu tư', routes: ['investors'], source: '426–430' },
+  allocation: { label: 'Phân bổ lưu lượng', routes: ['allocation'], source: '433–443' },
+  submissions: { label: 'Phiếu nộp hồ sơ', routes: ['submissions'], source: '1294–1325' },
+  finance: {
+    label: 'Tài chính',
+    routes: ['finance', 'reconcile', 'finance-alerts'],
+    source: '724–736',
+  },
+  transactions: { label: 'Sổ thu chi', routes: ['transactions', 'expenses'], source: '737–757' },
+  payroll: { label: 'Lương và bảo hiểm', routes: [], source: '631–642' },
+  budgets: { label: 'Ngân sách', routes: [], source: '643–650' },
+  approvals: { label: 'Duyệt chi', routes: [], source: '1342–1349' },
+  reports: { label: 'Báo cáo', routes: [], source: '1350–1360' },
+  imports: { label: 'Nhập và kết nối dữ liệu', routes: [], source: '478–487, 1616–1632' },
+  audit: { label: 'Nhật ký', routes: ['audit'], source: '1038–1049' },
+  documents: {
+    label: 'Giáo án, tài liệu',
+    routes: ['documents', 'regulations'],
+    source: '1478–1493',
+  },
+  'my-group': { label: 'Nhóm của tôi', routes: ['my-group'], source: '1392–1403' },
+  'my-teaching': { label: 'Hôm nay', routes: ['my-teaching'], source: '1404–1412' },
+  'my-learning': {
+    label: 'Tiến độ của tôi',
+    routes: ['my-learning'],
+    source: '1413–1425',
+  },
+  settings: { label: 'Cài đặt', routes: ['settings'], source: '1426–1441' },
+  accounts: { label: 'Tài khoản và phân quyền', routes: ['accounts'], source: '1073–1095' },
+} as const satisfies Record<string, { label: string; routes: readonly string[]; source: string }>;
+
+export type HtmlPage = keyof typeof HTML_PAGES;
+const board = [
+  'hdqt',
+  'allocation',
+  'transactions',
+  'budgets',
+  'payroll',
+  'approvals',
+  'reports',
+] as const;
+export const HTML_MENUS: Readonly<Record<HtmlRole, readonly HtmlPage[]>> = {
+  BOARD_CHAIRMAN: board,
+  BOARD_MEMBER: ['hdqt', 'allocation', 'budgets', 'reports'],
+  COMPANY_DIRECTOR: board,
+  DIRECTOR: [
+    'overview',
+    'workflow',
+    'alerts',
+    'courses',
+    'students',
+    'certificates',
+    'cabins',
+    'exams',
+    'yard-bookings',
+    'teachers',
+    'vehicles',
+    'inspections',
+    'investors',
+    'allocation',
+    'submissions',
+    'finance',
+    'transactions',
+    'approvals',
+    'budgets',
+    'reports',
+    'imports',
+    'audit',
+    'documents',
+  ],
+  TRAINING_DIRECTOR: [
+    'overview',
+    'workflow',
+    'alerts',
+    'courses',
+    'students',
+    'certificates',
+    'cabins',
+    'exams',
+    'yard-bookings',
+    'teachers',
+    'vehicles',
+    'allocation',
+    'imports',
+    'documents',
+  ],
+  DOCUMENT_STAFF: [
+    'workflow',
+    'alerts',
+    'students',
+    'courses',
+    'certificates',
+    'exams',
+    'submissions',
+    'imports',
+    'documents',
+  ],
+  ACCOUNTANT: [
+    'finance',
+    'transactions',
+    'submissions',
+    'exams',
+    'yard-bookings',
+    'payroll',
+    'budgets',
+    'approvals',
+    'reports',
+  ],
+  ADMIN_STAFF: ['alerts', 'students', 'exams'],
+  TECHNICIAN: ['inspections', 'vehicles', 'teachers', 'yard-bookings', 'imports', 'cabins'],
+  TEACHER_LEADER: [
+    'teachers',
+    'students',
+    'certificates',
+    'cabins',
+    'exams',
+    'yard-bookings',
+    'documents',
+  ],
+  INVESTOR: ['my-group'],
+  TEACHER: ['my-teaching', 'documents'],
+  STUDENT: ['my-learning'],
+  SYSTEM_ADMIN: ['settings', 'accounts', 'audit', 'imports'],
+};
+
+export function htmlMenuForRole(role?: string): readonly HtmlPage[] | undefined {
+  return role && Object.hasOwn(HTML_MENUS, role) ? HTML_MENUS[role as HtmlRole] : undefined;
+}
+export function permittedHtmlNavigation(
+  role: string | undefined,
+  canOpen: (route: string) => boolean,
+) {
+  return (htmlMenuForRole(role) ?? []).map((id) => ({
+    id,
+    label: HTML_PAGES[id].label,
+    routes: (HTML_PAGES[id].routes as readonly string[]).filter(canOpen),
+  }));
+}
+export function htmlPageForRoute(role: string | undefined, route: string): HtmlPage | undefined {
+  return htmlMenuForRole(role)?.find((page) =>
+    (HTML_PAGES[page].routes as readonly string[]).includes(route),
+  );
+}
+export const HTML_GAPS: Partial<Record<HtmlPage, string>> = {
+  hdqt: 'Chờ BE tách 3 vai trò HĐQT/GĐ công ty, dữ liệu tổng hợp và quyền chi tiết.',
+  finance:
+    'Dashboard tổng hợp hiện có; ngân sách, lương và công nợ theo mẫu HĐQT còn thiếu hợp đồng API.',
+  transactions: 'API sổ cái hiện hành chủ yếu đọc; thêm/sửa/xoá thu chi tự do chưa được xác nhận.',
+  payroll: 'Chưa có API nhân viên, lương, bảo hiểm và sinh giao dịch lương tháng.',
+  budgets: 'Chưa có API dự toán năm, đơn giá và so sánh thực hiện với ngân sách.',
+  approvals: 'Chưa có hợp đồng API duyệt chi theo hạn mức HĐQT/GĐ công ty.',
+  reports:
+    'Có báo cáo/xuất tài chính hiện hành nhưng chưa có hợp đồng đầy đủ cho báo cáo HĐQT theo tháng/quý/năm.',
+  imports:
+    'Import xe, lý thuyết, DAT, C08 đã có ở phân hệ tương ứng theo quyền; import GV, tích hợp trực tiếp Sở/Cục/BA GPS/Cabin chưa đủ.',
+  certificates:
+    'API chứng chỉ hiện có; in hàng loạt, ảnh thẻ đường trường và hồ sơ học tổng hợp cần mẫu/dữ liệu chính thức.',
+  'my-group': 'Cảnh báo chi tiết và danh sách sát hạch/SBD/lệ phí của nhóm thiếu quyền/API scoped.',
+  'my-teaching':
+    'Xe, hạn giấy phép, kỳ sát hạch của HV và thẻ đường trường cần dữ liệu scoped; không gọi API ngoài quyền.',
+  'my-learning':
+    'Tiến độ, lịch và kết quả từ API scoped; thông tin liên hệ trung tâm cần nguồn được cấp quyền.',
+};

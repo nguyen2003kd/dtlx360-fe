@@ -12,6 +12,13 @@ import { adminPagePath, appRoutes, canPreviewAdmin } from '@/configs/app-routes'
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const ChangePasswordPage = lazy(() => import('@/pages/auth/ChangePasswordPage'));
 const TrainingAdmin = lazy(() => import('@/components/features/training/TrainingPreview'));
+// Keep the preview bundle out of production and never mount live auth/API pages here.
+const RolePreviewCenter = import.meta.env.DEV
+  ? lazy(() => import('@/components/features/role-preview/RolePreviewCenter'))
+  : null;
+const ComponentShowcase = import.meta.env.DEV
+  ? lazy(() => import('@/components/features/role-preview/ComponentShowcase'))
+  : null;
 const PracticePage = lazy(() => import('@/components/features/practice/PracticePage'));
 
 function LegacyAdminRedirect() {
@@ -40,6 +47,14 @@ export function AppRoutes() {
                 <Navigate to={appRoutes.admin} replace />
               )
             }
+          />
+          <Route
+            path="/admin/role-preview/:role?/:page?"
+            element={RolePreviewCenter ? <RolePreviewCenter /> : <ErrorPage code={404} />}
+          />
+          <Route
+            path={appRoutes.componentShowcase}
+            element={ComponentShowcase ? <ComponentShowcase /> : <ErrorPage code={404} />}
           />
           <Route element={<AuthGuard />}>
             <Route path={appRoutes.changePassword} element={<ChangePasswordPage />} />
