@@ -44,7 +44,7 @@ export function FormDialog({ open, onOpenChange, title, description, children, c
               </button>
             </Dialog.Close>
           </div>
-          {children}
+          <div className="ops-dialog-form">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

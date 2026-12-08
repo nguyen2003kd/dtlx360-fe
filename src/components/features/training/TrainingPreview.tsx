@@ -40,10 +40,9 @@ import { Input } from '@/components/ui/input';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import {
-  aggregateBlockedFor,
-  canAccessPage,
   hasPermission,
-  PAGE_ROLE_EXCLUDE,
+  isPageAccessibleForRole,
+  PORTAL_HOME,
   resolvePermissions,
   ROLE_LABELS,
 } from '@/auth/permissions';
@@ -957,38 +956,12 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     Object.values(studentAlerts.data?.data?.summary ?? {}).reduce((a, n) => a + n, 0) +
     Object.values(resourceAlerts.data?.data?.counts ?? {}).reduce((a, n) => a + n, 0);
   const financeAlertCount = (finAlerts.data?.data ?? []).length;
-  // BC-06 portals — vai trò NĐT/GV/HV đáp xuống trang chủ portal của mình
-  // thay vì overview tổng hợp (vốn 403/không phù hợp scope).
-  const PORTAL_HOME: Record<string, string> = {
-    // A04 §5 — OWNER đáp xuống trang tổng hợp riêng (số aggregate,
-    // không row-level) thay vì 'overview' dùng chung.
-    OWNER: 'my-center',
-    INVESTOR: 'my-group',
-    TEACHER: 'my-teaching',
-    STUDENT: 'my-learning',
-  };
-  // Portal pages chỉ hiển thị cho đúng vai trò — không chỉ theo permission.
-  const PORTAL_ROLE: Record<string, string> = {
-    'my-center': 'OWNER',
-    'my-group': 'INVESTOR',
-    'my-teaching': 'TEACHER',
-    'my-learning': 'STUDENT',
-  };
-  // [BUG-07 + A03 §9] OWNER = scope AggregateOnly — mọi endpoint
-  // tài chính row-level trả 403 trừ khi OWNER giữ quyền mở rộng
-  // tương ứng (aggregateBlockedFor); số liệu tổng hợp vẫn xem ở
-  // 'finance'.
-  // Demo: vai trò hiệu lực = demoRole (menu lọc theo quyền vai trò
-  // đó — §2.2); thật: user đăng nhập.
   const effectiveRole = demoMode ? demoRole : user?.role;
   const effectivePerms = demoMode
     ? resolvePermissions(demoRole ?? undefined, [])
     : permissions;
   const pageAccessible = (id: string) =>
-    canAccessPage(effectivePerms, id) &&
-    !(effectiveRole === 'OWNER' && aggregateBlockedFor(effectivePerms, id)) &&
-    (!PORTAL_ROLE[id] || PORTAL_ROLE[id] === effectiveRole) &&
-    !(effectiveRole != null && PAGE_ROLE_EXCLUDE[id]?.includes(effectiveRole));
+    isPageAccessibleForRole(effectiveRole ?? undefined, effectivePerms, id);
   const page =
     routePage === 'overview' && effectiveRole && PORTAL_HOME[effectiveRole]
       ? PORTAL_HOME[effectiveRole]
@@ -1162,7 +1135,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
               {demoMode
                 ? `Khách xem thử${roleLabel ? ` · ${roleLabel}` : ''}`
                 : displayName
-                  ? `${displayName}${roleLabel ? ` · ${roleLabel}` : ''}`
+                  ? `${displayName}${roleLabel && displayName.trim().toLowerCase() !== roleLabel.trim().toLowerCase() ? ` · ${roleLabel}` : ''}`
                   : 'Tài khoản'}
             </span>
             <Button

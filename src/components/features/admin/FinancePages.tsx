@@ -8,7 +8,7 @@ import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable'
 import { FormDialog } from '@/components/shared/FormDialog';
 import { Loading } from '@/components/shared/Feedback';
 import { useServerList } from '@/hooks/use-server-list';
-import { hasPermission } from '@/auth/permissions';
+import { hasPermission, isPageAccessibleForRole } from '@/auth/permissions';
 import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
@@ -274,7 +274,8 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
           />
         </div>
         {(s?.expense_by_kind ?? []).length > 0 && (
-          <table className="mt-4 w-full text-sm">
+          <div className="ops-mini-table mt-4">
+            <table>
             <thead>
               <tr className="border-b text-left">
                 <th className="p-2">Nhóm chi phí</th>
@@ -291,7 +292,8 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
         {canExport && (
           <div className="mt-4 flex flex-wrap gap-2">
@@ -700,7 +702,8 @@ export function ReconcilePage() {
       </div>
       <div className={panel}>
         <h3 className="mb-3 font-semibold">Đối soát theo chân dữ liệu</h3>
-        <table className="w-full text-sm">
+        <div className="ops-mini-table">
+          <table>
           <thead>
             <tr className="border-b text-left">
               <th className="p-2">Chân</th>
@@ -727,7 +730,8 @@ export function ReconcilePage() {
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
       {r?.exam_fees && (
         <div className={panel}>
@@ -744,7 +748,8 @@ export function ReconcilePage() {
             />
           </div>
           {(r.exam_fees.rows ?? []).filter((x) => (x.mismatch ?? 0) !== 0).length > 0 && (
-            <table className="w-full text-xs">
+            <div className="ops-mini-table">
+              <table>
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-1">Thí sinh</th>
@@ -771,7 +776,8 @@ export function ReconcilePage() {
                     </tr>
                   ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           )}
         </div>
       )}
@@ -920,6 +926,8 @@ interface AnyDashboard {
 /** Trang Tổng quan — aggregate qua dashboard endpoints, không tải
  * dữ liệu thô về tính; lỗi API → panel lỗi, không số liệu giả. */
 export function OverviewPage({ path }: { path: (p: string) => string }) {
+  const user = useAuthStore((s) => s.user);
+  const perms = useAuthStore((s) => s.permissions);
   const query = useDashboardMe();
   const d = (query.data?.data ?? {}) as AnyDashboard;
   if (query.isPending) return <Loading />;
@@ -1036,15 +1044,21 @@ export function OverviewPage({ path }: { path: (p: string) => string }) {
         )}
       </div>
       <div className="flex flex-wrap gap-3 text-sm">
-        <Link className="text-primary underline" to={path('alerts')}>
-          Cảnh báo hồ sơ
-        </Link>
-        <Link className="text-primary underline" to={path('finance')}>
-          Tổng quan tài chính
-        </Link>
-        <Link className="text-primary underline" to={path('workflow')}>
-          Quy trình khoá học
-        </Link>
+        {isPageAccessibleForRole(user?.role, perms, 'alerts') && (
+          <Link className="text-primary underline" to={path('alerts')}>
+            Cảnh báo hồ sơ
+          </Link>
+        )}
+        {isPageAccessibleForRole(user?.role, perms, 'finance') && (
+          <Link className="text-primary underline" to={path('finance')}>
+            Tổng quan tài chính
+          </Link>
+        )}
+        {isPageAccessibleForRole(user?.role, perms, 'workflow') && (
+          <Link className="text-primary underline" to={path('workflow')}>
+            Quy trình khoá học
+          </Link>
+        )}
       </div>
     </div>
   );

@@ -739,8 +739,44 @@
 .ops-data-table tr:hover td {
   background: #f7faf5;
 }
+.ops-data-table tfoot td {
+  background: #f3f6f0;
+  border-bottom: none;
+  border-top: 2px solid #dde5dc;
+  color: #19382f;
+}
 .ops-data-table td:last-child {
   white-space: nowrap;
+}
+
+/* Bảng nhỏ trong dialog chi tiết / panel — card compact đồng bộ ops-data-table */
+.ops-mini-table {
+  border: 1px solid #dde5dc;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+.ops-mini-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  color: #19382f;
+}
+.ops-mini-table thead {
+  background: #f3f6f0;
+  color: #526a5c;
+}
+.ops-mini-table th {
+  padding: 8px 12px;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+}
+.ops-mini-table td {
+  padding: 7px 12px;
+  border-top: 1px solid #ebf0e9;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
 }
 .ops-table-footer {
   display: flex;

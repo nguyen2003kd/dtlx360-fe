@@ -222,7 +222,7 @@ export function PaymentFormDialog({
         <Field label="Ngày thanh toán">
           <Input type="date" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
         </Field>
-        <Field label="Mã tham chiếu" hint="Chống ghi trùng — trùng trên cùng chứng từ → 409">
+        <Field label="Mã tham chiếu" hint="Mã giao dịch / số chứng từ (không được trùng trên cùng phiếu)">
           <Input value={reference} maxLength={100} onChange={(e) => setReference(e.target.value)} />
         </Field>
         <Field label="Ghi chú">
@@ -522,7 +522,8 @@ export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
             )}
           </p>
           {(preview.fee_items ?? []).length > 0 && (
-            <table className="mt-2 w-full text-xs">
+            <div className="ops-mini-table mt-2">
+              <table>
               <thead>
                 <tr className="border-b text-left">
                   <th className="p-1">Mã phí</th>
@@ -543,7 +544,8 @@ export function SubmissionCreateDialog({ onClose }: { onClose: () => void }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           )}
           {(preview.blocked_enrollments ?? []).length > 0 && (
             <p className="mt-2 text-xs text-amber-700">
@@ -641,7 +643,8 @@ function SubmissionDetailDialog({
           {(d.fee_items ?? []).length > 0 && (
             <div>
               <p className="mb-1 font-medium">Khoản thu (snapshot biểu phí)</p>
-              <table className="w-full text-xs">
+              <div className="ops-mini-table">
+                <table>
                 <thead>
                   <tr className="border-b text-left">
                     <th className="p-1">Mã phí</th>
@@ -662,13 +665,15 @@ function SubmissionDetailDialog({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             </div>
           )}
           <div>
             <p className="mb-1 font-medium">Lịch sử thanh toán</p>
             {(d.payments ?? []).length ? (
-              <table className="w-full text-xs">
+              <div className="ops-mini-table">
+                <table>
                 <thead>
                   <tr className="border-b text-left">
                     <th className="p-1">Ngày</th>
@@ -689,7 +694,8 @@ function SubmissionDetailDialog({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             ) : (
               <p className="text-xs text-muted-foreground">Chưa ghi nhận khoản thanh toán nào.</p>
             )}
@@ -697,7 +703,8 @@ function SubmissionDetailDialog({
           {(d.refunds ?? []).length > 0 && (
             <div>
               <p className="mb-1 font-medium">Lịch sử hoàn tiền thu dư</p>
-              <table className="w-full text-xs">
+              <div className="ops-mini-table">
+                <table>
                 <thead>
                   <tr className="border-b text-left">
                     <th className="p-1">Ngày</th>
@@ -718,7 +725,8 @@ function SubmissionDetailDialog({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             </div>
           )}
           <div className="flex justify-end gap-2">
@@ -1122,7 +1130,7 @@ export function InvoiceCreateDialog({
       open
       onOpenChange={(o) => !o && onClose()}
       title="Ghi nhận hóa đơn phương tiện"
-      description="Trùng (nhà cung cấp, số HĐ) → 409; vượt hạn mức → chờ duyệt. Đã duyệt KHÔNG đồng nghĩa đã trả — thực chi ghi riêng."
+      description="Không cho phép trùng số hóa đơn của cùng nhà cung cấp; khoản vượt hạn mức sẽ chuyển sang trạng thái chờ duyệt. Sau khi duyệt, kế toán ghi nhận thực chi riêng."
       className="max-w-3xl"
     >
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -1319,7 +1327,7 @@ function InvoiceDetailDialog({
                   'Đã đính kèm'
                 )
               ) : (
-                <span className="text-amber-700">Thiếu ảnh/file hóa đơn</span>
+                <span className="ops-badge">Thiếu ảnh/file hóa đơn</span>
               )}
             </DetailRow>
           </div>
@@ -1356,7 +1364,8 @@ function InvoiceDetailDialog({
           {!!approvals.length && (
             <div>
               <p className="mb-1 font-medium">Vết phê duyệt (hai tầng)</p>
-              <table className="w-full text-xs">
+              <div className="ops-mini-table">
+                <table>
                 <thead>
                   <tr className="border-b text-left">
                     <th className="p-1">Thời điểm</th>
@@ -1377,13 +1386,15 @@ function InvoiceDetailDialog({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             </div>
           )}
           <div>
             <p className="mb-1 font-medium">Lịch sử thực chi</p>
             {payments.length ? (
-              <table className="w-full text-xs">
+              <div className="ops-mini-table">
+                <table>
                 <thead>
                   <tr className="border-b text-left">
                     <th className="p-1">Ngày</th>
@@ -1404,7 +1415,8 @@ function InvoiceDetailDialog({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             ) : (
               <p className="text-xs text-muted-foreground">
                 Chưa ghi thực chi — duyệt không đồng nghĩa đã trả tiền.
@@ -1958,6 +1970,15 @@ export function YardDetailDialog({ booking, onClose }: { booking: YardBookingVie
       });
     void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/transactions'] });
   };
+  const parts = view?.participants ?? [];
+  const totals = {
+    expected: parts.reduce((a, p) => a + (p.expected ?? 0), 0),
+    collected: parts.reduce((a, p) => a + (p.collected ?? 0), 0),
+    remitted: parts.reduce((a, p) => a + (p.remitted ?? 0), 0),
+    pending: parts.reduce((a, p) => a + (p.remitted_pending ?? 0), 0),
+    stuDebt: parts.reduce((a, p) => a + (p.student_debt ?? 0), 0),
+    insDebt: parts.reduce((a, p) => a + (p.instructor_debt ?? 0), 0),
+  };
   return (
     <FormDialog
       open={!!booking}
@@ -1971,46 +1992,48 @@ export function YardDetailDialog({ booking, onClose }: { booking: YardBookingVie
         nộp = chờ kế toán xác nhận (chưa thực thu); chỉ khoản đã xác nhận mới tính
         thực thu.
       </p>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left">
-            <th className="p-2">Học viên</th>
-            <th className="p-2 text-right">Phải trả</th>
-            <th className="p-2 text-right">GV đã thu</th>
-            <th className="p-2 text-right">Đã nộp TT</th>
-            <th className="p-2 text-right">Chờ XN</th>
-            <th className="p-2 text-right">Nợ HV</th>
-            <th className="p-2 text-right">GV còn giữ</th>
-            {canWrite && <th className="p-2" />}
-          </tr>
-        </thead>
-        <tbody>
-          {(view?.participants ?? []).map((p) => (
-            <tr key={p.participant_id} className="border-b last:border-none">
-              <td className="p-2">
-                {p.student_code} — {p.full_name}
-              </td>
-              <td className="p-2 text-right">{fmtMoney(p.expected)}</td>
-              <td className="p-2 text-right">{fmtMoney(p.collected)}</td>
-              <td className="p-2 text-right">{fmtMoney(p.remitted)}</td>
-              <td className="p-2 text-right">
-                <span className={(p.remitted_pending ?? 0) > 0 ? 'font-medium text-blue-700' : ''}>
-                  {fmtMoney(p.remitted_pending)}
-                </span>
-              </td>
-              <td className="p-2 text-right">
-                <span className={(p.student_debt ?? 0) > 0 ? 'font-medium text-amber-700' : ''}>
-                  {fmtMoney(p.student_debt)}
-                </span>
-              </td>
-              <td className="p-2 text-right">
-                <span className={(p.instructor_debt ?? 0) > 0 ? 'font-medium text-blue-700' : ''}>
-                  {fmtMoney(p.instructor_debt)}
-                </span>
-              </td>
-              {canWrite && (
-                <td className="p-2">
-                  <div className="flex gap-1">
+      <div className="ops-data-table">
+        <div className="ops-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Học viên</th>
+                <th className="text-right">Phải trả</th>
+                <th className="text-right">GV đã thu</th>
+                <th className="text-right">Đã nộp TT</th>
+                <th className="text-right">Chờ XN</th>
+                <th className="text-right">Nợ HV</th>
+                <th className="text-right">GV còn giữ</th>
+                {canWrite && <th className="text-right">Thao tác</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {(view?.participants ?? []).map((p) => (
+                <tr key={p.participant_id}>
+                  <td>
+                    {p.student_code} — {p.full_name}
+                  </td>
+                  <td className="text-right tabular-nums">{fmtMoney(p.expected)}</td>
+                  <td className="text-right tabular-nums">{fmtMoney(p.collected)}</td>
+                  <td className="text-right tabular-nums">{fmtMoney(p.remitted)}</td>
+                  <td className="text-right tabular-nums">
+                    <span className={(p.remitted_pending ?? 0) > 0 ? 'font-medium text-blue-700' : ''}>
+                      {fmtMoney(p.remitted_pending)}
+                    </span>
+                  </td>
+                  <td className="text-right tabular-nums">
+                    <span className={(p.student_debt ?? 0) > 0 ? 'font-medium text-amber-700' : ''}>
+                      {fmtMoney(p.student_debt)}
+                    </span>
+                  </td>
+                  <td className="text-right tabular-nums">
+                    <span className={(p.instructor_debt ?? 0) > 0 ? 'font-medium text-blue-700' : ''}>
+                      {fmtMoney(p.instructor_debt)}
+                    </span>
+                  </td>
+                  {canWrite && (
+                    <td className="text-right">
+                  <div className="flex justify-end gap-1">
                     {(p.student_debt ?? 0) > 0 && canCollect && (
                       <Button
                         variant="outline"
@@ -2032,17 +2055,45 @@ export function YardDetailDialog({ booking, onClose }: { booking: YardBookingVie
                   </div>
                 </td>
               )}
-            </tr>
-          ))}
-          {!(view?.participants ?? []).length && (
-            <tr>
-              <td colSpan={7} className="p-3 text-center text-muted-foreground">
-                Chưa có học viên.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+                </tr>
+              ))}
+              {!(view?.participants ?? []).length && (
+                <tr>
+                  <td colSpan={8} className="p-3 text-center text-muted-foreground">
+                    Chưa có học viên.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            {(view?.participants ?? []).length > 0 && (
+              <tfoot>
+                <tr className="border-t font-semibold">
+                  <td>Tổng ({(view?.participants ?? []).length} HV)</td>
+                  <td className="text-right tabular-nums">{fmtMoney(totals.expected)}</td>
+                  <td className="text-right tabular-nums">{fmtMoney(totals.collected)}</td>
+                  <td className="text-right tabular-nums">{fmtMoney(totals.remitted)}</td>
+                  <td className="text-right tabular-nums">
+                    <span className={totals.pending > 0 ? 'text-blue-700' : ''}>
+                      {fmtMoney(totals.pending)}
+                    </span>
+                  </td>
+                  <td className="text-right tabular-nums">
+                    <span className={totals.stuDebt > 0 ? 'text-amber-700' : ''}>
+                      {fmtMoney(totals.stuDebt)}
+                    </span>
+                  </td>
+                  <td className="text-right tabular-nums">
+                    <span className={totals.insDebt > 0 ? 'text-blue-700' : ''}>
+                      {fmtMoney(totals.insDebt)}
+                    </span>
+                  </td>
+                  {canWrite && <td />}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
       <PaymentFormDialog
         open={!!payingPart}
         onClose={() => setPayingPart(null)}

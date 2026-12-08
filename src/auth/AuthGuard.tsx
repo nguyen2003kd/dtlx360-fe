@@ -5,11 +5,18 @@ import { appRoutes } from '@/configs/app-routes';
 
 export default function AuthGuard() {
   const status = useAuthStore((state) => state.status);
+  const reason = useAuthStore((state) => state.sessionEndReason);
   const location = useLocation();
   if (status === 'initializing') return <Loading label="Đang khôi phục phiên..." />;
-  return status === 'authenticated' ? (
-    <Outlet />
-  ) : (
-    <Navigate to={appRoutes.login} replace state={{ from: location.pathname + location.search }} />
+  if (status === 'authenticated') return <Outlet />;
+  // Khi người dùng chủ động đăng xuất hoặc vừa đổi mật khẩu, không lưu lại route của phiên trước
+  // để tránh tài khoản đăng nhập kế tiếp bị điều hướng nhầm sang phân hệ không thuộc quyền.
+  const preserveFrom = reason !== 'logged_out' && reason !== 'password_changed';
+  return (
+    <Navigate
+      to={appRoutes.login}
+      replace
+      state={preserveFrom ? { from: location.pathname + location.search } : undefined}
+    />
   );
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { forwardRef, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 
@@ -34,24 +34,22 @@ export function Field({ label, required, error, hint, children, className }: Fie
 }
 
 /** Native select styled like the existing RecordPage selects. */
-export function Select({
-  value,
-  onChange,
-  children,
-  'aria-invalid': ariaInvalid,
-  ...rest
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
+export const Select = forwardRef<
+  HTMLSelectElement,
+  React.SelectHTMLAttributes<HTMLSelectElement>
+>(function Select({ className, children, ...rest }, ref) {
   return (
     <select
-      className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
-      value={value}
-      onChange={onChange}
-      aria-invalid={ariaInvalid}
+      ref={ref}
+      className={cn(
+        'h-10 w-full rounded-md border border-input bg-card px-3 text-sm',
+        className,
+      )}
       {...rest}
     >
       {children}
     </select>
   );
-}
+});
 
 export { Input };
