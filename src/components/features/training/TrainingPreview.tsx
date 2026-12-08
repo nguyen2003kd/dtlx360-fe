@@ -154,6 +154,27 @@ const TransactionsPage = lazy(() =>
     default: m.TransactionsPage,
   })),
 );
+const VouchersPage = lazy(() =>
+  import('@/components/features/admin/FinanceExtendedPages').then((m) => ({
+    default: m.VouchersPage,
+  })),
+);
+const PayrollPage = lazy(() =>
+  import('@/components/features/admin/FinanceExtendedPages').then((m) => ({
+    default: m.PayrollPage,
+  })),
+);
+const BudgetsPage = lazy(() =>
+  import('@/components/features/admin/FinanceExtendedPages').then((m) => ({
+    default: m.BudgetsPage,
+  })),
+);
+const FinanceReportsPage = lazy(() =>
+  import('@/components/features/admin/FinanceExtendedPages').then((m) => ({
+    default: m.FinanceReportsPage,
+  })),
+);
+const DataHubPage = lazy(() => import('@/components/features/admin/DataHubPage'));
 const DocumentsPage = lazy(() =>
   import('@/components/features/admin/DocumentsPages').then((m) => ({
     default: m.DocumentsPage,
@@ -243,6 +264,11 @@ const navIcons: Record<string, LucideIcon> = {
   candidates: ListChecks,
   submissions: Receipt,
   finance: Wallet,
+  vouchers: Receipt,
+  payroll: Users,
+  budgets: ChartNoAxesColumnIncreasing,
+  'finance-reports': FileSpreadsheet,
+  'data-hub': FileSpreadsheet,
   transactions: BookOpen,
   reconcile: FileCheck,
   'finance-alerts': AlertTriangle,
@@ -888,32 +914,6 @@ function Audit() {
     </div>
   );
 }
-function Roadmap() {
-  return (
-    <div className="space-y-4">
-      <h1>Phạm vi cần hoàn thiện</h1>
-      <div className={panel}>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Trạng thái sau Business Correction 07 — toàn bộ trang vận hành trong chế độ thật đã
-          chạy trên API (không còn mock dữ liệu nghiệp vụ). Các mục dưới đây chờ xác nhận
-          nghiệp vụ hoặc cấu hình — không phải lỗi triển khai.
-        </p>
-        {[
-          'Gate nghiệp vụ G1–G4 chưa xác nhận: định mức/hệ số lưu lượng, template file import chính thức (LMS/BA GPS/C08), biểu phí đầy đủ và ngưỡng chất lượng — hệ thống hiển thị "chưa cấu hình" thay vì giả lập giá trị.',
-          'Đơn giá tập sân (practice_yard.unit_price) chưa cấu hình trên DEV — đăng ký giờ tập sân trả CONFIGURATION_REQUIRED đúng thiết kế.',
-          'Reversal/hoàn tiền và payments table — chờ quy tắc nghiệp vụ được phê duyệt (BRP-C3/C10).',
-          'Biểu mẫu chính thức Báo cáo 1/2, chứng chỉ, thẻ học viên do Sở ban hành — chờ mẫu để render đúng.',
-          'Tích hợp ngoài phạm vi hiện tại: VNeID/eKYC thật, BA GPS trực tuyến, cổng thanh toán — chưa có hợp đồng/quyết định kỹ thuật.',
-          'Xem chi tiết: docs/BUSINESS_PENDING.md.',
-        ].map((x) => (
-          <p key={x} className="border-b py-3 text-sm last:border-none">
-            {x}
-          </p>
-        ))}
-      </div>
-    </div>
-  );
-}
 export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean }) {
   const path: PageLink = (page) => adminPagePath(page, demoMode);
   const navigate = useNavigate();
@@ -1015,7 +1015,6 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     // mode rơi về RecordPage mock qua nhánh `module && !pageIsReal`.
     inspections: <InspectionsPage />,
     violations: <ViolationsPage />,
-    roadmap: <Roadmap />,
     quality: pageIsReal ? <QualityDashboardPage /> : apiOnly,
     documents: <DocumentsPage />,
     regulations: <RegulationsPage />,
@@ -1032,7 +1031,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     teachers: <InstructorsPage />,
     courses: <CoursesPage />,
     students: <StudentsPage />,
-    report1: pageIsReal ? <CoursesPage /> : apiOnly,
+    report1: pageIsReal ? <CoursesPage mode="report1" /> : apiOnly,
     cabins: <SchedulesPage type="CABIN" />,
     dat: <SchedulesPage type="DAT" />,
     'graduation-sessions': <ExamSessionsPage type="GRADUATION" />,
@@ -1040,7 +1039,13 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     report2: pageIsReal ? <Report2Page /> : apiOnly,
     certificates: <CertificatesPage />,
     exams: <ExamSessionsPage type="OFFICIAL_EXAM" />,
-    candidates: <ExamSessionsPage type="OFFICIAL_EXAM" />,
+    candidates: (
+      <ExamSessionsPage
+        type="OFFICIAL_EXAM"
+        titleOverride="Thí sinh, lệ phí và thi lại"
+        subtitleOverride="Chọn kỳ sát hạch để quản lý danh sách thí sinh, số báo danh, thu lệ phí và theo dõi thi lại."
+      />
+    ),
     // Trang chỉ có bản API thật — demo không có dữ liệu mock tương
     // ứng nên hiển thị placeholder thay vì gọi API thật.
     finance: pageIsReal ? (
@@ -1050,6 +1055,11 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
     ),
     submissions: <SubmissionsPage />,
     expenses: <InvoicesPage />,
+    vouchers: pageIsReal ? <VouchersPage /> : apiOnly,
+    payroll: pageIsReal ? <PayrollPage /> : apiOnly,
+    budgets: pageIsReal ? <BudgetsPage /> : apiOnly,
+    'finance-reports': pageIsReal ? <FinanceReportsPage /> : apiOnly,
+    'data-hub': pageIsReal ? <DataHubPage /> : apiOnly,
     transactions: pageIsReal ? (
       <TransactionsPage />
     ) : (

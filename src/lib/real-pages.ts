@@ -46,6 +46,12 @@ export const REAL_PAGE_IDS: readonly string[] = [
   'inspections',
   'violations',
   'audit',
+  // V4 Operational Flow extensions
+  'vouchers',
+  'payroll',
+  'budgets',
+  'finance-reports',
+  'data-hub',
 ];
 
 const EMPTY: ReadonlySet<string> = new Set();

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, FileSpreadsheet, History, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -758,12 +759,22 @@ export default function InstructorsPage() {
             Giáo viên lý thuyết/thực hành, xe phân công, chứng chỉ và lịch sử vào/ra.
           </p>
         </div>
-        <Can permission="instructor:manage">
-          <Button onClick={() => setForm('new')}>
-            <Plus className="h-4 w-4" />
-            Thêm giáo viên
-          </Button>
-        </Can>
+        <div className="flex flex-wrap items-center gap-2">
+          <Can permission="data:import">
+            <Button variant="outline" asChild>
+              <Link to="/admin/data-hub?kind=instructors">
+                <FileSpreadsheet className="h-4 w-4" />
+                Import Excel
+              </Link>
+            </Button>
+          </Can>
+          <Can permission="instructor:manage">
+            <Button onClick={() => setForm('new')}>
+              <Plus className="h-4 w-4" />
+              Thêm giáo viên
+            </Button>
+          </Can>
+        </div>
       </header>
       <ServerTable
         data={query.data?.data}

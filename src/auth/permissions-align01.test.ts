@@ -76,6 +76,8 @@ describe('Alignment-01 permission matrix', () => {
     for (const page of [
       'submissions',
       'expenses',
+      'vouchers',
+      'payroll',
       'transactions',
       'reconcile',
       'yard-bookings',
@@ -88,6 +90,24 @@ describe('Alignment-01 permission matrix', () => {
     const p = perms(UserRole.OWNER);
     expect(canAccessPage(p, 'finance')).toBe(true);
     expect(AGGREGATE_BLOCKED_PAGES.has('finance')).toBe(false);
+    // OWNER vẫn xem được Dự toán ngân sách & Báo cáo tài chính tổng hợp kỳ (V4).
+    expect(canAccessPage(p, 'budgets')).toBe(true);
+    expect(AGGREGATE_BLOCKED_PAGES.has('budgets')).toBe(false);
+    expect(canAccessPage(p, 'finance-reports')).toBe(true);
+    expect(AGGREGATE_BLOCKED_PAGES.has('finance-reports')).toBe(false);
+  });
+
+  it('V4 RBAC: các vai trò vận hành được đồng bộ quyền theo đặc tả V4', () => {
+    expect(hasPermission(perms(UserRole.DIRECTOR), 'audit:read')).toBe(true);
+    expect(hasPermission(perms(UserRole.TRAINING_DIRECTOR), 'data:import')).toBe(true);
+    expect(hasPermission(perms(UserRole.TRAINING_DIRECTOR), 'yard:book')).toBe(true);
+    expect(hasPermission(perms(UserRole.DOCUMENT_STAFF), 'submission:read')).toBe(true);
+    expect(canAccessPage(perms(UserRole.DOCUMENT_STAFF), 'submissions')).toBe(true);
+    expect(hasPermission(perms(UserRole.DOCUMENT_STAFF), 'finance:read')).toBe(false);
+    expect(hasPermission(perms(UserRole.TECHNICIAN), 'data:import')).toBe(true);
+    expect(hasPermission(perms(UserRole.TECHNICIAN), 'yard:book')).toBe(true);
+    expect(hasPermission(perms(UserRole.TEACHER_LEADER), 'yard:book')).toBe(true);
+    expect(hasPermission(perms(UserRole.SYSTEM_ADMIN), 'data:import')).toBe(true);
   });
 
   // BUG-08 (HDSD §1.2 tr.4–5): Quy định & lộ trình thuộc menu mọi

@@ -33,10 +33,33 @@ import type {
   ReconcileLeg,
 } from '@/api/models';
 import { StatusBadge } from './common';
-import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS } from './format';
+import { fmtDate, fmtDateTime, fmtInlineMoney, fmtMoney, PAYMENT_METHODS } from './format';
 import { downloadCsv } from './download';
 
 const panel = 'rounded-lg border bg-card p-4 sm:p-5';
+
+const EXPENSE_KINDS: Record<string, string> = {
+  FUEL: 'Xăng dầu',
+  REPAIR: 'Sửa chữa',
+  MAINTENANCE: 'Bảo dưỡng',
+  PARTS: 'Phụ tùng',
+  OTHER: 'Rửa xe & khác',
+};
+const TX_APPROVAL_STATUS: Record<string, { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }> = {
+  APPROVED: { label: 'Đã duyệt', tone: 'good' },
+  PAID: { label: 'Đã thanh toán', tone: 'good' },
+  PENDING: { label: 'Chờ duyệt', tone: 'warn' },
+  REJECTED: { label: 'Từ chối', tone: 'bad' },
+  CANCELLED: { label: 'Đã huỷ', tone: 'muted' },
+};
+const TX_REF_TYPES: Record<string, string> = {
+  vehicle: 'Phương tiện',
+  investor: 'Nhà đầu tư',
+  exam_candidate: 'Thí sinh sát hạch',
+  schedule_participant: 'Học viên tập sân',
+  submission: 'Phiếu nộp hồ sơ',
+  invoice: 'Hóa đơn phương tiện',
+};
 
 const TX_TYPES: Record<string, string> = {
   SUBMISSION: 'Phiếu nộp hồ sơ',
@@ -45,8 +68,9 @@ const TX_TYPES: Record<string, string> = {
   EXAM_FEE_REMIT: 'Nộp lệ phí cơ quan',
   VEHICLE_INVOICE: 'Hóa đơn xe',
   PRACTICE_FEE: 'Phí tập sân',
-  EXPENSE: 'Chi khác',
-  SALARY: 'Lương',
+  EXPENSE: 'Chi vận hành',
+  OTHER_INCOME: 'Thu hoạt động khác',
+  SALARY: 'Lương & BHXH',
 };
 const ALERT_TYPES: Record<string, { label: string; action: string }> = {
   cash_over_threshold: {
@@ -74,7 +98,11 @@ const ALERT_TYPES: Record<string, { label: string; action: string }> = {
   },
   yard_remit_pending: {
     label: 'Khoản nộp chờ xác nhận',
-    action: 'Kế toán xác nhận/từ chối tại Sổ cái (PRACTICE_FEE chờ duyệt).',
+    action: 'Kế toán xác nhận hoặc từ chối tại Sổ cái giao dịch.',
+  },
+  budget_exceeded: {
+    label: 'Chi vượt dự toán ngân sách',
+    action: 'Kiểm tra thực tế so với kế hoạch tại Ngân sách & dự toán.',
   },
 };
 const LEG_LABELS: Record<string, string> = {
@@ -202,7 +230,7 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
             label="Đã duyệt chưa chi"
             value={fmtMoney(s?.approved_unpaid)}
             warn={(s?.approved_unpaid ?? 0) > 0}
-            hint="APPROVED ≠ đã trả — ghi thực chi tại Hóa đơn"
+            hint="Đã duyệt nhưng chưa chi — ghi thực chi tại Hóa đơn"
           />
           <StatCard
             label="Chờ duyệt"
@@ -257,9 +285,9 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
             <tbody>
               {(s?.expense_by_kind ?? []).map((k) => (
                 <tr key={k.kind} className="border-b last:border-none">
-                  <td className="p-2">{k.kind}</td>
-                  <td className="p-2 text-right">{k.count}</td>
-                  <td className="p-2 text-right">{fmtMoney(k.total)}</td>
+                  <td className="p-2">{EXPENSE_KINDS[k.kind ?? ''] ?? k.kind}</td>
+                  <td className="p-2 text-right tabular-nums">{k.count}</td>
+                  <td className="p-2 text-right tabular-nums">{fmtMoney(k.total)}</td>
                 </tr>
               ))}
             </tbody>
@@ -422,7 +450,12 @@ export function TransactionsPage() {
           <StatusBadge label="Chi" tone="warn" />
         ),
     },
-    { id: 'amount', header: 'Số tiền', sortKey: 'amount', cell: (r) => fmtMoney(r.amount) },
+    {
+      id: 'amount',
+      header: 'Số tiền',
+      sortKey: 'amount',
+      cell: (r) => <span className="whitespace-nowrap font-medium">{fmtMoney(r.amount)}</span>,
+    },
     {
       id: 'method',
       header: 'Phương thức',
@@ -431,14 +464,23 @@ export function TransactionsPage() {
     { id: 'by', header: 'Người nộp/chi', cell: (r) => r.paid_by ?? '—' },
     {
       id: 'approval',
-      header: 'Duyệt',
-      cell: (r) =>
-        r.approval_status ? <StatusBadge label={r.approval_status} tone={r.approval_status === 'APPROVED' ? 'good' : r.approval_status === 'PENDING' ? 'warn' : 'muted'} /> : '—',
+      header: 'Trạng thái',
+      cell: (r) => {
+        if (!r.approval_status) return '—';
+        const st = TX_APPROVAL_STATUS[r.approval_status] ?? {
+          label: r.approval_status,
+          tone: 'muted' as const,
+        };
+        return <StatusBadge label={st.label} tone={st.tone} />;
+      },
     },
     {
       id: 'ref',
-      header: 'Tham chiếu',
-      cell: (r) => `${r.ref_type ?? ''}`.toLowerCase(),
+      header: 'Nguồn tham chiếu',
+      cell: (r) => {
+        const key = `${r.ref_type ?? ''}`.toLowerCase();
+        return <span className="whitespace-nowrap">{TX_REF_TYPES[key] ?? (key || '—')}</span>;
+      },
     },
     ...(canConfirm
       ? [
@@ -479,7 +521,7 @@ export function TransactionsPage() {
         <div>
           <h2 className="text-lg font-semibold">Sổ cái giao dịch</h2>
           <p className="text-xs text-muted-foreground">
-            Mọi khoản thu/chi có nguồn dữ liệu chính thức — không ghi trùng từ nhiều module.
+            Tổng hợp toàn bộ khoản thu, chi chính thức phát sinh từ các phân hệ.
           </p>
         </div>
         {canExport && (
@@ -533,8 +575,8 @@ export function TransactionsPage() {
               onChange={(e) => list.setFilter('direction', e.target.value || undefined)}
             >
               <option value="">Thu + chi</option>
-              <option value="IN">Thu (IN)</option>
-              <option value="OUT">Chi (OUT)</option>
+              <option value="IN">Khoản thu</option>
+              <option value="OUT">Khoản chi</option>
             </Select>
             <Select
               value={list.filters.payment_method ?? ''}
@@ -628,7 +670,7 @@ export function ReconcilePage() {
           <div>
             <h2 className="text-lg font-semibold">Đối soát tài chính</h2>
             <p className="text-xs text-muted-foreground">
-              Chênh lệch chỉ được báo cáo — không tự điều chỉnh bằng SQL; xử lý cần audit riêng.
+              Báo cáo đối chiếu số liệu thu chi giữa các phân hệ; mọi điều chỉnh đều được ghi nhận nhật ký.
             </p>
           </div>
           {canExport && (
@@ -689,16 +731,16 @@ export function ReconcilePage() {
       </div>
       {r?.exam_fees && (
         <div className={panel}>
-          <h3 className="mb-3 font-semibold">Đối soát lệ phí sát hạch (fee_paid ↔ sổ cái)</h3>
+          <h3 className="mb-3 font-semibold">Đối soát lệ phí sát hạch (thí sinh ↔ sổ cái)</h3>
           <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard label="Thí sinh" value={r.exam_fees.candidates ?? 0} />
             <StatCard label="Phải thu" value={fmtMoney(r.exam_fees.total_fee)} />
-            <StatCard label="fee_paid ghi nhận" value={fmtMoney(r.exam_fees.total_paid)} />
+            <StatCard label="Lệ phí đã ghi nhận" value={fmtMoney(r.exam_fees.total_paid)} />
             <StatCard
               label="Bất nhất"
               value={r.exam_fees.mismatched ?? 0}
               warn={(r.exam_fees.mismatched ?? 0) > 0}
-              hint={`sổ cái EXAM_FEE: ${fmtMoney(r.exam_fees.total_tx_sum)}`}
+              hint={`Sổ cái lệ phí: ${fmtMoney(r.exam_fees.total_tx_sum)}`}
             />
           </div>
           {(r.exam_fees.rows ?? []).filter((x) => (x.mismatch ?? 0) !== 0).length > 0 && (
@@ -707,7 +749,7 @@ export function ReconcilePage() {
                 <tr className="border-b text-left">
                   <th className="p-1">Thí sinh</th>
                   <th className="p-1">Kỳ</th>
-                  <th className="p-1 text-right">fee_paid</th>
+                  <th className="p-1 text-right">Đã thu thí sinh</th>
                   <th className="p-1 text-right">Sổ cái</th>
                   <th className="p-1 text-right">Lệch</th>
                 </tr>
@@ -768,8 +810,7 @@ export function FinanceAlertsPage({ path }: { path: (p: string) => string }) {
       <div className="mb-4">
         <h2 className="text-lg font-semibold">Cảnh báo tài chính ({alerts.length})</h2>
         <p className="text-xs text-muted-foreground">
-          Derived từ dữ liệu thật — không lưu bảng riêng; ngưỡng tiền mặt lấy từ
-          alerts.config.cash_warn_amount.
+          Tổng hợp tự động từ dữ liệu thu chi thực tế theo hạn mức cấu hình trong Cài đặt hệ thống.
         </p>
       </div>
       {!alerts.length && (
@@ -798,8 +839,8 @@ export function FinanceAlertsPage({ path }: { path: (p: string) => string }) {
                           tone={a.severity === 'warning' ? 'warn' : 'muted'}
                         />
                       </td>
-                      <td className="p-2">{a.message ?? a.ref_code ?? a.entity_id}</td>
-                      <td className="p-2 text-right">
+                      <td className="p-2">{fmtInlineMoney(a.message ?? a.ref_code ?? a.entity_id)}</td>
+                      <td className="whitespace-nowrap p-2 text-right tabular-nums">
                         {a.amount != null && fmtMoney(a.amount)}
                         {a.threshold != null && (
                           <span className="block text-xs text-muted-foreground">
@@ -807,7 +848,7 @@ export function FinanceAlertsPage({ path }: { path: (p: string) => string }) {
                           </span>
                         )}
                       </td>
-                      <td className="p-2 text-right text-xs text-muted-foreground">
+                      <td className="whitespace-nowrap p-2 text-right text-xs text-muted-foreground tabular-nums">
                         {fmtDate(a.created_at)}
                       </td>
                     </tr>

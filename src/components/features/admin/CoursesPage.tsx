@@ -1641,7 +1641,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
   );
 }
 
-export default function CoursesPage() {
+export default function CoursesPage({ mode = 'courses' }: { mode?: 'courses' | 'report1' }) {
   const list = useServerList<{
     status?: string;
     license_class?: string;
@@ -1762,17 +1762,23 @@ export default function CoursesPage() {
     <section>
       <header className="ops-page-heading">
         <div>
-          <h1 className="text-2xl font-semibold">Khoá học</h1>
+          <h1 className="text-2xl font-semibold">
+            {mode === 'report1' ? 'Quản lý Báo cáo 1' : 'Khoá học'}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kế hoạch đào tạo, phân bổ lưu lượng và Báo cáo 1 theo khoá.
+            {mode === 'report1'
+              ? 'Chọn khoá học để rà soát danh sách học viên, lập và nộp Báo cáo 1 cho cơ quan quản lý.'
+              : 'Kế hoạch đào tạo, phân bổ lưu lượng và Báo cáo 1 theo khoá.'}
           </p>
         </div>
-        <Can permission="course:manage">
-          <Button onClick={() => setForm('new')}>
-            <Plus className="h-4 w-4" />
-            Thêm khoá học
-          </Button>
-        </Can>
+        {mode !== 'report1' && (
+          <Can permission="course:manage">
+            <Button onClick={() => setForm('new')}>
+              <Plus className="h-4 w-4" />
+              Thêm khoá học
+            </Button>
+          </Can>
+        )}
       </header>
       <ServerTable
         data={query.data?.data}
