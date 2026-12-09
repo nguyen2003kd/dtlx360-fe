@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useConfirmVehicleImport, usePreviewVehicleImport } from '@/api/endpoints/imports/imports';
 import type { VehicleImportReport } from '@/api/models';
 import { FormDialog } from '@/components/shared/FormDialog';
+import { FileDropzone } from '@/components/shared/FileDropzone';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth';
 import { queryClient } from '@/lib/query-client';
@@ -60,22 +61,24 @@ export function VehicleImportDialog({ onClose }: { onClose: () => void }) {
           Cột bắt buộc: plate_number, license_class, ownership_type. Các cột khác theo OpenAPI. Chưa
           xác nhận tương thích mẫu chính thức của Sở.
         </p>
-        <label className="block space-y-1 text-sm">
-          <span>Tệp danh sách xe</span>
-          <input
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            disabled={pending}
-            className="block w-full rounded-md border p-2"
-            onChange={(e) => {
+        <div className="space-y-1.5">
+          <span className="ui-field-label text-sm font-medium">Tệp danh sách xe</span>
+          <FileDropzone
+            file={file}
+            onFileChange={(picked) => {
               if (busy.current) return;
-              setFile(e.target.files?.[0] ?? null);
+              setFile(picked);
               setReport(null);
               setConfirmed(false);
               setError('');
             }}
+            accept=".xlsx,.xls,.csv"
+            disabled={pending}
+            ariaLabel="Tệp danh sách xe"
+            hint="Kiểm tra hợp lệ từng dòng trước khi ghi chính thức vào danh sách phương tiện."
+            formats={['XLSX', 'XLS', 'CSV']}
           />
-        </label>
+        </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

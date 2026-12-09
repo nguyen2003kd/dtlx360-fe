@@ -1,3 +1,4 @@
+import ImportDataButton from './ImportDataDialog';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -1901,6 +1902,7 @@ export default function StudentsPage() {
           </p>
         </div>
         <div className="ui-page-actions">
+          <ImportDataButton kind="theory" label="Nhập tệp tổng hợp học trực tuyến" />
           {canManage && canEnroll && (
             <Button onClick={() => setIntakeOpen(true)}>
               <QrCode className="h-4 w-4" />
