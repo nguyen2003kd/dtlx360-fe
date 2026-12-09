@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Download, Printer, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
@@ -207,249 +208,273 @@ export function MyCenterPage() {
   const sess = dash?.latest_session;
   const belowTarget = (q?.instructors ?? []).filter((i) => i.below_target === true);
   const alertsList = (alerts.data?.data ?? []) as FinancialAlert[];
+  const [tab, setTab] = useState<'overview' | 'finance' | 'quality'>('overview');
 
   return (
     <div className="space-y-5">
-      <Section title="Tổng quan chủ sở hữu">
-        <div className="flex items-center gap-3">
-          <Field label="Năm" className="w-32">
-            <Select
-              aria-label="Lọc theo năm"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-            >
-              {Array.from({ length: 5 }, (_, i) => thisYear - i).map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <p className="text-xs text-muted-foreground">
+      <header className="ops-page-heading">
+        <div>
+          <h1 className="text-2xl font-semibold">Tổng quan chủ sở hữu</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Dữ liệu tổng hợp theo quyền Chủ sở hữu — không hiển thị hồ sơ cá nhân.
           </p>
         </div>
-        {me.isPending ? (
-          <Loading />
-        ) : me.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(me.error)}
-          </p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Tile label="HV đang học (bước 1–5)" value={String(dash?.students_in_training ?? 0)} />
-            <Tile
-              label="HV chờ sát hạch (bước 6–7)"
-              value={String(dash?.students_await_exam ?? 0)}
-            />
-            <Tile label="HV đang thi lại (bước 8)" value={String(dash?.students_retaking ?? 0)} />
-            <Tile
-              label={`Tỷ lệ đạt kỳ gần nhất${sess?.session_code ? ` — ${sess.session_code}` : ''}`}
-              value={sess ? fmtPctRaw(sess.pass_rate) : '—'}
-              sub={
-                sess
-                  ? `${fmtDate(sess.exam_date)} · ${sess.pass ?? 0}/${(sess.pass ?? 0) + (sess.fail ?? 0)} đạt`
-                  : 'Chưa có kỳ SH có kết quả'
-              }
-            />
-          </div>
-        )}
-      </Section>
-
-      <Section title="Lưu lượng">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Tile
-            label="Lưu lượng được phép"
-            value={dash?.quota_allowed == null ? '—' : String(dash.quota_allowed)}
-            sub={dash?.quota_allowed == null ? 'quota.config.dept_max_quota chưa cấu hình' : undefined}
-          />
-          <Tile label="Đã phân bổ" value={String(dash?.quota_allocated ?? 0)} />
-          <Tile label="Đã nộp (sử dụng)" value={String(dash?.quota_submitted ?? 0)} />
-        </div>
-      </Section>
-
-      <Section title="Tài chính tổng hợp">
-        {fin.isPending ? (
-          <Loading />
-        ) : fin.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(fin.error)}
-          </p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Tile label="Thực thu" value={fmtMoney(f?.total_in)} />
-            <Tile label="Thực chi" value={fmtMoney(f?.total_out)} />
-            <Tile label="Phải thu hồ sơ" value={fmtMoney(f?.submission_expected)} sub={`Đã thu ${fmtMoney(f?.submission_paid)}`} />
-            <Tile
-              label="Hóa đơn chờ duyệt"
-              value={fmtMoney(f?.invoice_pending)}
-              sub={`GĐ ${fmtMoney(f?.invoice_pending_director)} · CSH ${fmtMoney(f?.invoice_pending_owner)}`}
-            />
-          </div>
-        )}
-        {(canFinDetail || canDebtView) && (
-          <div className="flex flex-wrap gap-2 text-sm">
-            {canFinDetail && (
-              <Button asChild variant="outline">
-                <Link to="/admin/transactions">Sổ thu chi</Link>
-              </Button>
-            )}
-            {canDebtView && (
-              <Button asChild variant="outline">
-                <Link to="/admin/reconcile">Đối soát & công nợ</Link>
-              </Button>
-            )}
-            {canReportDl && (
-              <Button asChild variant="outline">
-                <Link to="/admin/submissions">Xuất phiếu nộp / báo cáo</Link>
-              </Button>
-            )}
-          </div>
-        )}
-        {!canFinDetail && !canDebtView && !canReportDl && (
-          <p className="text-xs text-muted-foreground">
-            Chưa được cấp quyền mở rộng xem chi tiết tài chính — chỉ hiển thị số tổng hợp.
-          </p>
-        )}
-      </Section>
-
-      <Section title="Chất lượng đào tạo">
-        {quality.isPending ? (
-          <Loading />
-        ) : quality.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(quality.error)}
-          </p>
-        ) : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Tile
-                label="Đạt lần đầu"
-                value={fmtPct(q?.attempts?.first_attempt_pass_rate)}
-                sub={`${q?.attempts?.first_attempt_pass ?? 0}/${q?.attempts?.first_attempt_denom ?? 0} lượt đầu`}
-              />
-              <Tile
-                label="Chỉ tiêu đạt"
-                value={
-                  q?.targets?.first_attempt_pass_target == null
-                    ? 'Chưa cấu hình'
-                    : fmtPct(q.targets.first_attempt_pass_target)
-                }
-                sub="quality.targets — chờ xác nhận ngưỡng vận hành"
-              />
-              <Tile
-                label="Hài lòng TB"
-                value={q?.satisfaction?.avg_score == null ? '—' : `${q.satisfaction.avg_score.toFixed(2)}/5`}
-                sub={`${q?.satisfaction?.responded ?? 0}/${q?.satisfaction?.surveyed ?? 0} phản hồi`}
-              />
-              <Tile
-                label="GV dưới chỉ tiêu"
-                value={q?.targets_configured ? String(belowTarget.length) : '—'}
-                sub={q?.targets_configured ? undefined : 'Chưa cấu hình chỉ tiêu — không xếp GV'}
-              />
-            </div>
-            {q?.targets_configured && belowTarget.length > 0 && (
-              <SimpleTable
-                rowKey={(r: { instructor_id?: string }) => r.instructor_id ?? ''}
-                rows={belowTarget}
-                cols={
-                  [
-                    { h: 'Giáo viên', c: (r: { instructor_name?: string }) => r.instructor_name },
-                    {
-                      h: 'Đạt lần đầu',
-                      c: (r: { first_attempt_pass_rate?: number | null; first_attempt_pass?: number; first_attempt_denom?: number }) =>
-                        `${fmtPct(r.first_attempt_pass_rate)} (${r.first_attempt_pass ?? 0}/${r.first_attempt_denom ?? 0})`,
-                    },
-                  ] as never
-                }
-              />
-            )}
-          </>
-        )}
-      </Section>
-
-      <Section title="Cảnh báo">
-        {alerts.isPending ? (
-          <Loading />
-        ) : alerts.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(alerts.error)}
-          </p>
-        ) : alertsList.length === 0 ? (
-          <EmptyState title="Không có cảnh báo" />
-        ) : (
-          <ul className="space-y-1.5">
-            {alertsList.map((a, i) => (
-              <li key={i} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
-                <span>{fmtInlineMoney(a.message ?? a.type)}</span>
-                <StatusBadge
-                  label={a.severity === 'warning' ? 'Cần xử lý' : 'Thông tin'}
-                  tone={a.severity === 'warning' ? 'warn' : 'muted'}
-                />
-              </li>
+        <Field label="Năm" className="w-32">
+          <Select
+            aria-label="Lọc theo năm"
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+          >
+            {Array.from({ length: 5 }, (_, i) => thisYear - i).map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
             ))}
-          </ul>
-        )}
-      </Section>
+          </Select>
+        </Field>
+      </header>
 
-      {canApproveLarge && (
-        <Section title="Hóa đơn cần Chủ sở hữu duyệt">
-          {pendingOwner.isPending ? (
-            <Loading />
-          ) : ownerQueue.length === 0 ? (
-            <EmptyState title="Không có hóa đơn chờ duyệt" />
-          ) : (
-            <SimpleTable
-              rowKey={(r: InvoiceView) => r.id ?? ''}
-              rows={ownerQueue}
-              cols={
-                [
-                  { h: 'Mã', c: (r: InvoiceView) => r.id?.slice(0, 8) },
-                  { h: 'Đối tượng', c: (r: InvoiceView) => r.investor_name ?? r.paid_by ?? '—' },
-                  { h: 'Số tiền', c: (r: InvoiceView) => fmtMoney(r.amount) },
-                  {
-                    h: 'Thao tác',
-                    c: (r: InvoiceView) => (
-                      <div className="flex gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={approve.isPending}
-                          onClick={() =>
-                            approve.mutate(
-                              { id: r.id! },
-                              {
-                                onSuccess: () => {
-                                  toast.success('Đã duyệt hóa đơn');
-                                  invalidateInvoices();
-                                },
-                                onError: (e) => toast.error(getErrorMessage(e)),
-                              },
-                            )
-                          }
-                        >
-                          Duyệt
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => setRejecting(r)}>
-                          Từ chối
-                        </Button>
-                      </div>
-                    ),
-                  },
-                ] as never
-              }
-            />
-          )}
-        </Section>
+      <Tabs
+        label="Phân hệ chủ sở hữu"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'overview', label: `Tổng quan & Lưu lượng${alertsList.length ? ` (${alertsList.length} cảnh báo)` : ''}` },
+          { value: 'finance', label: `Tài chính & Phê duyệt${canApproveLarge && ownerQueue.length ? ` (${ownerQueue.length})` : ''}` },
+          { value: 'quality', label: 'Chất lượng đào tạo' },
+        ]}
+      />
+
+      {tab === 'overview' && (
+        <>
+          <Section title="Hoạt động đào tạo & sát hạch">
+            {me.isPending ? (
+              <Loading />
+            ) : me.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {getErrorMessage(me.error)}
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Tile label="HV đang học (bước 1–5)" value={String(dash?.students_in_training ?? 0)} />
+                <Tile
+                  label="HV chờ sát hạch (bước 6–7)"
+                  value={String(dash?.students_await_exam ?? 0)}
+                />
+                <Tile label="HV đang thi lại (bước 8)" value={String(dash?.students_retaking ?? 0)} />
+                <Tile
+                  label={`Tỷ lệ đạt kỳ gần nhất${sess?.session_code ? ` — ${sess.session_code}` : ''}`}
+                  value={sess ? fmtPctRaw(sess.pass_rate) : '—'}
+                  sub={
+                    sess
+                      ? `${fmtDate(sess.exam_date)} · ${sess.pass ?? 0}/${(sess.pass ?? 0) + (sess.fail ?? 0)} đạt`
+                      : 'Chưa có kỳ SH có kết quả'
+                  }
+                />
+              </div>
+            )}
+          </Section>
+
+          <Section title="Lưu lượng">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Tile
+                label="Lưu lượng được phép"
+                value={dash?.quota_allowed == null ? '—' : String(dash.quota_allowed)}
+                sub={dash?.quota_allowed == null ? 'quota.config.dept_max_quota chưa cấu hình' : undefined}
+              />
+              <Tile label="Đã phân bổ" value={String(dash?.quota_allocated ?? 0)} />
+              <Tile label="Đã nộp (sử dụng)" value={String(dash?.quota_submitted ?? 0)} />
+            </div>
+          </Section>
+
+          <Section title="Cảnh báo">
+            {alerts.isPending ? (
+              <Loading />
+            ) : alerts.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {getErrorMessage(alerts.error)}
+              </p>
+            ) : alertsList.length === 0 ? (
+              <EmptyState title="Không có cảnh báo" />
+            ) : (
+              <ul className="space-y-1.5">
+                {alertsList.map((a, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 rounded-md border bg-card px-3 py-2 text-sm">
+                    <span>{fmtInlineMoney(a.message ?? a.type)}</span>
+                    <StatusBadge
+                      label={a.severity === 'warning' ? 'Cần xử lý' : 'Thông tin'}
+                      tone={a.severity === 'warning' ? 'warn' : 'muted'}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </>
       )}
 
-      {hasSalaryView && (
-        <Section title="Lương & bảo hiểm">
-          <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-            Quyền <code>owner:salary_view</code> đã được cấp nhưng module
-            lương/bảo hiểm/ngân sách chưa triển khai — chờ xác nhận phạm vi
-            nghiệp vụ (không hiển thị dữ liệu giả).
-          </p>
+      {tab === 'finance' && (
+        <>
+          <Section title="Tài chính tổng hợp">
+            {fin.isPending ? (
+              <Loading />
+            ) : fin.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {getErrorMessage(fin.error)}
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Tile label="Thực thu" value={fmtMoney(f?.total_in)} />
+                <Tile label="Thực chi" value={fmtMoney(f?.total_out)} />
+                <Tile label="Phải thu hồ sơ" value={fmtMoney(f?.submission_expected)} sub={`Đã thu ${fmtMoney(f?.submission_paid)}`} />
+                <Tile
+                  label="Hóa đơn chờ duyệt"
+                  value={fmtMoney(f?.invoice_pending)}
+                  sub={`GĐ ${fmtMoney(f?.invoice_pending_director)} · CSH ${fmtMoney(f?.invoice_pending_owner)}`}
+                />
+              </div>
+            )}
+            {(canFinDetail || canDebtView || canReportDl) && (
+              <div className="flex flex-wrap gap-2 pt-1 text-sm">
+                {canFinDetail && (
+                  <Button asChild variant="outline">
+                    <Link to="/admin/transactions">Sổ thu chi</Link>
+                  </Button>
+                )}
+                {canDebtView && (
+                  <Button asChild variant="outline">
+                    <Link to="/admin/reconcile">Đối soát & công nợ</Link>
+                  </Button>
+                )}
+                {canReportDl && (
+                  <Button asChild variant="outline">
+                    <Link to="/admin/submissions">Xuất phiếu nộp / báo cáo</Link>
+                  </Button>
+                )}
+              </div>
+            )}
+            {!canFinDetail && !canDebtView && !canReportDl && (
+              <p className="text-xs text-muted-foreground">
+                Chưa được cấp quyền mở rộng xem chi tiết tài chính — chỉ hiển thị số tổng hợp.
+              </p>
+            )}
+          </Section>
+
+          {canApproveLarge && (
+            <Section title="Hóa đơn cần Chủ sở hữu duyệt">
+              {pendingOwner.isPending ? (
+                <Loading />
+              ) : ownerQueue.length === 0 ? (
+                <EmptyState title="Không có hóa đơn chờ duyệt" />
+              ) : (
+                <SimpleTable
+                  rowKey={(r: InvoiceView) => r.id ?? ''}
+                  rows={ownerQueue}
+                  cols={
+                    [
+                      { h: 'Mã', c: (r: InvoiceView) => r.id?.slice(0, 8) },
+                      { h: 'Đối tượng', c: (r: InvoiceView) => r.investor_name ?? r.paid_by ?? '—' },
+                      { h: 'Số tiền', c: (r: InvoiceView) => fmtMoney(r.amount) },
+                      {
+                        h: 'Thao tác',
+                        c: (r: InvoiceView) => (
+                          <div className="flex gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={approve.isPending}
+                              onClick={() =>
+                                approve.mutate(
+                                  { id: r.id! },
+                                  {
+                                    onSuccess: () => {
+                                      toast.success('Đã duyệt hóa đơn');
+                                      invalidateInvoices();
+                                    },
+                                    onError: (e) => toast.error(getErrorMessage(e)),
+                                  },
+                                )
+                              }
+                            >
+                              Duyệt
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => setRejecting(r)}>
+                              Từ chối
+                            </Button>
+                          </div>
+                        ),
+                      },
+                    ] as never
+                  }
+                />
+              )}
+            </Section>
+          )}
+
+          {hasSalaryView && (
+            <Section title="Lương & bảo hiểm">
+              <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                Quyền <code>owner:salary_view</code> đã được cấp — xem chi tiết tại phân hệ Lương & Bảo hiểm.
+              </p>
+            </Section>
+          )}
+        </>
+      )}
+
+      {tab === 'quality' && (
+        <Section title="Chất lượng đào tạo">
+          {quality.isPending ? (
+            <Loading />
+          ) : quality.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {getErrorMessage(quality.error)}
+            </p>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Tile
+                  label="Đạt lần đầu"
+                  value={fmtPct(q?.attempts?.first_attempt_pass_rate)}
+                  sub={`${q?.attempts?.first_attempt_pass ?? 0}/${q?.attempts?.first_attempt_denom ?? 0} lượt đầu`}
+                />
+                <Tile
+                  label="Chỉ tiêu đạt"
+                  value={
+                    q?.targets?.first_attempt_pass_target == null
+                      ? 'Chưa cấu hình'
+                      : fmtPct(q.targets.first_attempt_pass_target)
+                  }
+                  sub="quality.targets — chờ xác nhận ngưỡng vận hành"
+                />
+                <Tile
+                  label="Hài lòng TB"
+                  value={q?.satisfaction?.avg_score == null ? '—' : `${q.satisfaction.avg_score.toFixed(2)}/5`}
+                  sub={`${q?.satisfaction?.responded ?? 0}/${q?.satisfaction?.surveyed ?? 0} phản hồi`}
+                />
+                <Tile
+                  label="GV dưới chỉ tiêu"
+                  value={q?.targets_configured ? String(belowTarget.length) : '—'}
+                  sub={q?.targets_configured ? undefined : 'Chưa cấu hình chỉ tiêu — không xếp GV'}
+                />
+              </div>
+              {q?.targets_configured && belowTarget.length > 0 && (
+                <SimpleTable
+                  rowKey={(r: { instructor_id?: string }) => r.instructor_id ?? ''}
+                  rows={belowTarget}
+                  cols={
+                    [
+                      { h: 'Giáo viên', c: (r: { instructor_name?: string }) => r.instructor_name },
+                      {
+                        h: 'Đạt lần đầu',
+                        c: (r: { first_attempt_pass_rate?: number | null; first_attempt_pass?: number; first_attempt_denom?: number }) =>
+                          `${fmtPct(r.first_attempt_pass_rate)} (${r.first_attempt_pass ?? 0}/${r.first_attempt_denom ?? 0})`,
+                      },
+                    ] as never
+                  }
+                />
+              )}
+            </>
+          )}
         </Section>
       )}
 
@@ -606,6 +631,7 @@ export function MyGroupPage() {
   const dash = me.data?.data as InvestorDashboard | undefined;
   const o = overview.data?.data;
   const alerts = useMemo(() => vehicleAlerts(vehicles.data?.data ?? []), [vehicles.data]);
+  const [tab, setTab] = useState<'overview' | 'submissions' | 'students' | 'resources'>('overview');
 
   if (!invId) {
     return <EmptyState title="Tài khoản chưa liên kết nhà đầu tư" />;
@@ -641,108 +667,145 @@ export function MyGroupPage() {
           value={fmtMoney(dash?.submissions_outstanding)}
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Lưu lượng các khoá">
-          <SimpleTable
-            rowKey={(r: { course_id?: string }) => r.course_id ?? ''}
-            rows={dash?.quota ?? []}
-            cols={
-              [
-                { h: 'Khóa', c: (r: { course_code?: string }) => r.course_code },
-                {
-                  h: 'Được nộp',
-                  c: (r: { allocated_slots?: number }) => r.allocated_slots ?? 0,
-                },
-                { h: 'Đã nộp', c: (r: { submitted_slots?: number }) => r.submitted_slots ?? 0 },
-                {
-                  h: 'Còn lại',
-                  c: (r: { allocated_slots?: number; submitted_slots?: number }) =>
-                    Math.max(0, (r.allocated_slots ?? 0) - (r.submitted_slots ?? 0)),
-                },
-                { h: 'Phần lẻ chuyển khóa sau', c: (r: { course_id?: string }) => <QuotaRemainderCell courseId={r.course_id} /> },
-              ] as never
-            }
-          />
-        </Section>
 
-        <PortalCard title="Cảnh báo">
-          <div className="grid grid-cols-2 gap-3">
-            <Tile label="Xe sắp hết hạn" value={String(o?.alerts_expiring_vehicles ?? '—')} />
-            <Tile
-              label="Chứng chỉ GV sắp hết hạn"
-              value={String(o?.alerts_expiring_certs ?? '—')}
-            />
+      <Tabs
+        label="Phân hệ nhóm nhà đầu tư"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'overview', label: 'Lưu lượng & Sát hạch' },
+          { value: 'submissions', label: `Phiếu nộp hồ sơ${dash?.submissions != null ? ` (${dash.submissions})` : ''}` },
+          { value: 'students', label: `Học viên của nhóm${dash?.students != null ? ` (${dash.students})` : ''}` },
+          { value: 'resources', label: 'Xe & Giáo viên' },
+        ]}
+      />
+
+      {tab === 'overview' && (
+        <>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Section title="Lưu lượng các khoá">
+              <SimpleTable
+                rowKey={(r: { course_id?: string }) => r.course_id ?? ''}
+                rows={dash?.quota ?? []}
+                cols={
+                  [
+                    { h: 'Khóa', c: (r: { course_code?: string }) => r.course_code },
+                    {
+                      h: 'Được nộp',
+                      c: (r: { allocated_slots?: number }) => r.allocated_slots ?? 0,
+                    },
+                    { h: 'Đã nộp', c: (r: { submitted_slots?: number }) => r.submitted_slots ?? 0 },
+                    {
+                      h: 'Còn lại',
+                      c: (r: { allocated_slots?: number; submitted_slots?: number }) =>
+                        Math.max(0, (r.allocated_slots ?? 0) - (r.submitted_slots ?? 0)),
+                    },
+                    { h: 'Phần lẻ chuyển khóa sau', c: (r: { course_id?: string }) => <QuotaRemainderCell courseId={r.course_id} /> },
+                  ] as never
+                }
+              />
+            </Section>
+
+            <PortalCard title="Cảnh báo">
+              <div className="grid grid-cols-2 gap-3">
+                <Tile label="Xe sắp hết hạn" value={String(o?.alerts_expiring_vehicles ?? '—')} />
+                <Tile
+                  label="Chứng chỉ GV sắp hết hạn"
+                  value={String(o?.alerts_expiring_certs ?? '—')}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Chi tiết cảnh báo hồ sơ của nhóm cần API được phân quyền.
+              </p>
+            </PortalCard>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Chi tiết cảnh báo hồ sơ của nhóm cần API được phân quyền.
+          {alerts.length > 0 && (
+            <Section title="Cảnh báo xe">
+              <ul className="space-y-2">
+                {alerts.map((a, i) => (
+                  <li key={i} role="alert" className="rounded border bg-card p-2.5 text-sm">
+                    Xe {a.plate} — {a.kind} {a.detail}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          <Section title="Học viên thuộc nhóm ở kỳ sát hạch gần nhất">
+            <MyGroupLatestExam />
+          </Section>
+        </>
+      )}
+
+      {tab === 'submissions' && (
+        <Section title="Phiếu nộp hồ sơ">
+          <p className="text-sm text-muted-foreground">
+            Số phiếu {dash?.submissions ?? '—'} · Còn phải thu{' '}
+            {fmtMoney(dash?.submissions_outstanding)}
           </p>
-        </PortalCard>
-      </div>
-      {alerts.length > 0 && <Section title="Cảnh báo xe"><ul className="space-y-2">{alerts.map((a,i) => <li key={i} role="alert" className="rounded border p-2 text-sm">Xe {a.plate} — {a.kind} {a.detail}</li>)}</ul></Section>}
-      <Section title="Phiếu nộp hồ sơ">
-        <p className="text-sm text-muted-foreground">
-          Số phiếu {dash?.submissions ?? '—'} · Còn phải thu{' '}
-          {fmtMoney(dash?.submissions_outstanding)}
-        </p>
-        <ScopedSubmissions key={invId} investorId={invId} quota={dash?.quota ?? []} />
-      </Section>
-      <Section title="Học viên của nhóm">
-        <p className="text-sm text-muted-foreground">
-          Học viên {dash?.students ?? '—'} · Ghi danh {dash?.enrollments ?? '—'}
-        </p>
-        <ScopedStudents key={invId} scope={{ role: 'INVESTOR', entityId: invId }} />
-      </Section>
-      <Section title="Xe thuộc nhóm">
-        <SimpleTable
-          rowKey={(v: { id?: string }) => v.id ?? ''}
-          rows={vehicles.data?.data ?? []}
-          cols={
-            [
-              { h: 'Biển số', c: (v: { plate_number?: string }) => v.plate_number },
-              { h: 'Hạng', c: (v: { license_class?: string }) => v.license_class },
-              {
-                h: 'Hạn giấy phép',
-                c: (v: { permit_expires_at?: string }) => fmtDate(v.permit_expires_at),
-              },
-              {
-                h: 'Hạn đăng kiểm',
-                c: (v: { inspection_expires_at?: string }) => fmtDate(v.inspection_expires_at),
-              },
-              {
-                h: 'Hạn hợp đồng',
-                c: (v: { rental_expires_at?: string }) => fmtDate(v.rental_expires_at),
-              },
-              {
-                h: 'Hạn bảo hiểm',
-                c: (v: { insurance_expires_at?: string }) => fmtDate(v.insurance_expires_at),
-              },
-              { h: 'Trạng thái', c: (v: { status?: string }) => v.status },
-            ] as never
-          }
-        />
-      </Section>
+          <ScopedSubmissions key={invId} investorId={invId} quota={dash?.quota ?? []} />
+        </Section>
+      )}
 
-      <Section title="Giáo viên thuộc nhóm">
-        <SimpleTable
-          rowKey={(i: { id?: string }) => i.id ?? ''}
-          rows={instructors.data?.data ?? []}
-          cols={
-            [
-              { h: 'Mã', c: (i: { code?: string }) => i.code },
-              { h: 'Họ tên', c: (i: { full_name?: string }) => i.full_name },
-              {
-                h: 'Hạn chứng chỉ',
-                c: (i: { cert_expires_at?: string }) => fmtDate(i.cert_expires_at),
-              },
-              { h: 'Trạng thái', c: (i: { status?: string }) => i.status },
-            ] as never
-          }
-        />
-      </Section>
+      {tab === 'students' && (
+        <Section title="Học viên của nhóm">
+          <p className="text-sm text-muted-foreground">
+            Học viên {dash?.students ?? '—'} · Ghi danh {dash?.enrollments ?? '—'}
+          </p>
+          <ScopedStudents key={invId} scope={{ role: 'INVESTOR', entityId: invId }} />
+        </Section>
+      )}
 
-      <Section title="Học viên thuộc nhóm ở kỳ sát hạch gần nhất">
-        <MyGroupLatestExam />
-      </Section>
+      {tab === 'resources' && (
+        <div className="space-y-5">
+          <Section title="Xe thuộc nhóm">
+            <SimpleTable
+              rowKey={(v: { id?: string }) => v.id ?? ''}
+              rows={vehicles.data?.data ?? []}
+              cols={
+                [
+                  { h: 'Biển số', c: (v: { plate_number?: string }) => v.plate_number },
+                  { h: 'Hạng', c: (v: { license_class?: string }) => v.license_class },
+                  {
+                    h: 'Hạn giấy phép',
+                    c: (v: { permit_expires_at?: string }) => fmtDate(v.permit_expires_at),
+                  },
+                  {
+                    h: 'Hạn đăng kiểm',
+                    c: (v: { inspection_expires_at?: string }) => fmtDate(v.inspection_expires_at),
+                  },
+                  {
+                    h: 'Hạn hợp đồng',
+                    c: (v: { rental_expires_at?: string }) => fmtDate(v.rental_expires_at),
+                  },
+                  {
+                    h: 'Hạn bảo hiểm',
+                    c: (v: { insurance_expires_at?: string }) => fmtDate(v.insurance_expires_at),
+                  },
+                  { h: 'Trạng thái', c: (v: { status?: string }) => v.status },
+                ] as never
+              }
+            />
+          </Section>
+
+          <Section title="Giáo viên thuộc nhóm">
+            <SimpleTable
+              rowKey={(i: { id?: string }) => i.id ?? ''}
+              rows={instructors.data?.data ?? []}
+              cols={
+                [
+                  { h: 'Mã', c: (i: { code?: string }) => i.code },
+                  { h: 'Họ tên', c: (i: { full_name?: string }) => i.full_name },
+                  {
+                    h: 'Hạn chứng chỉ',
+                    c: (i: { cert_expires_at?: string }) => fmtDate(i.cert_expires_at),
+                  },
+                  { h: 'Trạng thái', c: (i: { status?: string }) => i.status },
+                ] as never
+              }
+            />
+          </Section>
+        </div>
+      )}
 
 
       {!!overview.isError && (
@@ -1237,6 +1300,7 @@ export function MyTeachingPage() {
         : null;
 
   const [batchPrinting, setBatchPrinting] = useState(false);
+  const [tab, setTab] = useState<'progress' | 'schedule' | 'students' | 'yard' | 'docs'>('progress');
   const printAllCards = async () => {
     const list = enrollments.data?.data ?? [];
     if (!list.length || batchPrinting) return;
@@ -1270,107 +1334,135 @@ export function MyTeachingPage() {
 
   return (
     <PhonePortal>
-      <PortalBanner title={user?.full_name ?? user?.username ?? 'Giáo viên'} subtitle="Hôm nay" />
-      <PortalCard title="Xe tập lái và kỳ sát hạch">
-        <p className="text-sm text-muted-foreground">
-          Thông tin xe, giấy phép và danh sách dự sát hạch của học viên cần API scoped dành cho giáo
-          viên.
+      <PortalBanner title={user?.full_name ?? user?.username ?? 'Giáo viên'} subtitle="Cổng điều hành giảng dạy" />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile label="HV được phân công" value={String(dash?.assigned_students ?? 0)} />
+        <Tile label="Buổi dạy 7 ngày tới" value={String(dash?.upcoming_sessions_7d ?? 0)} />
+        <Tile
+          label="Xe được phân công"
+          value={v?.plate_number ?? '—'}
+          sub={
+            v
+              ? `Hạn GP tập lái ${fmtDate(v.permit_expires_at)}${vehicleWarning ? ` · ${vehicleWarning}` : ''}`
+              : 'Chưa phân công xe'
+          }
+        />
+        <Tile
+          label="Kỳ sát hạch sắp tới"
+          value={exam ? fmtDate(exam.exam_date) : '—'}
+          sub={exam ? `${exam.code ?? exam.name ?? ''}${exam.location ? ` · ${exam.location}` : ''}` : 'Chưa có lịch'}
+        />
+      </div>
+
+      {vehicleWarning && (
+        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">
+          Xe {v?.plate_number}: {vehicleWarning} — báo quản lý trước khi dạy đường trường.
         </p>
-      </PortalCard>
-      <Section title="Công việc của tôi">
-        <div className="grid gap-3 grid-cols-2">
-          <Tile label="HV được phân công" value={String(dash?.assigned_students ?? 0)} />
-          <Tile label="Buổi dạy 7 ngày tới" value={String(dash?.upcoming_sessions_7d ?? 0)} />
-          <Tile
-            label="Xe được phân công"
-            value={v?.plate_number ?? '—'}
-            sub={
-              v
-                ? `Hạn GP tập lái ${fmtDate(v.permit_expires_at)}${vehicleWarning ? ` · ${vehicleWarning}` : ''}`
-                : 'Chưa phân công xe'
-            }
-          />
-          <Tile
-            label="Kỳ sát hạch sắp tới"
-            value={exam ? fmtDate(exam.exam_date) : '—'}
-            sub={exam ? `${exam.code ?? exam.name ?? ''}${exam.location ? ` · ${exam.location}` : ''}` : 'Chưa có lịch'}
-          />
+      )}
+
+      <Tabs
+        label="Phân hệ giảng dạy"
+        value={tab}
+        onChange={setTab}
+        items={[
+          {
+            value: 'progress',
+            label: `Tiến độ & Thẻ HV${(enrollments.data?.data ?? []).length ? ` (${(enrollments.data?.data ?? []).length})` : ''}`,
+          },
+          {
+            value: 'schedule',
+            label: `Lịch dạy sắp tới${(schedules.data?.data ?? []).length ? ` (${(schedules.data?.data ?? []).length})` : ''}`,
+          },
+          { value: 'students', label: 'Danh sách học viên' },
+          { value: 'yard', label: 'Giờ tập sân' },
+          { value: 'docs', label: 'Tài liệu đào tạo' },
+        ]}
+      />
+
+      {tab === 'progress' && (
+        <Section title="Học viên phụ trách">
+          {(enrollments.data?.data ?? []).length > 0 && (
+            <div className="flex justify-end">
+              <Can permission="exam:read">
+                <Button
+                  variant="outline"
+                  disabled={batchPrinting}
+                  onClick={() => void printAllCards()}
+                >
+                  <Printer className="h-4 w-4" />
+                  {batchPrinting
+                    ? 'Đang tạo bộ thẻ…'
+                    : `In thẻ hàng loạt (${(enrollments.data?.data ?? []).length} HV)`}
+                </Button>
+              </Can>
+            </div>
+          )}
+          {enrollments.isPending ? (
+            <Loading />
+          ) : enrollments.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {getErrorMessage(enrollments.error)}
+            </p>
+          ) : (enrollments.data?.data ?? []).length === 0 ? (
+            <EmptyState title="Chưa có học viên phụ trách" />
+          ) : (
+            <div className="space-y-2">
+              {(enrollments.data?.data ?? []).map((e) => (
+                <TeacherStudentRow
+                  key={e.id}
+                  e={e}
+                  studentName={studentName.get(e.student_id ?? '') ?? '—'}
+                  courseLabel={e.course_id?.slice(0, 8) ?? '—'}
+                />
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
+
+      {tab === 'schedule' && (
+        <div className="space-y-4">
+          <Section title="Lịch dạy sắp tới">
+            {schedules.isPending ? (
+              <Loading />
+            ) : schedules.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {getErrorMessage(schedules.error)}
+              </p>
+            ) : (
+              <ScheduleRows items={schedules.data?.data ?? []} />
+            )}
+          </Section>
+          <PortalCard title="Xe tập lái và kỳ sát hạch">
+            <p className="text-sm text-muted-foreground">
+              Thông tin xe, giấy phép và danh sách dự sát hạch của học viên được đồng bộ theo phạm vi phân công của giáo viên.
+            </p>
+          </PortalCard>
         </div>
-        {vehicleWarning && (
-          <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
-            Xe {v?.plate_number}: {vehicleWarning} — báo quản lý trước khi dạy đường trường.
-          </p>
-        )}
-      </Section>
+      )}
 
-      <Section title="Học viên phụ trách">
-        {(enrollments.data?.data ?? []).length > 0 && (
-          <div className="flex justify-end">
-            <Can permission="exam:read">
-              <Button
-                variant="outline"
-                disabled={batchPrinting}
-                onClick={() => void printAllCards()}
-              >
-                <Printer className="h-4 w-4" />
-                {batchPrinting
-                  ? 'Đang tạo bộ thẻ…'
-                  : `In thẻ hàng loạt (${(enrollments.data?.data ?? []).length} HV)`}
-              </Button>
-            </Can>
-          </div>
-        )}
-        {enrollments.isPending ? (
-          <Loading />
-        ) : enrollments.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(enrollments.error)}
-          </p>
-        ) : (enrollments.data?.data ?? []).length === 0 ? (
-          <EmptyState title="Chưa có học viên phụ trách" />
-        ) : (
-          <div className="space-y-2">
-            {(enrollments.data?.data ?? []).map((e) => (
-              <TeacherStudentRow
-                key={e.id}
-                e={e}
-                studentName={studentName.get(e.student_id ?? '') ?? '—'}
-                courseLabel={e.course_id?.slice(0, 8) ?? '—'}
-              />
-            ))}
-          </div>
-        )}
-      </Section>
+      {tab === 'students' && (
+        <Section title="Học viên được phân công">
+          <ScopedStudents key={instructorId} scope={{ role: 'TEACHER', entityId: instructorId }} />
+        </Section>
+      )}
 
-      <Section title="Lịch dạy sắp tới">
-        {schedules.isPending ? (
-          <Loading />
-        ) : schedules.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(schedules.error)}
-          </p>
-        ) : (
-          <ScheduleRows items={schedules.data?.data ?? []} />
-        )}
-      </Section>
+      {tab === 'yard' && <TeacherYardSection />}
 
-      <Section title="Học viên được phân công">
-        <ScopedStudents key={instructorId} scope={{ role: 'TEACHER', entityId: instructorId }} />
-      </Section>
-
-      <TeacherYardSection />
-
-      <Section title="Tài liệu đào tạo">
-        {docs.isPending ? (
-          <Loading />
-        ) : docs.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(docs.error)}
-          </p>
-        ) : (
-          <DocRows docs={docs.data?.data ?? []} />
-        )}
-      </Section>
+      {tab === 'docs' && (
+        <Section title="Tài liệu đào tạo">
+          {docs.isPending ? (
+            <Loading />
+          ) : docs.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {getErrorMessage(docs.error)}
+            </p>
+          ) : (
+            <DocRows docs={docs.data?.data ?? []} />
+          )}
+        </Section>
+      )}
     </PhonePortal>
   );
 }
@@ -1569,79 +1661,15 @@ function EnrollmentCard({
       `Bằng lái đã được cấp số ${gplxInfo.license_no ?? ''} — liên hệ Trung tâm để nhận bằng.`,
     );
   }
+  const [cardTab, setCardTab] = useState<'progress' | 'timeline' | 'exams'>('progress');
   return (
-    <article className="space-y-3 rounded-lg border bg-card p-4">
+    <article className="space-y-4 rounded-lg border bg-card p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">
           {courseName ?? `Khoá học #${e.course_id?.slice(0, 8) ?? '—'}`}
         </h3>
         <StatusBadge label={`Bước ${e.workflow_step ?? '—'}/9`} tone="muted" />
       </header>
-      <h4 className="font-medium">Bạn đang ở bước</h4>
-      <StageTimeline step={e.workflow_step} />
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Tiến độ đào tạo chính thức</p>
-        {progress.isPending ? (
-          <Loading />
-        ) : progress.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(progress.error)}
-          </p>
-        ) : (
-          <>
-            <div className="space-y-3">
-              {Object.entries(progressView?.domains ?? {}).map(([key, domain]) => {
-                if (domain.state === 'not_applicable') return null;
-                const km = (domain.required_km ?? 0) > 0;
-                const required = km ? domain.required_km : domain.required_hours;
-                const actual = km ? domain.actual_km : domain.actual_hours;
-                const unit = km ? 'km' : 'giờ';
-                const known =
-                  actual != null &&
-                  required != null &&
-                  required > 0 &&
-                  domain.state !== 'config_missing' &&
-                  domain.state !== 'data_missing';
-                return (
-                  <PortalMetric
-                    key={key}
-                    label={domainLabel(key)}
-                    value={known ? actual + ' / ' + required + ' ' + unit : '— / —'}
-                    percent={known ? (actual / required) * 100 : undefined}
-                  />
-                );
-              })}
-              <details className="rounded border p-2">
-                <summary className="cursor-pointer text-sm font-medium">
-                  Chi tiết định mức và trạng thái
-                </summary>
-                <div className="overflow-x-auto">
-                  <DomainsTable domains={progressView?.domains} />
-                </div>
-              </details>
-            </div>
-            {!!progressView?.missing?.length && (
-              <div className="rounded border p-3 text-sm">
-                <p className="font-medium">Nội dung đào tạo còn thiếu</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {progressView.missing.map((domain) => (
-                    <li key={domain}>{domainLabel(domain)}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {!!progressView?.config_missing?.length && (
-              <p className="text-sm text-amber-700">
-                Chưa cấu hình định mức: {progressView.config_missing.map(domainLabel).join(', ')}.
-                Liên hệ trung tâm để kiểm tra.
-              </p>
-            )}
-          </>
-        )}
-        <p className="text-xs text-muted-foreground">
-          Đối chiếu định mức của khóa học; không thay thế kết quả xét tốt nghiệp.
-        </p>
-      </div>
 
       {todos.length > 0 && (
         <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
@@ -1674,107 +1702,198 @@ function EnrollmentCard({
         </div>
       )}
 
-      <div className="grid gap-2 text-sm sm:grid-cols-5">
-        <div>
-          <p className="text-xs text-muted-foreground">Lý thuyết</p>
-          <p className="font-medium tabular-nums">{p?.theory?.hours ?? 0} giờ</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Cabin</p>
-          <p className="font-medium tabular-nums">{p?.cabin?.hours ?? 0} giờ</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">DAT</p>
-          <p className="font-medium tabular-nums">
-            {p?.dat?.km ?? 0} km · {p?.dat?.hours ?? 0} giờ
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">DAT ban đêm</p>
-          <p className="font-medium tabular-nums">{p?.dat?.night_hours ?? 0} giờ</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">DAT số tự động</p>
-          <p className="font-medium tabular-nums">{p?.dat?.auto_hours ?? 0} giờ</p>
-        </div>
-      </div>
+      <Tabs
+        label="Chi tiết khóa học"
+        value={cardTab}
+        onChange={setCardTab}
+        items={[
+          { value: 'progress', label: 'Tiến độ đào tạo' },
+          { value: 'timeline', label: 'Lộ trình 9 bước' },
+          {
+            value: 'exams',
+            label: `Lịch sử thi & Đánh giá${attempts.length ? ` (${attempts.length})` : ''}`,
+          },
+        ]}
+      />
 
-      {missingDocs.length > 0 && (
-        <p role="alert" className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">
-          Giấy tờ còn thiếu: {missingDocs.join(', ')}
-        </p>
+      {cardTab === 'progress' && (
+        <div className="space-y-3">
+          <div className="grid gap-2 rounded-md border bg-muted/20 p-3 text-sm sm:grid-cols-5">
+            <div>
+              <p className="text-xs text-muted-foreground">Lý thuyết</p>
+              <p className="font-medium tabular-nums">{p?.theory?.hours ?? 0} giờ</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Cabin</p>
+              <p className="font-medium tabular-nums">{p?.cabin?.hours ?? 0} giờ</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">DAT</p>
+              <p className="font-medium tabular-nums">
+                {p?.dat?.km ?? 0} km · {p?.dat?.hours ?? 0} giờ
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">DAT ban đêm</p>
+              <p className="font-medium tabular-nums">{p?.dat?.night_hours ?? 0} giờ</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">DAT số tự động</p>
+              <p className="font-medium tabular-nums">{p?.dat?.auto_hours ?? 0} giờ</p>
+            </div>
+          </div>
+
+          {missingDocs.length > 0 && (
+            <p role="alert" className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">
+              Giấy tờ còn thiếu: {missingDocs.join(', ')}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Tiến độ đào tạo chính thức</p>
+            {progress.isPending ? (
+              <Loading />
+            ) : progress.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {getErrorMessage(progress.error)}
+              </p>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  {Object.entries(progressView?.domains ?? {}).map(([key, domain]) => {
+                    if (domain.state === 'not_applicable') return null;
+                    const km = (domain.required_km ?? 0) > 0;
+                    const required = km ? domain.required_km : domain.required_hours;
+                    const actual = km ? domain.actual_km : domain.actual_hours;
+                    const unit = km ? 'km' : 'giờ';
+                    const known =
+                      actual != null &&
+                      required != null &&
+                      required > 0 &&
+                      domain.state !== 'config_missing' &&
+                      domain.state !== 'data_missing';
+                    return (
+                      <PortalMetric
+                        key={key}
+                        label={domainLabel(key)}
+                        value={known ? actual + ' / ' + required + ' ' + unit : '— / —'}
+                        percent={known ? (actual / required) * 100 : undefined}
+                      />
+                    );
+                  })}
+                  <details className="rounded border p-2">
+                    <summary className="cursor-pointer text-sm font-medium">
+                      Chi tiết định mức và trạng thái
+                    </summary>
+                    <div className="overflow-x-auto">
+                      <DomainsTable domains={progressView?.domains} />
+                    </div>
+                  </details>
+                </div>
+                {!!progressView?.missing?.length && (
+                  <div className="rounded border p-3 text-sm">
+                    <p className="font-medium">Nội dung đào tạo còn thiếu</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-5">
+                      {progressView.missing.map((domain) => (
+                        <li key={domain}>{domainLabel(domain)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {!!progressView?.config_missing?.length && (
+                  <p className="text-sm text-amber-700">
+                    Chưa cấu hình định mức: {progressView.config_missing.map(domainLabel).join(', ')}.
+                    Liên hệ trung tâm để kiểm tra.
+                  </p>
+                )}
+              </>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Đối chiếu định mức của khóa học; không thay thế kết quả xét tốt nghiệp.
+            </p>
+          </div>
+        </div>
       )}
 
-      {upcoming && (
-        <div className="rounded-md border border-blue-200 bg-blue-50 p-2 text-sm">
-          <span className="font-medium">Kỳ thi sắp tới</span> — SBD{' '}
-          <b>{upcoming.sbd ?? 'chưa cấp'}</b>
-          {' · '}
-          <UpcomingExamInfo sessionId={upcoming.session_id ?? ''} />
-          {upcoming.exam_parts ? ` · phần thi: ${fmtExamParts(upcoming.exam_parts)}` : ''}
+      {cardTab === 'timeline' && (
+        <div className="space-y-2">
+          <h4 className="text-sm font-medium">Bạn đang ở bước</h4>
+          <StageTimeline step={e.workflow_step} />
         </div>
       )}
 
-      {retained.length > 0 && (
-        <div className="rounded-md border bg-muted/30 p-2 text-xs">
-          <p className="font-medium">Kết quả phần thi được bảo lưu ({defermentMonths} tháng):</p>
-          <p className="mt-0.5 text-muted-foreground">
-            {retained
-              .map((r) => {
-                const exp = addMonthsIso(r.recorded_at, defermentMonths);
-                return `${EXAM_PART_LABELS[r.part ?? ''] ?? r.part} (đạt ${fmtDate(r.recorded_at)}${exp ? ` · hạn bảo lưu ${fmtDate(exp)}` : ''})`;
-              })
-              .join(' · ')}
+      {cardTab === 'exams' && (
+        <div className="space-y-3">
+          {upcoming && (
+            <div className="rounded-md border border-blue-200 bg-blue-50 p-2.5 text-sm">
+              <span className="font-medium">Kỳ thi sắp tới</span> — SBD{' '}
+              <b>{upcoming.sbd ?? 'chưa cấp'}</b>
+              {' · '}
+              <UpcomingExamInfo sessionId={upcoming.session_id ?? ''} />
+              {upcoming.exam_parts ? ` · phần thi: ${fmtExamParts(upcoming.exam_parts)}` : ''}
+            </div>
+          )}
+
+          {retained.length > 0 && (
+            <div className="rounded-md border bg-muted/30 p-2.5 text-xs">
+              <p className="font-medium">Kết quả phần thi được bảo lưu ({defermentMonths} tháng):</p>
+              <p className="mt-0.5 text-muted-foreground">
+                {retained
+                  .map((r) => {
+                    const exp = addMonthsIso(r.recorded_at, defermentMonths);
+                    return `${EXAM_PART_LABELS[r.part ?? ''] ?? r.part} (đạt ${fmtDate(r.recorded_at)}${exp ? ` · hạn bảo lưu ${fmtDate(exp)}` : ''})`;
+                  })
+                  .join(' · ')}
+              </p>
+            </div>
+          )}
+
+          <div className="space-y-1.5 text-sm">
+            <p className="font-medium">Lịch sử sát hạch</p>
+            {history.isPending ? (
+              <Loading />
+            ) : history.isError ? (
+              <p role="alert" className="text-destructive">
+                {getErrorMessage(history.error)}
+              </p>
+            ) : (
+              !attempts.length && <p className="text-muted-foreground">Chưa có lượt thi.</p>
+            )}
+            {attempts.map((a, index) => (
+              <ExamAttemptCard key={a.id ?? index} attempt={a} />
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 border-t pt-3 text-sm">
+            <span>
+              Đánh giá mức độ hài lòng:{' '}
+              <strong>
+                {e.satisfaction_score != null ? `${e.satisfaction_score}/5` : 'chưa đánh giá'}
+              </strong>
+            </span>
+            {(e.workflow_step ?? 0) >= 5 ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setScore(e.satisfaction_score ?? 5);
+                  setScoreOpen(true);
+                }}
+              >
+                {e.satisfaction_score != null ? 'Cập nhật đánh giá' : 'Đánh giá'}
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">Đánh giá khi hoàn thành khóa</span>
+            )}
+            <Button asChild variant="outline">
+              <Link to="/practice">Luyện thi thử</Link>
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Luyện thi trên trang công cộng — kết quả làm đề không cộng vào giờ học lý thuyết chính
+            thức.
           </p>
         </div>
       )}
-
-      <div className="space-y-1 text-sm">
-        <p className="font-medium">Lịch sử sát hạch</p>
-        {history.isPending ? (
-          <Loading />
-        ) : history.isError ? (
-          <p role="alert" className="text-destructive">
-            {getErrorMessage(history.error)}
-          </p>
-        ) : (
-          !attempts.length && <p className="text-muted-foreground">Chưa có lượt thi.</p>
-        )}
-        {attempts.map((a, index) => (
-          <ExamAttemptCard key={a.id ?? index} attempt={a} />
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 border-t pt-3 text-sm">
-        <span>
-          Đánh giá mức độ hài lòng:{' '}
-          <strong>{e.satisfaction_score != null ? `${e.satisfaction_score}/5` : 'chưa đánh giá'}</strong>
-        </span>
-        {/* ORM-061 — [D] §11.3: chỉ đánh giá khi hoàn thành khóa
-            (workflow_step >= 5 xét tốt nghiệp); BE chặn 409. */}
-        {(e.workflow_step ?? 0) >= 5 ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setScore(e.satisfaction_score ?? 5);
-              setScoreOpen(true);
-            }}
-          >
-            {e.satisfaction_score != null ? 'Cập nhật đánh giá' : 'Đánh giá'}
-          </Button>
-        ) : (
-          <span className="text-xs text-muted-foreground">
-            Đánh giá khi hoàn thành khóa
-          </span>
-        )}
-        <Button asChild variant="outline">
-          <Link to="/practice">Luyện thi thử</Link>
-        </Button>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Luyện thi trên trang công cộng — kết quả làm đề không cộng vào giờ học lý thuyết chính
-        thức.
-      </p>
 
       <FormDialog
         open={scoreOpen}
@@ -1850,12 +1969,13 @@ export function MyLearningPage({ showLegacyExtras = false }: { showLegacyExtras?
     for (const c of courses.data?.data ?? []) if (c.id) m.set(c.id, c.code ?? c.name ?? '');
     return m;
   }, [courses.data]);
+  const [tab, setTab] = useState<'courses' | 'schedule' | 'docs' | 'support'>('courses');
 
   return (
     <PhonePortal>
       <PortalBanner title={user?.full_name ?? user?.username ?? 'Học viên'} subtitle="Tiến độ của tôi" />
-{showLegacyExtras && <Section title={`Học viên — ${user?.full_name ?? user?.username ?? ''}`}>
-        <div className="grid grid-cols-2 gap-3">
+      {showLegacyExtras && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Tile label="Khóa đang học" value={String(dash?.enrollments ?? 0)} />
           <Tile
             label="Tiến độ (bước)"
@@ -1869,100 +1989,125 @@ export function MyLearningPage({ showLegacyExtras = false }: { showLegacyExtras?
             sub={`Đã nộp ${fmtMoney(dash?.fee_paid)}`}
           />
         </div>
-      </Section>}
-
-      <Section title="Việc cần làm và cảnh báo">
-        <LearnerAlerts />
-      </Section>
-      <Section title="Khóa học của tôi">
-        {enrollments.isPending ? (
-          <Loading />
-        ) : enrollments.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(enrollments.error)}
-          </p>
-        ) : (enrollments.data?.data ?? []).length ? (
-          <div className="space-y-4">
-            {(enrollments.data?.data ?? []).map((e) => (
-              <EnrollmentCard
-                key={e.id}
-                e={e}
-                courseName={e.course_id ? courseName.get(e.course_id) : undefined}
-                defermentMonths={dash?.deferment_months ?? 12}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState title="Chưa có khóa học" />
-        )}
-      </Section>
-
-      <Section title="Lịch học sắp tới">
-        {schedules.isPending ? (
-          <Loading />
-        ) : schedules.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(schedules.error)}
-          </p>
-        ) : (
-          <ScheduleRows items={schedules.data?.data ?? []} />
-        )}
-      </Section>
-
-      {showLegacyExtras && <>
-      <Section title="Tài liệu khóa học">
-        {docs.isPending ? (
-          <Loading />
-        ) : docs.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(docs.error)}
-          </p>
-        ) : (
-          <DocRows docs={docs.data?.data ?? []} />
-        )}
-      </Section>
-      {docs.data?.data?.some((d) => d.category === 'REGULATION') && (
-        <p className="text-xs text-muted-foreground">
-          <LegalStatusBadge status="UNVERIFIED" /> Văn bản chưa xác nhận chỉ mang tính tham khảo.
-        </p>
       )}
-      </>}
 
-      <Section title="Liên hệ Giáo viên & Trung tâm">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border bg-card p-4 text-sm">
-            <p className="text-xs text-muted-foreground">Giáo viên phụ trách</p>
-            <p className="mt-1 font-semibold">{dash?.instructor_name || 'Đang phân công'}</p>
-            {dash?.instructor_phone ? (
-              <a
-                href={`tel:${dash.instructor_phone}`}
-                className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
-              >
-                Điện thoại / Zalo: {dash.instructor_phone}
-              </a>
-            ) : (
-              <p className="mt-1 text-xs text-muted-foreground">Chưa cập nhật số điện thoại</p>
-            )}
-          </div>
-          <div className="rounded-lg border bg-card p-4 text-sm">
-            <p className="text-xs text-muted-foreground">Trung tâm đào tạo</p>
-            <p className="mt-1 font-semibold">
-              {dash?.center_name || 'Trung tâm Đào tạo & Sát hạch Lái xe'}
+      <Tabs
+        label="Phân hệ học tập"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'courses', label: 'Khóa học & Tiến độ' },
+          {
+            value: 'schedule',
+            label: `Lịch học sắp tới${(schedules.data?.data ?? []).length ? ` (${(schedules.data?.data ?? []).length})` : ''}`,
+          },
+          ...(showLegacyExtras ? [{ value: 'docs' as const, label: 'Tài liệu khóa học' }] : []),
+          { value: 'support', label: 'Cảnh báo & Liên hệ' },
+        ]}
+      />
+
+      {tab === 'courses' && (
+        <Section title="Khóa học của tôi">
+          {enrollments.isPending ? (
+            <Loading />
+          ) : enrollments.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {getErrorMessage(enrollments.error)}
             </p>
-            {dash?.center_phone && (
-              <a
-                href={`tel:${dash.center_phone}`}
-                className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
-              >
-                Hotline hỗ trợ: {dash.center_phone}
-              </a>
+          ) : (enrollments.data?.data ?? []).length ? (
+            <div className="space-y-4">
+              {(enrollments.data?.data ?? []).map((e) => (
+                <EnrollmentCard
+                  key={e.id}
+                  e={e}
+                  courseName={e.course_id ? courseName.get(e.course_id) : undefined}
+                  defermentMonths={dash?.deferment_months ?? 12}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="Chưa có khóa học" />
+          )}
+        </Section>
+      )}
+
+      {tab === 'schedule' && (
+        <Section title="Lịch học sắp tới">
+          {schedules.isPending ? (
+            <Loading />
+          ) : schedules.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {getErrorMessage(schedules.error)}
+            </p>
+          ) : (
+            <ScheduleRows items={schedules.data?.data ?? []} />
+          )}
+        </Section>
+      )}
+
+      {tab === 'docs' && showLegacyExtras && (
+        <>
+          <Section title="Tài liệu khóa học">
+            {docs.isPending ? (
+              <Loading />
+            ) : docs.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {getErrorMessage(docs.error)}
+              </p>
+            ) : (
+              <DocRows docs={docs.data?.data ?? []} />
             )}
-            {dash?.center_address && (
-              <p className="mt-0.5 text-xs text-muted-foreground">{dash.center_address}</p>
-            )}
-          </div>
+          </Section>
+          {docs.data?.data?.some((d) => d.category === 'REGULATION') && (
+            <p className="text-xs text-muted-foreground">
+              <LegalStatusBadge status="UNVERIFIED" /> Văn bản chưa xác nhận chỉ mang tính tham khảo.
+            </p>
+          )}
+        </>
+      )}
+
+      {tab === 'support' && (
+        <div className="space-y-5">
+          <Section title="Việc cần làm và cảnh báo">
+            <LearnerAlerts />
+          </Section>
+          <Section title="Liên hệ Giáo viên & Trung tâm">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border bg-card p-4 text-sm">
+                <p className="text-xs text-muted-foreground">Giáo viên phụ trách</p>
+                <p className="mt-1 font-semibold">{dash?.instructor_name || 'Đang phân công'}</p>
+                {dash?.instructor_phone ? (
+                  <a
+                    href={`tel:${dash.instructor_phone}`}
+                    className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+                  >
+                    Điện thoại / Zalo: {dash.instructor_phone}
+                  </a>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">Chưa cập nhật số điện thoại</p>
+                )}
+              </div>
+              <div className="rounded-lg border bg-card p-4 text-sm">
+                <p className="text-xs text-muted-foreground">Trung tâm đào tạo</p>
+                <p className="mt-1 font-semibold">
+                  {dash?.center_name || 'Trung tâm Đào tạo & Sát hạch Lái xe'}
+                </p>
+                {dash?.center_phone && (
+                  <a
+                    href={`tel:${dash.center_phone}`}
+                    className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+                  >
+                    Hotline hỗ trợ: {dash.center_phone}
+                  </a>
+                )}
+                {dash?.center_address && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">{dash.center_address}</p>
+                )}
+              </div>
+            </div>
+          </Section>
         </div>
-      </Section>
+      )}
     </PhonePortal>
   );
 }
