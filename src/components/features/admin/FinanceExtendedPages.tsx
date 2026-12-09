@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Check, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
@@ -489,6 +490,7 @@ export function PayrollPage() {
   const payMut = usePayPayrollMonth();
 
   const [month, setMonth] = useState(defaultMonth);
+  const [payrollTab, setPayrollTab] = useState<'months' | 'employees'>('months');
   const [empModal, setEmpModal] = useState<StaffEmployee | 'new' | null>(null);
   const [rateOpen, setRateOpen] = useState(false);
   const [empRate, setEmpRate] = useState('21.5');
@@ -647,191 +649,206 @@ export function PayrollPage() {
         </div>
       </div>
 
-      {/* Tổng hợp & ghi chi lương theo tháng */}
-      <div className={panel}>
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">Kỳ lương & bảo hiểm theo tháng</h2>
-            <p className="text-xs text-muted-foreground">
-              Tổng hợp cùng tháng sẽ cập nhật khoản nháp hiện có (không tạo trùng); sau khi Thực
-              chi kỳ lương sẽ được khóa sổ.
-            </p>
-          </div>
-          {canWrite && (
-            <div className="flex flex-wrap items-end gap-2">
-              <Field label="Tháng tính lương">
-                <Input
-                  type="month"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                  className="w-44"
-                />
-              </Field>
-              <Button
-                disabled={genMut.isPending || !month}
-                onClick={() =>
-                  genMut.mutate(
-                    { data: { month } },
-                    {
-                      onSuccess: () => {
-                        toast.success(`Đã tổng hợp lương & bảo hiểm tháng ${month}`);
-                        invalidate();
+      <Tabs
+        label="Quản lý lương & nhân sự"
+        value={payrollTab}
+        onChange={setPayrollTab}
+        items={[
+          {
+            value: 'months',
+            label: `Kỳ lương & bảo hiểm tháng (${(monthsQ.data?.data ?? []).length})`,
+          },
+          { value: 'employees', label: `Danh sách nhân viên (${employees.length})` },
+        ]}
+      />
+
+      {payrollTab === 'months' && (
+        <div className={panel}>
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold">Kỳ lương & bảo hiểm theo tháng</h2>
+              <p className="text-xs text-muted-foreground">
+                Tổng hợp cùng tháng sẽ cập nhật khoản nháp hiện có (không tạo trùng); sau khi Thực
+                chi kỳ lương sẽ được khóa sổ.
+              </p>
+            </div>
+            {canWrite && (
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Tháng tính lương">
+                  <Input
+                    type="month"
+                    value={month}
+                    onChange={(e) => setMonth(e.target.value)}
+                    className="w-44"
+                  />
+                </Field>
+                <Button
+                  disabled={genMut.isPending || !month}
+                  onClick={() =>
+                    genMut.mutate(
+                      { data: { month } },
+                      {
+                        onSuccess: () => {
+                          toast.success(`Đã tổng hợp lương & bảo hiểm tháng ${month}`);
+                          invalidate();
+                        },
+                        onError: (e) => toast.error(getErrorMessage(e)),
                       },
-                      onError: (e) => toast.error(getErrorMessage(e)),
-                    },
-                  )
-                }
-              >
-                {genMut.isPending ? 'Đang tính...' : 'Tổng hợp & ghi sổ tháng'}
-              </Button>
+                    )
+                  }
+                >
+                  {genMut.isPending ? 'Đang tính...' : 'Tổng hợp & ghi sổ tháng'}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {(monthsQ.data?.data ?? []).length === 0 ? (
+            <EmptyState title="Chưa có kỳ lương nào được tổng hợp" />
+          ) : (
+            <div className="ops-data-table">
+              <div className="ops-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Kỳ tháng</th>
+                      <th>Số NV</th>
+                      <th>Quỹ lương</th>
+                      <th>Bảo hiểm TT đóng</th>
+                      <th>Tổng chi</th>
+                      <th>Trạng thái</th>
+                      <th className="text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(monthsQ.data?.data ?? []).map((m) => (
+                      <tr key={m.month}>
+                        <td className="font-semibold">{m.month}</td>
+                        <td>{m.employee_count}</td>
+                        <td className="whitespace-nowrap">{fmtMoney(m.salary_amount)}</td>
+                        <td className="whitespace-nowrap">{fmtMoney(m.insurance_amount)}</td>
+                        <td className="whitespace-nowrap font-semibold">{fmtMoney(m.total_amount)}</td>
+                        <td>
+                          <StatusBadge
+                            label={m.locked ? 'Đã thực chi (Khóa sổ)' : 'Đã tổng hợp — chờ chi'}
+                            tone={m.locked ? 'good' : 'warn'}
+                          />
+                        </td>
+                        <td className="text-right">
+                          {canWrite && !m.locked && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={payMut.isPending}
+                              onClick={() =>
+                                payMut.mutate(
+                                  { month: m.month, data: { payment_method: 'TRANSFER' } },
+                                  {
+                                    onSuccess: () => {
+                                      toast.success(`Đã thực chi và khóa kỳ lương ${m.month}`);
+                                      invalidate();
+                                    },
+                                    onError: (e) => toast.error(getErrorMessage(e)),
+                                  },
+                                )
+                              }
+                            >
+                              Thực chi & Khóa kỳ
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
+      )}
 
-        {(monthsQ.data?.data ?? []).length === 0 ? (
-          <EmptyState title="Chưa có kỳ lương nào được tổng hợp" />
-        ) : (
-          <div className="ops-data-table">
-            <div className="ops-table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Kỳ tháng</th>
-                    <th>Số NV</th>
-                    <th>Quỹ lương</th>
-                    <th>Bảo hiểm TT đóng</th>
-                    <th>Tổng chi</th>
-                    <th>Trạng thái</th>
-                    <th className="text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(monthsQ.data?.data ?? []).map((m) => (
-                    <tr key={m.month}>
-                      <td className="font-semibold">{m.month}</td>
-                      <td>{m.employee_count}</td>
-                      <td className="whitespace-nowrap">{fmtMoney(m.salary_amount)}</td>
-                      <td className="whitespace-nowrap">{fmtMoney(m.insurance_amount)}</td>
-                      <td className="whitespace-nowrap font-semibold">{fmtMoney(m.total_amount)}</td>
-                      <td>
-                        <StatusBadge
-                          label={m.locked ? 'Đã thực chi (Khóa sổ)' : 'Đã tổng hợp — chờ chi'}
-                          tone={m.locked ? 'good' : 'warn'}
-                        />
-                      </td>
-                      <td className="text-right">
-                        {canWrite && !m.locked && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={payMut.isPending}
-                            onClick={() =>
-                              payMut.mutate(
-                                { month: m.month, data: { payment_method: 'TRANSFER' } },
-                                {
-                                  onSuccess: () => {
-                                    toast.success(`Đã thực chi và khóa kỳ lương ${m.month}`);
-                                    invalidate();
-                                  },
-                                  onError: (e) => toast.error(getErrorMessage(e)),
-                                },
-                              )
-                            }
-                          >
-                            Thực chi & Khóa kỳ
-                          </Button>
-                        )}
-                      </td>
+      {payrollTab === 'employees' && (
+        <div className={panel}>
+          <h2 className="mb-3 text-base font-semibold">Danh sách nhân viên trung tâm</h2>
+          {!roster?.can_view_individuals ? (
+            <p className="text-sm text-muted-foreground">
+              Tài khoản hiện tại chỉ xem số liệu quỹ lương tổng hợp (cần quyền mở rộng{' '}
+              <code>Xem lương từng nhân viên</code> để xem chi tiết từng người).
+            </p>
+          ) : employees.length === 0 ? (
+            <EmptyState title="Chưa có nhân viên nào — bấm “Thêm nhân viên” để bắt đầu" />
+          ) : (
+            <div className="ops-data-table">
+              <div className="ops-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã NV</th>
+                      <th>Họ tên</th>
+                      <th>Chức vụ / Bộ phận</th>
+                      <th>Lương tháng</th>
+                      <th>Lương đóng BH</th>
+                      <th>Bảo hiểm</th>
+                      <th>Trạng thái</th>
+                      {canWrite && <th className="text-right">Thao tác</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Bảng nhân viên trung tâm */}
-      <div className={panel}>
-        <h2 className="mb-3 text-base font-semibold">Danh sách nhân viên trung tâm</h2>
-        {!roster?.can_view_individuals ? (
-          <p className="text-sm text-muted-foreground">
-            Tài khoản hiện tại chỉ xem số liệu quỹ lương tổng hợp (cần quyền mở rộng{' '}
-            <code>Xem lương từng nhân viên</code> để xem chi tiết từng người).
-          </p>
-        ) : employees.length === 0 ? (
-          <EmptyState title="Chưa có nhân viên nào — bấm “Thêm nhân viên” để bắt đầu" />
-        ) : (
-          <div className="ops-data-table">
-            <div className="ops-table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Mã NV</th>
-                    <th>Họ tên</th>
-                    <th>Chức vụ / Bộ phận</th>
-                    <th>Lương tháng</th>
-                    <th>Lương đóng BH</th>
-                    <th>Bảo hiểm</th>
-                    <th>Trạng thái</th>
-                    {canWrite && <th className="text-right">Thao tác</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {employees.map((e) => (
-                    <tr key={e.id}>
-                      <td className="font-semibold">{e.code}</td>
-                      <td>{e.full_name}</td>
-                      <td>
-                        {e.position}
-                        {e.department ? ` · ${e.department}` : ''}
-                      </td>
-                      <td className="whitespace-nowrap font-medium">{fmtMoney(e.monthly_salary)}</td>
-                      <td className="whitespace-nowrap">{fmtMoney(e.insurance_salary)}</td>
-                      <td>
-                        <StatusBadge
-                          label={e.has_insurance ? 'Có tham gia' : 'Không'}
-                          tone={e.has_insurance ? 'good' : 'muted'}
-                        />
-                      </td>
-                      <td>
-                        <StatusBadge
-                          label={e.is_active ? 'Đang làm' : 'Đã nghỉ'}
-                          tone={e.is_active ? 'good' : 'muted'}
-                        />
-                      </td>
-                      {canWrite && (
-                        <td className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="ops-row-action"
-                              onClick={() => openEditEmp(e)}
-                              title="Sửa"
-                            >
-                              <Pencil size={15} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="ops-row-action"
-                              onClick={() => void removeEmployee(e)}
-                              title="Xoá"
-                            >
-                              <Trash2 size={15} className="text-destructive" />
-                            </Button>
-                          </div>
+                  </thead>
+                  <tbody>
+                    {employees.map((e) => (
+                      <tr key={e.id}>
+                        <td className="font-semibold">{e.code}</td>
+                        <td>{e.full_name}</td>
+                        <td>
+                          {e.position}
+                          {e.department ? ` · ${e.department}` : ''}
                         </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        <td className="whitespace-nowrap font-medium">{fmtMoney(e.monthly_salary)}</td>
+                        <td className="whitespace-nowrap">{fmtMoney(e.insurance_salary)}</td>
+                        <td>
+                          <StatusBadge
+                            label={e.has_insurance ? 'Có tham gia' : 'Không'}
+                            tone={e.has_insurance ? 'good' : 'muted'}
+                          />
+                        </td>
+                        <td>
+                          <StatusBadge
+                            label={e.is_active ? 'Đang làm' : 'Đã nghỉ'}
+                            tone={e.is_active ? 'good' : 'muted'}
+                          />
+                        </td>
+                        {canWrite && (
+                          <td className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="ops-row-action"
+                                onClick={() => openEditEmp(e)}
+                                title="Sửa"
+                              >
+                                <Pencil size={15} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="ops-row-action"
+                                onClick={() => void removeEmployee(e)}
+                                title="Xoá"
+                              >
+                                <Trash2 size={15} className="text-destructive" />
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       <FormDialog
         open={empModal !== null}
@@ -958,6 +975,7 @@ export function BudgetsPage() {
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [editing, setEditing] = useState(false);
+  const [budgetDir, setBudgetDir] = useState<'IN' | 'OUT'>('IN');
   const [draft, setDraft] = useState<Record<string, string>>({});
 
   const q = useGetBudgetReport({ year });
@@ -1075,7 +1093,17 @@ export function BudgetsPage() {
         </div>
       </div>
 
-      {(['IN', 'OUT'] as const).map((dir) => {
+      <Tabs
+        label="Danh mục dự toán ngân sách"
+        value={budgetDir}
+        onChange={setBudgetDir}
+        items={[
+          { value: 'IN', label: 'Dự toán Doanh thu hoạt động' },
+          { value: 'OUT', label: 'Dự toán Chi phí vận hành' },
+        ]}
+      />
+
+      {([budgetDir] as const).map((dir) => {
         const rows = (rep?.lines ?? []).filter((l) => l.direction === dir);
         return (
           <div key={dir} className={panel}>

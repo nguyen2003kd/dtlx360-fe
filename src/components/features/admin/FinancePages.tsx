@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CalendarDays, Download, Info, Wallet, Workflow } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
 import { FormDialog } from '@/components/shared/FormDialog';
@@ -193,6 +194,7 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
   const e = exam.data?.data?.stats;
   const r = overview.data?.data?.resources;
   const canExport = hasPermission(useAuthStore((s2) => s2.permissions), 'data:export');
+  const [finTab, setFinTab] = useState<'obligations' | 'yard' | 'operations'>('obligations');
 
   if (query.isPending) return <Loading />;
   if (query.isError)
@@ -242,146 +244,167 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
             hint="Khoản tiền đã thực chi"
           />
         </div>
-        <h3 className="ops-dashboard-subheading">Công nợ và nghĩa vụ thanh toán</h3>
-        <div className="ops-metric-grid">
-          <StatCard label="Phải chi (đã ghi HĐ)" value={fmtMoney(s?.invoice_expected)} />
-          <StatCard
-            label="Đã duyệt chưa chi"
-            value={fmtMoney(s?.approved_unpaid)}
-            warn={(s?.approved_unpaid ?? 0) > 0}
-            hint="Đã duyệt nhưng chưa chi — ghi thực chi tại Hóa đơn"
-          />
-          <StatCard
-            label="Chờ duyệt"
-            value={fmtMoney(s?.invoice_pending)}
-            hint={`GĐ ${fmtMoney(s?.invoice_pending_director)} · CSH ${fmtMoney(s?.invoice_pending_owner)}`}
-          />
-          <StatCard
-            label="Lệ phí đã thu"
-            value={fmtMoney(s?.exam_fee_collected)}
-            hint={`trong đó lệ phí XTN ${fmtMoney(s?.graduation_fee_collected)}`}
-          />
-          <StatCard
-            label="Đã nộp cơ quan"
-            value={fmtMoney(s?.exam_fee_remitted)}
-            hint="thu hộ ≠ doanh thu"
-          />
-          <StatCard
-            label="Công nợ lệ phí"
-            value={fmtMoney(s?.exam_fee_debt)}
-            warn={(s?.exam_fee_debt ?? 0) > 0}
-          />
-          <StatCard
-            label="Phiếu nộp còn nợ"
-            value={fmtMoney((s?.submission_expected ?? 0) - (s?.submission_paid ?? 0))}
-            hint={`${s?.submission_count ?? 0} phiếu`}
-          />
-        </div>
-        <h3 className="ops-dashboard-subheading">Thu hộ và nộp hộ – tập sân</h3>
-        <div className="ops-metric-grid">
-          <StatCard label="Tập sân — phải thu" value={fmtMoney(s?.yard_expected)} />
-          <StatCard label="GV đã thu hộ" value={fmtMoney(s?.yard_collected)} hint="chưa phải thực thu" />
-          <StatCard label="GV đã nộp TT" value={fmtMoney(s?.yard_remitted)} hint="thực thu (đã xác nhận)" />
-          <StatCard
-            label="Chờ xác nhận nộp"
-            value={fmtMoney(s?.yard_remit_pending)}
-            hint="GV khai báo — chưa thực thu"
-            warn={(s?.yard_remit_pending ?? 0) > 0}
-          />
-          <StatCard
-            label="Tập sân — công nợ"
-            value={fmtMoney((s?.yard_expected ?? 0) - (s?.yard_remitted ?? 0))}
-          />
-        </div>
-        {(s?.expense_by_kind ?? []).length > 0 && (
-          <table className="mt-4 w-full text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="p-2">Nhóm chi phí</th>
-                <th className="p-2 text-right">Số HĐ</th>
-                <th className="p-2 text-right">Thực chi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(s?.expense_by_kind ?? []).map((k) => (
-                <tr key={k.kind} className="border-b last:border-none">
-                  <td className="p-2">{EXPENSE_KINDS[k.kind ?? ''] ?? k.kind}</td>
-                  <td className="p-2 text-right tabular-nums">{k.count}</td>
-                  <td className="p-2 text-right tabular-nums">{fmtMoney(k.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {canExport && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-             
-              onClick={async () => {
-                try {
-                  downloadCsv(await exportPayments({ from: filter.from, to: filter.to }), 'thanh-toan.csv');
-                } catch (err) {
-                  toast.error(getErrorMessage(err));
-                }
-              }}
-            >
-              <Download size={14} /> CSV thanh toán
-            </Button>
-            <Button
-              variant="outline"
-             
-              onClick={async () => {
-                try {
-                  downloadCsv(await exportDebt(), 'cong-no.csv');
-                } catch (err) {
-                  toast.error(getErrorMessage(err));
-                }
-              }}
-            >
-              <Download size={14} /> CSV công nợ
-            </Button>
-          </div>
-        )}
       </div>
 
-      <div className="ops-dashboard-section">
-        <h2>Điều hành</h2>
-        <div className="ops-metric-grid">
-          <StatCard
-            label="Khóa học đang mở"
-            value={t?.courses_active ?? '—'}
-            hint={`tổng ${t?.courses_total ?? 0}`}
-          />
-          <StatCard
-            label="Học viên"
-            value={t?.students_total ?? '—'}
-            hint={`${t?.enrollments_total ?? 0} lượt ghi danh`}
-          />
-          <StatCard
-            label="Nhà đầu tư"
-            value={r?.investors_total ?? '—'}
-            hint={`${r?.investors_active ?? 0} đang hợp tác`}
-          />
-          <StatCard
-            label="Xe / Giáo viên"
-            value={`${r?.vehicles_total ?? '—'} / ${r?.instructors_total ?? '—'}`}
-          />
-          <StatCard label="Kỳ sát hạch" value={e?.official_sessions ?? '—'} />
-          <StatCard label="Lượt thi" value={e?.attempts ?? '—'} hint={`${e?.unique_students ?? 0} thí sinh`} />
-          <StatCard label="Đạt / Trượt" value={`${e?.pass ?? 0} / ${e?.fail ?? 0}`} hint="theo lượt thi" />
-          <StatCard label="Thi lại" value={e?.retake ?? '—'} />
+      <Tabs
+        label="Chi tiết phân tích tài chính"
+        value={finTab}
+        onChange={setFinTab}
+        items={[
+          { value: 'obligations', label: 'Công nợ & Nghĩa vụ thanh toán' },
+          { value: 'yard', label: 'Thu hộ & Tập sân' },
+          { value: 'operations', label: 'Chỉ số điều hành' },
+        ]}
+      />
+
+      {finTab === 'obligations' && (
+        <div className="ops-dashboard-section">
+          <h2>Công nợ và nghĩa vụ thanh toán</h2>
+          <div className="ops-metric-grid">
+            <StatCard label="Phải chi (đã ghi HĐ)" value={fmtMoney(s?.invoice_expected)} />
+            <StatCard
+              label="Đã duyệt chưa chi"
+              value={fmtMoney(s?.approved_unpaid)}
+              warn={(s?.approved_unpaid ?? 0) > 0}
+              hint="Đã duyệt nhưng chưa chi — ghi thực chi tại Hóa đơn"
+            />
+            <StatCard
+              label="Chờ duyệt"
+              value={fmtMoney(s?.invoice_pending)}
+              hint={`GĐ ${fmtMoney(s?.invoice_pending_director)} · CSH ${fmtMoney(s?.invoice_pending_owner)}`}
+            />
+            <StatCard
+              label="Lệ phí đã thu"
+              value={fmtMoney(s?.exam_fee_collected)}
+              hint={`trong đó lệ phí XTN ${fmtMoney(s?.graduation_fee_collected)}`}
+            />
+            <StatCard
+              label="Đã nộp cơ quan"
+              value={fmtMoney(s?.exam_fee_remitted)}
+              hint="thu hộ ≠ doanh thu"
+            />
+            <StatCard
+              label="Công nợ lệ phí"
+              value={fmtMoney(s?.exam_fee_debt)}
+              warn={(s?.exam_fee_debt ?? 0) > 0}
+            />
+            <StatCard
+              label="Phiếu nộp còn nợ"
+              value={fmtMoney((s?.submission_expected ?? 0) - (s?.submission_paid ?? 0))}
+              hint={`${s?.submission_count ?? 0} phiếu`}
+            />
+          </div>
+          {(s?.expense_by_kind ?? []).length > 0 && (
+            <table className="mt-4 w-full text-sm">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className="p-2">Nhóm chi phí</th>
+                  <th className="p-2 text-right">Số HĐ</th>
+                  <th className="p-2 text-right">Thực chi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(s?.expense_by_kind ?? []).map((k) => (
+                  <tr key={k.kind} className="border-b last:border-none">
+                    <td className="p-2">{EXPENSE_KINDS[k.kind ?? ''] ?? k.kind}</td>
+                    <td className="p-2 text-right tabular-nums">{k.count}</td>
+                    <td className="p-2 text-right tabular-nums">{fmtMoney(k.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {canExport && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    downloadCsv(await exportPayments({ from: filter.from, to: filter.to }), 'thanh-toan.csv');
+                  } catch (err) {
+                    toast.error(getErrorMessage(err));
+                  }
+                }}
+              >
+                <Download size={14} /> CSV thanh toán
+              </Button>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    downloadCsv(await exportDebt(), 'cong-no.csv');
+                  } catch (err) {
+                    toast.error(getErrorMessage(err));
+                  }
+                }}
+              >
+                <Download size={14} /> CSV công nợ
+              </Button>
+            </div>
+          )}
         </div>
-        {t?.by_workflow_step && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            Ghi danh theo bước quy trình:{' '}
-            {Object.entries(t.by_workflow_step as Record<string, number>)
-              .sort(([a], [b]) => Number(a) - Number(b))
-              .map(([k, v]) => `B${k}: ${v}`)
-              .join(' · ')}
-          </p>
-        )}
-      </div>
+      )}
+
+      {finTab === 'yard' && (
+        <div className="ops-dashboard-section">
+          <h2>Thu hộ và nộp hộ – tập sân</h2>
+          <div className="ops-metric-grid">
+            <StatCard label="Tập sân — phải thu" value={fmtMoney(s?.yard_expected)} />
+            <StatCard label="GV đã thu hộ" value={fmtMoney(s?.yard_collected)} hint="chưa phải thực thu" />
+            <StatCard label="GV đã nộp TT" value={fmtMoney(s?.yard_remitted)} hint="thực thu (đã xác nhận)" />
+            <StatCard
+              label="Chờ xác nhận nộp"
+              value={fmtMoney(s?.yard_remit_pending)}
+              hint="GV khai báo — chưa thực thu"
+              warn={(s?.yard_remit_pending ?? 0) > 0}
+            />
+            <StatCard
+              label="Tập sân — công nợ"
+              value={fmtMoney((s?.yard_expected ?? 0) - (s?.yard_remitted ?? 0))}
+            />
+          </div>
+        </div>
+      )}
+
+      {finTab === 'operations' && (
+        <div className="ops-dashboard-section">
+          <h2>Điều hành</h2>
+          <div className="ops-metric-grid">
+            <StatCard
+              label="Khóa học đang mở"
+              value={t?.courses_active ?? '—'}
+              hint={`tổng ${t?.courses_total ?? 0}`}
+            />
+            <StatCard
+              label="Học viên"
+              value={t?.students_total ?? '—'}
+              hint={`${t?.enrollments_total ?? 0} lượt ghi danh`}
+            />
+            <StatCard
+              label="Nhà đầu tư"
+              value={r?.investors_total ?? '—'}
+              hint={`${r?.investors_active ?? 0} đang hợp tác`}
+            />
+            <StatCard
+              label="Xe / Giáo viên"
+              value={`${r?.vehicles_total ?? '—'} / ${r?.instructors_total ?? '—'}`}
+            />
+            <StatCard label="Kỳ sát hạch" value={e?.official_sessions ?? '—'} />
+            <StatCard label="Lượt thi" value={e?.attempts ?? '—'} hint={`${e?.unique_students ?? 0} thí sinh`} />
+            <StatCard label="Đạt / Trượt" value={`${e?.pass ?? 0} / ${e?.fail ?? 0}`} hint="theo lượt thi" />
+            <StatCard label="Thi lại" value={e?.retake ?? '—'} />
+          </div>
+          {t?.by_workflow_step && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Ghi danh theo bước quy trình:{' '}
+              {Object.entries(t.by_workflow_step as Record<string, number>)
+                .sort(([a], [b]) => Number(a) - Number(b))
+                .map(([k, v]) => `B${k}: ${v}`)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-3 text-sm">
         <Link className="text-primary underline" to={path('submissions')}>
@@ -703,6 +726,7 @@ export function TransactionsPage() {
 // ============================ Đối soát tài chính ============================
 
 export function ReconcilePage() {
+  const [recTab, setRecTab] = useState<'legs' | 'exam_fees'>('legs');
   const query = useReconcileFinance();
   const r = query.data?.data;
   const canExport = hasPermission(useAuthStore((s) => s.permissions), 'data:export');
@@ -752,38 +776,54 @@ export function ReconcilePage() {
           <StatCard label="Thực chi" value={fmtMoney(r?.total_disbursed)} />
         </div>
       </div>
-      <div className={panel}>
-        <h3 className="mb-3 font-semibold">Đối soát theo chân dữ liệu</h3>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left">
-              <th className="p-2">Chân</th>
-              <th className="p-2 text-right">Phải thu/chi</th>
-              <th className="p-2 text-right">Đã ghi nhận</th>
-              <th className="p-2 text-right">Chân 3 (GV giữ)</th>
-              <th className="p-2 text-right">Chênh lệch</th>
-            </tr>
-          </thead>
-          <tbody>
-            {legs.map((l) => (
-              <tr key={l.key} className="border-b last:border-none">
-                <td className="p-2">{LEG_LABELS[l.key ?? ''] ?? l.key}</td>
-                <td className="p-2 text-right">{fmtMoney(l.expected)}</td>
-                <td className="p-2 text-right">{fmtMoney(l.recorded)}</td>
-                <td className="p-2 text-right">
-                  {l.key === 'practice_yard' ? fmtMoney(l.third_leg) : '—'}
-                </td>
-                <td className="p-2 text-right">
-                  <span className={(l.outstanding ?? 0) !== 0 ? 'font-medium text-amber-700' : ''}>
-                    {fmtMoney(l.outstanding)}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       {r?.exam_fees && (
+        <Tabs
+          label="Chi tiết đối soát"
+          value={recTab}
+          onChange={setRecTab}
+          items={[
+            { value: 'legs', label: 'Đối soát theo chân dữ liệu' },
+            {
+              value: 'exam_fees',
+              label: `Đối soát lệ phí sát hạch${r.exam_fees.mismatched ? ` (${r.exam_fees.mismatched} lệch)` : ''}`,
+            },
+          ]}
+        />
+      )}
+      {(!r?.exam_fees || recTab === 'legs') && (
+        <div className={panel}>
+          <h3 className="mb-3 font-semibold">Đối soát theo chân dữ liệu</h3>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="p-2">Chân</th>
+                <th className="p-2 text-right">Phải thu/chi</th>
+                <th className="p-2 text-right">Đã ghi nhận</th>
+                <th className="p-2 text-right">Chân 3 (GV giữ)</th>
+                <th className="p-2 text-right">Chênh lệch</th>
+              </tr>
+            </thead>
+            <tbody>
+              {legs.map((l) => (
+                <tr key={l.key} className="border-b last:border-none">
+                  <td className="p-2">{LEG_LABELS[l.key ?? ''] ?? l.key}</td>
+                  <td className="p-2 text-right">{fmtMoney(l.expected)}</td>
+                  <td className="p-2 text-right">{fmtMoney(l.recorded)}</td>
+                  <td className="p-2 text-right">
+                    {l.key === 'practice_yard' ? fmtMoney(l.third_leg) : '—'}
+                  </td>
+                  <td className="p-2 text-right">
+                    <span className={(l.outstanding ?? 0) !== 0 ? 'font-medium text-amber-700' : ''}>
+                      {fmtMoney(l.outstanding)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {r?.exam_fees && recTab === 'exam_fees' && (
         <div className={panel}>
           <h3 className="mb-3 font-semibold">Đối soát lệ phí sát hạch (thí sinh ↔ sổ cái)</h3>
           <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
