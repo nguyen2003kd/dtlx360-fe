@@ -1,6 +1,9 @@
+import ImportDataButton from './ImportDataDialog';
+import { useState } from 'react';
 import { AlertTriangle, ArrowRight, CircleCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { adminPagePath } from '@/configs/app-routes';
 import { getErrorMessage } from '@/utils/error';
@@ -93,104 +96,125 @@ function InstructorAlertRow({ alert }: { alert: InstructorAlert }) {
  * chỉ nhận counts, không có danh sách PII.
  */
 export default function AlertsPage() {
+  const [tab, setTab] = useState<'resources' | 'students'>('resources');
   const query = useGetResourceAlerts();
+  const studentQuery = useListStudentAlerts();
   const data = query.data?.data;
   const counts = data?.counts ?? {};
   const vehicles = data?.vehicles;
   const instructors = data?.instructors;
   const hasDetails = vehicles !== undefined || instructors !== undefined;
   const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+  const studentTotal = Object.values(studentQuery.data?.data?.summary ?? {}).reduce(
+    (a, b) => a + (b ?? 0),
+    0,
+  );
 
   return (
     <section className="space-y-4">
       <header className="ops-page-heading">
         <div>
-          <h1 className="text-2xl font-semibold">Cảnh báo nguồn lực</h1>
+          <h1 className="text-2xl font-semibold">Trung tâm cảnh báo</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Giấy tờ xe và chứng chỉ giáo viên sắp hoặc đã hết hạn theo ngưỡng cảnh báo đã cấu hình.
+            Theo dõi hạn giấy tờ phương tiện, chứng chỉ giáo viên và cảnh báo hồ sơ/tiến độ học viên cần xử lý.
           </p>
         </div>
+        <ImportDataButton kind="c08" label="Nhập danh sách vi phạm" />
       </header>
 
-      {query.isPending && <Loading label="Đang tải cảnh báo..." />}
-      {query.isError && (
-        <div role="alert" className={`${panel} flex items-center justify-between`}>
-          <p className="text-sm text-destructive">{getErrorMessage(query.error)}</p>
-          <Button variant="outline" onClick={() => query.refetch()}>
-            Thử lại
-          </Button>
-        </div>
-      )}
+      <Tabs
+        label="Phân loại cảnh báo"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'resources', label: `Phương tiện & Giáo viên (${total})` },
+          { value: 'students', label: `Cảnh báo học viên (${studentTotal})` },
+        ]}
+      />
 
-      {data && (
+      {tab === 'resources' && (
         <>
-          <div className="ops-metric-grid ops-metric-grid-5">
-            {[
-              ['permit', 'GP tập lái'],
-              ['inspection', 'Đăng kiểm'],
-              ['insurance', 'Bảo hiểm'],
-              ['rental', 'HĐ thuê'],
-            ].map(([type, label]) => {
-              const count = counts[`vehicle_${type}`] ?? 0;
-              return (
+          {query.isPending && <Loading label="Đang tải cảnh báo..." />}
+          {query.isError && (
+            <div role="alert" className={`${panel} flex items-center justify-between`}>
+              <p className="text-sm text-destructive">{getErrorMessage(query.error)}</p>
+              <Button variant="outline" onClick={() => query.refetch()}>
+                Thử lại
+              </Button>
+            </div>
+          )}
+
+          {data && (
+            <>
+              <div className="ops-metric-grid ops-metric-grid-5">
+                {[
+                  ['permit', 'GP tập lái'],
+                  ['inspection', 'Đăng kiểm'],
+                  ['insurance', 'Bảo hiểm'],
+                  ['rental', 'HĐ thuê'],
+                ].map(([type, label]) => {
+                  const count = counts[`vehicle_${type}`] ?? 0;
+                  return (
+                    <MetricCard
+                      key={type}
+                      label={label}
+                      value={count}
+                      warn={count > 0}
+                      hint="Phương tiện đến hạn"
+                    />
+                  );
+                })}
                 <MetricCard
-                  key={type}
-                  label={label}
-                  value={count}
-                  warn={count > 0}
-                  hint="Phương tiện đến hạn"
+                  label="Chứng chỉ GV"
+                  value={counts['instructor_cert'] ?? 0}
+                  warn={(counts['instructor_cert'] ?? 0) > 0}
+                  hint="Giáo viên đến hạn"
                 />
-              );
-            })}
-            <MetricCard
-              label="Chứng chỉ GV"
-              value={counts['instructor_cert'] ?? 0}
-              warn={(counts['instructor_cert'] ?? 0) > 0}
-              hint="Giáo viên đến hạn"
-            />
-          </div>
+              </div>
 
-          {!hasDetails && total > 0 && (
-            <div className={`${panel} text-sm text-muted-foreground`}>
-              Vai trò hiện tại chỉ xem được số liệu tổng hợp — danh sách chi tiết cần quyền đọc
-              xe/giáo viên.
-            </div>
-          )}
+              {!hasDetails && total > 0 && (
+                <div className={`${panel} text-sm text-muted-foreground`}>
+                  Vai trò hiện tại chỉ xem được số liệu tổng hợp — danh sách chi tiết cần quyền đọc
+                  xe/giáo viên.
+                </div>
+              )}
 
-          {(vehicles?.length ?? 0) === 0 && (instructors?.length ?? 0) === 0 && (
-            <div className={panel}>
-              <EmptyState title="Không có cảnh báo — tất cả giấy tờ còn hạn theo ngưỡng cấu hình" />
-              <p className="-mt-4 flex items-center justify-center gap-1 pb-4 text-sm text-muted-foreground">
-                <CircleCheck className="h-4 w-4 text-emerald-600" />
-                Mọi thứ đều trong tầm kiểm soát.
-              </p>
-            </div>
-          )}
+              {(vehicles?.length ?? 0) === 0 && (instructors?.length ?? 0) === 0 && (
+                <div className={panel}>
+                  <EmptyState title="Không có cảnh báo — tất cả giấy tờ còn hạn theo ngưỡng cấu hình" />
+                  <p className="-mt-4 flex items-center justify-center gap-1 pb-4 text-sm text-muted-foreground">
+                    <CircleCheck className="h-4 w-4 text-emerald-600" />
+                    Mọi thứ đều trong tầm kiểm soát.
+                  </p>
+                </div>
+              )}
 
-          {!!vehicles?.length && (
-            <div className={panel}>
-              <h2 className="mb-2 font-semibold">Giấy tờ xe ({vehicles.length})</h2>
-              {[...vehicles]
-                .sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0))
-                .map((a, i) => (
-                  <VehicleAlertRow key={`${a.vehicle_id}-${a.alert_type}-${i}`} alert={a} />
-                ))}
-            </div>
-          )}
-          {!!instructors?.length && (
-            <div className={panel}>
-              <h2 className="mb-2 font-semibold">Chứng chỉ giáo viên ({instructors.length})</h2>
-              {[...instructors]
-                .sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0))
-                .map((a, i) => (
-                  <InstructorAlertRow key={`${a.instructor_id}-${i}`} alert={a} />
-                ))}
-            </div>
+              {!!vehicles?.length && (
+                <div className={panel}>
+                  <h2 className="mb-2 font-semibold">Giấy tờ xe ({vehicles.length})</h2>
+                  {[...vehicles]
+                    .sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0))
+                    .map((a, i) => (
+                      <VehicleAlertRow key={`${a.vehicle_id}-${a.alert_type}-${i}`} alert={a} />
+                    ))}
+                </div>
+              )}
+              {!!instructors?.length && (
+                <div className={panel}>
+                  <h2 className="mb-2 font-semibold">Chứng chỉ giáo viên ({instructors.length})</h2>
+                  {[...instructors]
+                    .sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0))
+                    .map((a, i) => (
+                      <InstructorAlertRow key={`${a.instructor_id}-${i}`} alert={a} />
+                    ))}
+                </div>
+              )}
+            </>
           )}
         </>
       )}
 
-      <StudentAlertsSection />
+      {tab === 'students' && <StudentAlertsSection />}
     </section>
   );
 }
@@ -218,6 +242,7 @@ const SEVERITY_LABELS: Record<string, [string, 'bad' | 'warn']> = {
 /** GET /api/v1/alerts/students — cảnh báo học viên (§14 + exam-state BC-05.3). */
 function StudentAlertsSection() {
   const query = useListStudentAlerts();
+  const [activeGroup, setActiveGroup] = useState<string>('all');
   const canReadCourse = hasPermission(
     useAuthStore((s) => s.permissions),
     'course:read',
@@ -233,17 +258,13 @@ function StudentAlertsSection() {
   const summary = data?.summary ?? {};
   const groups = data?.groups ?? {};
   const groupKeys = Object.keys(summary);
+  const activeGroupWithItems = groupKeys.filter((k) => (groups[k]?.length ?? 0) > 0);
+  const shownKeys =
+    activeGroup === 'all' || !activeGroupWithItems.includes(activeGroup)
+      ? activeGroupWithItems
+      : [activeGroup];
   return (
     <section className="space-y-4">
-      <header className="ops-page-heading">
-        <div>
-          <h2 className="text-xl font-semibold">Cảnh báo học viên</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Nhóm cảnh báo theo dữ liệu thực tế — không suy diễn trạng thái vắng thi/bảo lưu khi
-            chưa có nguồn dữ liệu. Cảnh báo <b>Gấp</b> cần xử lý trước khi đăng ký sát hạch.
-          </p>
-        </div>
-      </header>
       {query.isPending && <Loading label="Đang tải cảnh báo học viên..." />}
       {query.isError && (
         <div role="alert" className={`${panel} text-sm text-destructive`}>
@@ -272,7 +293,21 @@ function StudentAlertsSection() {
                   );
                 })}
               </div>
-              {groupKeys.map((key) => {
+              {activeGroupWithItems.length > 1 && (
+                <Tabs
+                  label="Nhóm cảnh báo học viên"
+                  value={activeGroupWithItems.includes(activeGroup) ? activeGroup : 'all'}
+                  onChange={setActiveGroup}
+                  items={[
+                    { value: 'all', label: 'Tất cả nhóm' },
+                    ...activeGroupWithItems.map((key) => ({
+                      value: key,
+                      label: `${STUDENT_GROUP_LABELS[key] ?? key} (${groups[key]?.length ?? 0})`,
+                    })),
+                  ]}
+                />
+              )}
+              {shownKeys.map((key) => {
                 const items = groups[key] ?? [];
                 if (!items.length) return null;
                 return (
