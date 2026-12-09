@@ -3045,8 +3045,7 @@
 /* Personal Portals (Owner / Investor / Teacher / Student) */
 .ops-portal {
   width: 100%;
-  max-width: 820px;
-  margin-inline: auto;
+  max-width: 100%;
   display: grid;
   gap: 16px;
   min-width: 0;
