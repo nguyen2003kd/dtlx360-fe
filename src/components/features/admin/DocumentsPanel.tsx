@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Download, FileText, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/shared/Field';
+import { FileDropzone } from '@/components/shared/FileDropzone';
 import { EmptyState } from '@/components/shared/Feedback';
 import type { DocEntry } from '@/api/models';
 import { fmtDateTime } from './format';
@@ -50,7 +51,6 @@ export function DocumentsPanel({
   cameraCapture,
   onDownload,
 }: DocumentsPanelProps) {
-  const fileRef = useRef<HTMLInputElement>(null);
   const [docType, setDocType] = useState(fixedDocType ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
@@ -85,24 +85,45 @@ export function DocumentsPanel({
     onUpload(prepared, t);
     setDocType('');
     setFile(null);
-    if (fileRef.current) fileRef.current.value = '';
   };
 
   return (
     <div className="space-y-4">
       {canUpload && (
         <form
-          className="rounded-md border bg-slate-50/50 p-3"
+          className="space-y-3 rounded-lg border bg-card p-4"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
-          <p className="mb-2 text-sm font-medium">Tải giấy tờ lên MinIO</p>
-          <div className="flex flex-wrap items-end gap-3">
+          <p className="text-sm font-semibold">Tải giấy tờ lên kho lưu trữ</p>
+          <FileDropzone
+            file={file}
+            onFileChange={setFile}
+            accept={
+              cameraCapture
+                ? 'image/*'
+                : ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')
+            }
+            capture={cameraCapture ? 'environment' : undefined}
+            disabled={uploading}
+            ariaLabel={cameraCapture ? 'Ảnh giấy tờ' : 'Chọn tệp giấy tờ'}
+            title={cameraCapture ? 'Kéo thả hoặc chụp ảnh giấy tờ' : 'Kéo thả giấy tờ vào đây'}
+            hint={
+              cameraCapture
+                ? 'hoặc nhấp để chụp / chọn ảnh từ thiết bị · tự thu nhỏ ≤ 1,5 MB'
+                : 'hoặc nhấp để chọn từ máy tính · ảnh tự thu nhỏ trước khi lưu'
+            }
+            formats={cameraCapture ? ['JPG', 'PNG', 'WEBP'] : ['PDF', 'JPG/PNG', 'DOCX', 'XLSX', 'CSV']}
+            maxSizeLabel="Tối đa 1,5 MB"
+          />
+          <div className="flex flex-wrap items-end justify-between gap-3">
             {!fixedDocType && (
-              <div className="w-44">
-                <label className="mb-1 block text-xs text-muted-foreground">doc_type</label>
+              <div className="w-full sm:w-56">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Loại giấy tờ (doc_type)
+                </label>
                 <Input
                   value={docType}
                   onChange={(e) => setDocType(e.target.value)}
@@ -120,26 +141,7 @@ export function DocumentsPanel({
                 </datalist>
               </div>
             )}
-            <div className="min-w-52 flex-1">
-              <label className="mb-1 block text-xs text-muted-foreground">
-                {cameraCapture
-                  ? 'Ảnh giấy tờ (chụp hoặc chọn — tự thu nhỏ ≤1,5 MB)'
-                  : 'File (≤1,5 MB — ảnh tự thu nhỏ: pdf/ảnh/word/excel/csv)'}
-              </label>
-              <Input
-                ref={fileRef}
-                type="file"
-                accept={
-                  cameraCapture
-                    ? 'image/*'
-                    : ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')
-                }
-                capture={cameraCapture ? 'environment' : undefined}
-                disabled={uploading}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            </div>
-            <Button type="submit" disabled={uploading || !file}>
+            <Button type="submit" disabled={uploading || !file} className="ml-auto">
               <Upload className="h-4 w-4" />
               {uploading ? 'Đang tải lên...' : 'Tải lên'}
             </Button>

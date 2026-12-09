@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Download, Eye, FileSpreadsheet, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
@@ -1216,29 +1217,20 @@ export function CertificatesPage() {
           </p>
         </div>
       </header>
-      <div className={panel}>
+      <div className={`${panel} space-y-3`}>
+        <Tabs
+          label="Phân hệ chứng chỉ & cấp phát"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'certs', label: 'Chứng chỉ tốt nghiệp' },
+            { value: 'cards', label: 'Thẻ học viên đi đường trường' },
+            { value: 'dossier', label: 'Tải hồ sơ học' },
+            { value: 'gplx', label: 'Cấp phát GPLX & Lưu trữ' },
+          ]}
+        />
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-72">{picker}</div>
-          <div className="flex flex-wrap gap-1 border-b">
-            {(
-              [
-                ['certs', 'Chứng chỉ'],
-                ['cards', 'Thẻ học viên đi đường trường'],
-                ['dossier', 'Tải hồ sơ học'],
-                ['gplx', 'Cấp phát GPLX & Lưu trữ'],
-              ] as const
-            ).map(([k, l]) => (
-              <button
-                key={k}
-                onClick={() => setTab(k)}
-                className={`px-3 py-1.5 text-sm ${
-                  tab === k ? 'border-b-2 border-primary font-medium' : 'text-muted-foreground'
-                }`}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
           {tab === 'dossier' && courseId && (
             <Button
               variant="outline"

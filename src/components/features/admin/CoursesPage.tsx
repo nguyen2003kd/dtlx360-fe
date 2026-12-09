@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, FileDown, Pencil, Plus, Printer, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Eye, FileDown, Pencil, Plus, Printer, Sparkles, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { Field, Input, Select } from '@/components/shared/Field';
+import { FileDropzone } from '@/components/shared/FileDropzone';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
@@ -1394,7 +1395,6 @@ function ImportCard({
    * ColumnSpec; gắn nhãn chưa khẳng định tương thích LMS/C08). */
   templateKind: 'theory' | 'dat' | 'c08';
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -1453,39 +1453,39 @@ function ImportCard({
   };
 
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <h3 className="font-semibold">{title}</h3>
-      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          className="hidden"
-          disabled={importing}
-          onChange={(e) => {
-            if (busy.current) return;
-            setFile(e.target.files?.[0] ?? null);
-            setReport(null);
-            setConfirmed(false);
-          }}
-        />
-        <Button
-          variant={file ? 'outline' : 'default'}
-          disabled={importing}
-          onClick={() => fileRef.current?.click()}
-        >
-          <Upload size={15} />
-          {file ? file.name : 'Chọn tệp'}
-        </Button>
+    <div className="space-y-3 rounded-lg border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">{title}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+        </div>
         <Button
           variant="outline"
+          size="sm"
           onClick={() => void onTemplate()}
           disabled={downloading}
           title="Mẫu nội bộ — chưa khẳng định tương thích file phần mềm bên ngoài"
         >
+          <FileDown size={14} />
           Tải tệp mẫu
         </Button>
+      </div>
+      <FileDropzone
+        file={file}
+        onFileChange={(picked) => {
+          if (busy.current) return;
+          setFile(picked);
+          setReport(null);
+          setConfirmed(false);
+        }}
+        accept=".xlsx,.xls,.csv"
+        disabled={importing}
+        ariaLabel={`Chọn tệp ${title}`}
+        title={`Kéo thả tệp ${title.toLowerCase()} vào đây`}
+        hint="hoặc nhấp để chọn từ máy tính · chạy kiểm tra nháp trước khi ghi"
+        formats={['XLSX', 'XLS', 'CSV']}
+      />
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           variant={file && (!report || confirmed) ? 'default' : 'outline'}
           onClick={onPreview}

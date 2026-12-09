@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { Field, Input, Select } from '@/components/shared/Field';
+import { FileDropzone } from '@/components/shared/FileDropzone';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
@@ -254,13 +256,33 @@ function UploadDialog({
       description="File đi vào private bucket; kiểm tra định dạng & nội dung phía máy chủ."
     >
       <div className="space-y-3 p-1">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="File" required>
-            <Input
-              type="file"
-              aria-label="File tài liệu"
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <span className="ui-field-label text-sm font-medium">
+              Tệp tài liệu <span className="ui-required">*</span>
+            </span>
+            <FileDropzone
+              file={file}
+              onFileChange={(picked) => {
+                setFile(picked);
+                if (picked && !title.trim()) {
+                  setTitle(picked.name.replace(/\.[^.]+$/, ''));
+                }
+              }}
               accept={ALLOWED_DOC_EXT.map((x) => `.${x}`).join(',')}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              disabled={upload.isPending}
+              ariaLabel="File tài liệu"
+              title="Kéo thả tài liệu vào đây"
+              hint="hoặc nhấp để chọn từ máy tính · tự động tối ưu dung lượng ảnh"
+              formats={['PDF', 'JPG/PNG', 'DOCX', 'XLSX', 'CSV']}
+              maxSizeLabel="Tối đa 1,5 MB"
+            />
+          </div>
+          <Field label="Tên tài liệu" required>
+            <Input
+              value={title}
+              placeholder="Tự động gợi ý từ tên tệp hoặc nhập thủ công"
+              onChange={(e) => setTitle(e.target.value)}
             />
           </Field>
           <Field label="Loại tài liệu" required>
@@ -275,9 +297,6 @@ function UploadDialog({
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label="Tên tài liệu" required className="sm:col-span-2">
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
           <Field label="Khóa học" hint="Bỏ trống = dùng chung" className="sm:col-span-2">
             <Select
@@ -750,33 +769,47 @@ export function RegulationsPage() {
     },
   ];
 
+  const [regTab, setRegTab] = useState<'regulations' | 'ekyc'>('regulations');
   return (
-    <div className="space-y-3">
-      <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-        Văn bản chưa xác nhận chỉ mang tính tham khảo — trạng thái pháp lý do người quản trị đánh
-        dấu, hệ thống không tự suy diễn quy định hiện hành.
-      </p>
-      <EkycRoadmapPanel permissions={permissions} />
-      <ServerTable
-        data={query.data?.data}
-        meta={query.data?.meta}
-        columns={columns}
-        rowKey={(d) => d.id ?? ''}
-        isPending={query.isPending}
-        isError={query.isError}
-        error={query.error}
-        onRetry={() => query.refetch()}
-        searchInput={list.searchInput}
-        onSearchInput={list.setSearchInput}
-        searchPlaceholder="Tìm theo tên/số hiệu..."
-        sort={list.sort}
-        order={list.order}
-        onToggleSort={list.toggleSort}
-        page={list.page}
-        onPage={list.setPage}
-        perPage={list.perPage}
-        onPerPage={list.setPageSize}
+    <div className="space-y-4">
+      <Tabs
+        label="Quy định & Định danh"
+        value={regTab}
+        onChange={setRegTab}
+        items={[
+          { value: 'regulations', label: 'Văn bản quy định' },
+          { value: 'ekyc', label: 'Lộ trình định danh điện tử (eKYC)' },
+        ]}
       />
+      {regTab === 'regulations' && (
+        <>
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            Văn bản chưa xác nhận chỉ mang tính tham khảo — trạng thái pháp lý do người quản trị đánh
+            dấu, hệ thống không tự suy diễn quy định hiện hành.
+          </p>
+          <ServerTable
+            data={query.data?.data}
+            meta={query.data?.meta}
+            columns={columns}
+            rowKey={(d) => d.id ?? ''}
+            isPending={query.isPending}
+            isError={query.isError}
+            error={query.error}
+            onRetry={() => query.refetch()}
+            searchInput={list.searchInput}
+            onSearchInput={list.setSearchInput}
+            searchPlaceholder="Tìm theo tên/số hiệu..."
+            sort={list.sort}
+            order={list.order}
+            onToggleSort={list.toggleSort}
+            page={list.page}
+            onPage={list.setPage}
+            perPage={list.perPage}
+            onPerPage={list.setPageSize}
+          />
+        </>
+      )}
+      {regTab === 'ekyc' && <EkycRoadmapPanel permissions={permissions} />}
       <DetailDialog doc={viewing} onOpenChange={() => setViewing(null)} />
       <EditDialog
         doc={editing}
@@ -1112,6 +1145,7 @@ export function QualityDashboardPage() {
   const a = r?.attempts;
   const s = r?.satisfaction;
   const t = r?.targets;
+  const [qualityTab, setQualityTab] = useState<'overview' | 'instructors' | 'courses' | 'classes'>('overview');
 
   return (
     <div className="space-y-4">
@@ -1156,151 +1190,180 @@ export function QualityDashboardPage() {
 
       {r && (
         <>
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
-            Kết quả sát hạch
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              label="Lượt thi hợp lệ"
-              value={String(a?.valid_attempts ?? 0)}
-              sub={`${a?.pass_attempts ?? 0} đạt · ${a?.distinct_students ?? 0} HV`}
-            />
-            <StatTile
-              label="Tỷ lệ đạt chung"
-              value={pct(a?.overall_pass_rate)}
-              sub={`${a?.pass_attempts ?? 0}/${a?.valid_attempts ?? 0} lượt`}
-            />
-            <StatTile
-              label="Đạt sát hạch lần đầu"
-              value={pct(a?.first_attempt_pass_rate)}
-              sub={`${a?.first_attempt_pass ?? 0}/${a?.first_attempt_denom ?? 0} lượt đầu`}
-            />
-            <StatTile
-              label="Đạt cuối cùng"
-              value={pct(a?.final_pass_rate)}
-              sub={`${a?.final_pass ?? 0}/${a?.first_attempt_denom ?? 0} enrollment`}
-            />
-            <StatTile
-              label="Vắng thi"
-              value={String(a?.absent_count ?? 0)}
-              sub="Tham khảo — không vào mẫu số"
-            />
-            <StatTile
-              label="Thiếu lịch sử thi"
-              value={String(a?.missing_history ?? 0)}
-              sub="Enrollment chưa có lượt SH hợp lệ trong hệ thống"
-            />
-            <StatTile
-              label="Lượt đầu là vắng"
-              value={String(a?.absent_first_slot ?? 0)}
-              sub="Cần kiểm tra thứ tự lần thi"
-            />
-            <StatTile
-              label="Chỉ tiêu đạt lần đầu"
-              value={r.targets_configured ? pct(t?.first_attempt_pass_target) : 'Chưa cấu hình'}
-              sub="Thiết lập tại Cài đặt hệ thống"
-            />
-          </div>
+          <Tabs
+            label="Phân tích chất lượng đào tạo"
+            value={qualityTab}
+            onChange={setQualityTab}
+            items={[
+              { value: 'overview', label: 'Chỉ số tổng hợp' },
+              {
+                value: 'instructors',
+                label: `Giáo viên theo chỉ tiêu${(r.instructors ?? []).length ? ` (${(r.instructors ?? []).length})` : ''}`,
+              },
+              { value: 'courses', label: 'Thống kê theo khóa' },
+              { value: 'classes', label: 'Thống kê theo hạng' },
+            ]}
+          />
 
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">Mức độ hài lòng</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label="HV được khảo sát" value={String(s?.surveyed ?? 0)} />
-            <StatTile
-              label="Đã đánh giá"
-              value={String(s?.responded ?? 0)}
-              sub={`Tỷ lệ phản hồi ${pct(s?.response_rate)}`}
-            />
-            <StatTile label="Điểm TB (1–5)" value={s?.avg_score?.toFixed(2) ?? '—'} />
-            <StatTile
-              label="Tỷ lệ hài lòng"
-              value={s?.satisfied_rate == null ? 'Chưa xác định' : pct(s.satisfied_rate)}
-              sub={
-                s?.threshold_used == null
-                  ? 'Ngưỡng hài lòng chưa xác nhận'
-                  : `Ngưỡng ≥ ${s.threshold_used}`
-              }
-            />
-          </div>
-
-          {/* ORM-126/127 (HDSD §18.3 Hình 43) — GV dưới chỉ tiêu +
-          breakdown theo khóa/hạng; below_target chỉ đặt khi
-          quality.targets đã cấu hình. */}
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
-            Giáo viên theo chỉ tiêu
-          </h2>
-          {!r.targets_configured ? (
-            <p className="text-sm text-muted-foreground">
-              Chưa cấu hình chỉ tiêu chất lượng trong Cài đặt hệ thống — hệ thống chưa xếp loại
-              giáo viên dưới chỉ tiêu.
-            </p>
-          ) : (r.instructors ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">Chưa có dữ liệu giáo viên.</p>
-          ) : (
-            <div className="ops-data-table">
-              <div className="ops-table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Mã GV</th>
-                      <th>Họ tên</th>
-                      <th className="text-right">Lượt đầu</th>
-                      <th className="text-right">Đạt</th>
-                      <th className="text-right">Tỷ lệ đạt lần đầu</th>
-                      <th>Chỉ tiêu</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(r.instructors ?? []).map((i) => (
-                      <tr
-                        key={i.instructor_id}
-                        className={i.below_target === true ? 'bg-red-50' : undefined}
-                      >
-                        <td>{i.instructor_id?.slice(0, 8)}</td>
-                        <td>{i.instructor_name}</td>
-                        <td className="text-right tabular-nums">
-                          {i.first_attempt_denom ?? 0}
-                        </td>
-                        <td className="text-right tabular-nums">
-                          {i.first_attempt_pass ?? 0}
-                        </td>
-                        <td className="text-right tabular-nums">
-                          {pct(i.first_attempt_pass_rate)}
-                        </td>
-                        <td>
-                          {i.below_target === true ? (
-                            <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">
-                              Dưới chỉ tiêu
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">Đạt</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {qualityTab === 'overview' && (
+            <>
+              <h2 className="text-sm font-semibold uppercase text-muted-foreground">
+                Kết quả sát hạch
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <StatTile
+                  label="Lượt thi hợp lệ"
+                  value={String(a?.valid_attempts ?? 0)}
+                  sub={`${a?.pass_attempts ?? 0} đạt · ${a?.distinct_students ?? 0} HV`}
+                />
+                <StatTile
+                  label="Tỷ lệ đạt chung"
+                  value={pct(a?.overall_pass_rate)}
+                  sub={`${a?.pass_attempts ?? 0}/${a?.valid_attempts ?? 0} lượt`}
+                />
+                <StatTile
+                  label="Đạt sát hạch lần đầu"
+                  value={pct(a?.first_attempt_pass_rate)}
+                  sub={`${a?.first_attempt_pass ?? 0}/${a?.first_attempt_denom ?? 0} lượt đầu`}
+                />
+                <StatTile
+                  label="Đạt cuối cùng"
+                  value={pct(a?.final_pass_rate)}
+                  sub={`${a?.final_pass ?? 0}/${a?.first_attempt_denom ?? 0} enrollment`}
+                />
+                <StatTile
+                  label="Vắng thi"
+                  value={String(a?.absent_count ?? 0)}
+                  sub="Tham khảo — không vào mẫu số"
+                />
+                <StatTile
+                  label="Thiếu lịch sử thi"
+                  value={String(a?.missing_history ?? 0)}
+                  sub="Enrollment chưa có lượt SH hợp lệ trong hệ thống"
+                />
+                <StatTile
+                  label="Lượt đầu là vắng"
+                  value={String(a?.absent_first_slot ?? 0)}
+                  sub="Cần kiểm tra thứ tự lần thi"
+                />
+                <StatTile
+                  label="Chỉ tiêu đạt lần đầu"
+                  value={r.targets_configured ? pct(t?.first_attempt_pass_target) : 'Chưa cấu hình'}
+                  sub="Thiết lập tại Cài đặt hệ thống"
+                />
               </div>
-            </div>
+
+              <h2 className="text-sm font-semibold uppercase text-muted-foreground">Mức độ hài lòng</h2>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <StatTile label="HV được khảo sát" value={String(s?.surveyed ?? 0)} />
+                <StatTile
+                  label="Đã đánh giá"
+                  value={String(s?.responded ?? 0)}
+                  sub={`Tỷ lệ phản hồi ${pct(s?.response_rate)}`}
+                />
+                <StatTile label="Điểm TB (1–5)" value={s?.avg_score?.toFixed(2) ?? '—'} />
+                <StatTile
+                  label="Tỷ lệ hài lòng"
+                  value={s?.satisfied_rate == null ? 'Chưa xác định' : pct(s.satisfied_rate)}
+                  sub={
+                    s?.threshold_used == null
+                      ? 'Ngưỡng hài lòng chưa xác nhận'
+                      : `Ngưỡng ≥ ${s.threshold_used}`
+                  }
+                />
+              </div>
+
+              {!!r.data_limitations?.length && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p className="font-medium">Hạn chế dữ liệu</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {r.data_limitations.map((l, i) => (
+                      <li key={i}>{l}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
           )}
 
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
-            Thống kê theo khóa
-          </h2>
-          <QualityBreakdownTable rows={r.by_course ?? []} />
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">
-            Thống kê theo hạng đào tạo
-          </h2>
-          <QualityBreakdownTable rows={r.by_license_class ?? []} />
+          {qualityTab === 'instructors' && (
+            <>
+              <h2 className="text-sm font-semibold uppercase text-muted-foreground">
+                Giáo viên theo chỉ tiêu
+              </h2>
+              {!r.targets_configured ? (
+                <p className="text-sm text-muted-foreground">
+                  Chưa cấu hình chỉ tiêu chất lượng trong Cài đặt hệ thống — hệ thống chưa xếp loại
+                  giáo viên dưới chỉ tiêu.
+                </p>
+              ) : (r.instructors ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">Chưa có dữ liệu giáo viên.</p>
+              ) : (
+                <div className="ops-data-table">
+                  <div className="ops-table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Mã GV</th>
+                          <th>Họ tên</th>
+                          <th className="text-right">Lượt đầu</th>
+                          <th className="text-right">Đạt</th>
+                          <th className="text-right">Tỷ lệ đạt lần đầu</th>
+                          <th>Chỉ tiêu</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(r.instructors ?? []).map((i) => (
+                          <tr
+                            key={i.instructor_id}
+                            className={i.below_target === true ? 'bg-red-50' : undefined}
+                          >
+                            <td>{i.instructor_id?.slice(0, 8)}</td>
+                            <td>{i.instructor_name}</td>
+                            <td className="text-right tabular-nums">
+                              {i.first_attempt_denom ?? 0}
+                            </td>
+                            <td className="text-right tabular-nums">
+                              {i.first_attempt_pass ?? 0}
+                            </td>
+                            <td className="text-right tabular-nums">
+                              {pct(i.first_attempt_pass_rate)}
+                            </td>
+                            <td>
+                              {i.below_target === true ? (
+                                <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">
+                                  Dưới chỉ tiêu
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">Đạt</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
 
-          {!!r.data_limitations?.length && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <p className="font-medium">Hạn chế dữ liệu</p>
-              <ul className="mt-1 list-disc pl-5">
-                {r.data_limitations.map((l, i) => (
-                  <li key={i}>{l}</li>
-                ))}
-              </ul>
-            </div>
+          {qualityTab === 'courses' && (
+            <>
+              <h2 className="text-sm font-semibold uppercase text-muted-foreground">
+                Thống kê theo khóa
+              </h2>
+              <QualityBreakdownTable rows={r.by_course ?? []} />
+            </>
+          )}
+
+          {qualityTab === 'classes' && (
+            <>
+              <h2 className="text-sm font-semibold uppercase text-muted-foreground">
+                Thống kê theo hạng đào tạo
+              </h2>
+              <QualityBreakdownTable rows={r.by_license_class ?? []} />
+            </>
           )}
         </>
       )}
