@@ -56,7 +56,7 @@ import { downloadStudentCardPng, printPages, studentCardPageHtml } from '@/lib/p
 import type { GplxIssuanceInfo } from '@/api/models';
 import { prepareDocumentFile, validateUploadFile } from './upload';
 import { YardDetailDialog } from './BillingPages';
-import { hasPermission } from '@/auth/permissions';
+import { canAccessUserPage, hasPermission } from '@/auth/permissions';
 import type {
   CertPrintView,
   CreateYardBookingRequestShift,
@@ -165,6 +165,7 @@ function daysUntil(iso?: string | null): number | null {
 /** HDSD §19.1 — chỉ số tổng hợp; không CCCD/hồ sơ cá nhân/giao dịch
  * chi tiết trừ khi giữ quyền mở rộng tương ứng. */
 export function MyCenterPage() {
+  const user = useAuthStore((s) => s.user);
   const perms = useAuthStore((s) => s.permissions);
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
@@ -280,7 +281,7 @@ export function MyCenterPage() {
               <Tile
                 label="Lưu lượng được phép"
                 value={dash?.quota_allowed == null ? '—' : String(dash.quota_allowed)}
-                sub={dash?.quota_allowed == null ? 'quota.config.dept_max_quota chưa cấu hình' : undefined}
+                sub={dash?.quota_allowed == null ? 'Chưa thiết lập hạn mức lưu lượng tối đa' : undefined}
               />
               <Tile label="Đã phân bổ" value={String(dash?.quota_allocated ?? 0)} />
               <Tile label="Đã nộp (sử dụng)" value={String(dash?.quota_submitted ?? 0)} />
@@ -412,10 +413,12 @@ export function MyCenterPage() {
           )}
 
           {hasSalaryView && (
-            <Section title="Lương & bảo hiểm">
-              <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-                Quyền <code>owner:salary_view</code> đã được cấp — xem chi tiết tại phân hệ Lương & Bảo hiểm.
-              </p>
+            <Section title="Lương & ngân sách">
+              <div className="flex flex-wrap gap-2 text-sm">
+                {canAccessUserPage(user, 'payroll') && <Button asChild variant="outline"><Link to="/admin/payroll">Bảng lương & bảo hiểm nhân viên</Link></Button>}
+                {canAccessUserPage(user, 'budgets') && <Button asChild variant="outline"><Link to="/admin/budgets">Ngân sách & dự toán năm</Link></Button>}
+                {canAccessUserPage(user, 'finance-reports') && <Button asChild variant="outline"><Link to="/admin/finance-reports">Báo cáo tài chính tổng hợp</Link></Button>}
+              </div>
             </Section>
           )}
         </>
@@ -444,7 +447,7 @@ export function MyCenterPage() {
                       ? 'Chưa cấu hình'
                       : fmtPct(q.targets.first_attempt_pass_target)
                   }
-                  sub="quality.targets — chờ xác nhận ngưỡng vận hành"
+                  sub="Ngưỡng chỉ tiêu chất lượng trung tâm"
                 />
                 <Tile
                   label="Hài lòng TB"
@@ -891,7 +894,13 @@ function DocRows({ docs }: { docs: Document[] }) {
 
 /** Đăng ký giờ tập sân trong phạm vi GV — instructor_id = chính mình,
  * khóa lấy từ lịch dạy (GV không có course:read), HV theo scope. */
-function TeacherYardSection() {
+function TeacherYardSection({
+  studentName,
+  courseLabelMap,
+}: {
+  studentName: Map<string, string>;
+  courseLabelMap: Map<string, string>;
+}) {
   const user = useAuthStore((s) => s.user);
   const schedules = useListSchedules({ per_page: 100 });
   const bookings = useListYardBookings({ per_page: 10 });
@@ -908,11 +917,13 @@ function TeacherYardSection() {
     { query: { enabled: !!courseId } },
   );
   const courseIds = useMemo(() => {
-    const m = new Map<string, string>();
+    const m = new Map<string, string>(courseLabelMap);
+    for (const b of bookings.data?.data ?? [])
+      if (b.course_id) m.set(b.course_id, b.course_code || m.get(b.course_id) || b.course_id.slice(0, 8));
     for (const s of schedules.data?.data ?? [])
-      if (s.course_id) m.set(s.course_id, s.course_id.slice(0, 8));
+      if (s.course_id && !m.has(s.course_id)) m.set(s.course_id, s.course_id.slice(0, 8));
     return [...m.entries()];
-  }, [schedules.data]);
+  }, [schedules.data, bookings.data, courseLabelMap]);
   const toggle = (id: string) =>
     setEnrollIds((s) => {
       const n = new Set(s);
@@ -963,21 +974,36 @@ function TeacherYardSection() {
         </p>
       ) : (
         <SimpleTable
-          rowKey={(b: { id?: string }) => b.id ?? ''}
+          rowKey={(b: YardBookingView) => b.schedule_id ?? ''}
           rows={bookings.data?.data ?? []}
           cols={
             [
-              { h: 'Ngày', c: (b: { date?: string }) => fmtDate(b.date) },
-              { h: 'Ca', c: (b: { shift?: string }) => SHIFT_LABELS[b.shift ?? ''] ?? b.shift ?? '—' },
-              { h: 'Giờ', c: (b: { hours?: number }) => b.hours },
+              { h: 'Ngày', c: (b: YardBookingView) => fmtDate(b.start_at) },
+              {
+                h: 'Khóa',
+                c: (b: YardBookingView) =>
+                  b.course_code ?? (b.course_id ? courseLabelMap.get(b.course_id) : undefined) ?? '—',
+              },
+              {
+                h: 'Ca',
+                c: (b: YardBookingView) => SHIFT_LABELS[b.shift ?? ''] ?? b.shift ?? '—',
+              },
+              { h: 'Giờ', c: (b: YardBookingView) => b.hours ?? '—' },
               {
                 h: 'HV',
-                c: (b: { participants?: unknown[] }) => b.participants?.length ?? 0,
+                c: (b: YardBookingView) => b.participants?.length ?? 0,
               },
-              { h: 'Trạng thái', c: (b: { status?: string }) => b.status ?? '—' },
+              {
+                h: 'Thu phí',
+                c: (b: YardBookingView) => {
+                  const exp = (b.participants ?? []).reduce((a, p) => a + (p.expected ?? 0), 0);
+                  const col = (b.participants ?? []).reduce((a, p) => a + (p.collected ?? 0), 0);
+                  return `${fmtMoney(col)} / ${fmtMoney(exp)}`;
+                },
+              },
               {
                 h: 'Thao tác',
-                c: (b: { schedule_id?: string }) => (
+                c: (b: YardBookingView) => (
                   <Button variant="outline" size="sm" onClick={() => setDetail(b)}>
                     Thu hộ / Nộp
                   </Button>
@@ -1054,7 +1080,8 @@ function TeacherYardSection() {
                     checked={enrollIds.has(e.id!)}
                     onChange={() => toggle(e.id!)}
                   />
-                  {e.id?.slice(0, 8)} — {workflowStepLabel(e.workflow_step)}
+                  {studentName.get(e.student_id ?? '') ?? e.id?.slice(0, 8)} —{' '}
+                  {workflowStepLabel(e.workflow_step)}
                 </label>
               ))}
               {courseId && !enrollments.isPending && !enrollments.data?.data?.length && (
@@ -1191,7 +1218,11 @@ function TeacherStudentRow({
               {getErrorMessage(progress.error)}
             </p>
           ) : (
-            <div className="grid gap-2 sm:grid-cols-4">
+            <div className="grid gap-2 sm:grid-cols-5">
+              <div>
+                <p className="text-xs text-muted-foreground">Lý thuyết</p>
+                <p className="font-medium tabular-nums">{p?.theory?.hours ?? 0} giờ</p>
+              </div>
               <div>
                 <p className="text-xs text-muted-foreground">Cabin</p>
                 <p className="font-medium tabular-nums">{p?.cabin?.hours ?? 0} giờ</p>
@@ -1289,6 +1320,17 @@ export function MyTeachingPage() {
       if (s.id) m.set(s.id, `${s.code ?? ''} ${s.full_name ?? ''}`.trim());
     return m;
   }, [students.data]);
+  const yardBookingsForCourses = useListYardBookings({ per_page: 20 });
+  const courseLabelMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const d of docs.data?.data ?? []) {
+      if (d.course_id && d.course_code) m.set(d.course_id, d.course_code);
+    }
+    for (const b of yardBookingsForCourses.data?.data ?? []) {
+      if (b.course_id && b.course_code) m.set(b.course_id, b.course_code);
+    }
+    return m;
+  }, [docs.data, yardBookingsForCourses.data]);
   const v = dash?.vehicle;
   const exam = dash?.upcoming_exam;
   const permitDays = daysUntil(v?.permit_expires_at);
@@ -1413,7 +1455,7 @@ export function MyTeachingPage() {
                   key={e.id}
                   e={e}
                   studentName={studentName.get(e.student_id ?? '') ?? '—'}
-                  courseLabel={e.course_id?.slice(0, 8) ?? '—'}
+                  courseLabel={(e.course_id ? courseLabelMap.get(e.course_id) : undefined) ?? (e.course_id ? `Khoá #${e.course_id.slice(0, 8)}` : '—')}
                 />
               ))}
             </div>
@@ -1448,7 +1490,7 @@ export function MyTeachingPage() {
         </Section>
       )}
 
-      {tab === 'yard' && <TeacherYardSection />}
+      {tab === 'yard' && <TeacherYardSection studentName={studentName} courseLabelMap={courseLabelMap} />}
 
       {tab === 'docs' && (
         <Section title="Tài liệu đào tạo">
@@ -1721,25 +1763,25 @@ function EnrollmentCard({
           <div className="grid gap-2 rounded-md border bg-muted/20 p-3 text-sm sm:grid-cols-5">
             <div>
               <p className="text-xs text-muted-foreground">Lý thuyết</p>
-              <p className="font-medium tabular-nums">{p?.theory?.hours ?? 0} giờ</p>
+              <p className="font-medium tabular-nums">{p?.theory?.hours ?? 0}{pv?.requirements?.theory_hours != null ? ` / ${pv.requirements.theory_hours}` : ''} giờ</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Cabin</p>
-              <p className="font-medium tabular-nums">{p?.cabin?.hours ?? 0} giờ</p>
+              <p className="font-medium tabular-nums">{p?.cabin?.hours ?? 0}{pv?.requirements?.cabin_hours != null ? ` / ${pv.requirements.cabin_hours}` : ''} giờ</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">DAT</p>
               <p className="font-medium tabular-nums">
-                {p?.dat?.km ?? 0} km · {p?.dat?.hours ?? 0} giờ
+                {p?.dat?.km ?? 0}{pv?.requirements?.dat_km != null ? ` / ${pv.requirements.dat_km}` : ''} km · {p?.dat?.hours ?? 0} giờ
               </p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">DAT ban đêm</p>
-              <p className="font-medium tabular-nums">{p?.dat?.night_hours ?? 0} giờ</p>
+              <p className="font-medium tabular-nums">{p?.dat?.night_hours ?? 0}{pv?.requirements?.dat_night_hours != null ? ` / ${pv.requirements.dat_night_hours}` : ''} giờ</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">DAT số tự động</p>
-              <p className="font-medium tabular-nums">{p?.dat?.auto_hours ?? 0} giờ</p>
+              <p className="font-medium tabular-nums">{p?.dat?.auto_hours ?? 0}{pv?.requirements?.dat_auto_hours != null ? ` / ${pv.requirements.dat_auto_hours}` : ''} giờ</p>
             </div>
           </div>
 
@@ -1947,6 +1989,8 @@ export function MyLearningPage({ showLegacyExtras = false }: { showLegacyExtras?
   const me = useDashboardMe();
   const dash = me.data?.data as
     | (StudentDashboard & {
+        course_code?: string;
+        course_name?: string;
         instructor_name?: string;
         instructor_phone?: string;
         center_name?: string;
@@ -2020,7 +2064,12 @@ export function MyLearningPage({ showLegacyExtras = false }: { showLegacyExtras?
                 <EnrollmentCard
                   key={e.id}
                   e={e}
-                  courseName={e.course_id ? courseName.get(e.course_id) : undefined}
+                  courseName={
+                    (e.course_id ? courseName.get(e.course_id) : undefined) ||
+                    ((enrollments.data?.data ?? []).every((item) => item.course_id === e.course_id) && dash?.course_code
+                      ? `${dash.course_code}${dash.course_name ? ` — ${dash.course_name}` : ''}`
+                      : undefined)
+                  }
                   defermentMonths={dash?.deferment_months ?? 12}
                 />
               ))}

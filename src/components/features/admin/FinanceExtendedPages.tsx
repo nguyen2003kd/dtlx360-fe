@@ -152,10 +152,24 @@ export function VouchersPage() {
       id: 'status',
       header: 'Trạng thái',
       cell: (r) => {
-        const st = VOUCHER_STATUS[r.approval_status ?? ''] ?? {
-          label: r.approval_status ?? '—',
-          tone: 'muted' as const,
-        };
+        const isFullyDisbursed =
+          r.direction === 'OUT' &&
+          r.approval_status === 'APPROVED' &&
+          r.amount > 0 &&
+          r.paid_amount >= r.amount;
+        const isPartialDisbursed =
+          r.direction === 'OUT' &&
+          r.approval_status === 'APPROVED' &&
+          r.paid_amount > 0 &&
+          r.paid_amount < r.amount;
+        const st = isFullyDisbursed
+          ? { label: 'Đã thực chi', tone: 'good' as const }
+          : isPartialDisbursed
+            ? { label: 'Chi một phần', tone: 'warn' as const }
+            : VOUCHER_STATUS[r.approval_status ?? ''] ?? {
+                label: r.approval_status ?? '—',
+                tone: 'muted' as const,
+              };
         return (
           <div className="flex flex-col items-start gap-1">
             <StatusBadge label={st.label} tone={st.tone} />
@@ -1062,7 +1076,7 @@ export function BudgetsPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className={panel}>
           <p className="text-xs text-muted-foreground">Dự toán doanh thu {year}</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
+          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
             {fmtMoney(rep?.total_planned_revenue)}
           </p>
           <p className="mt-0.5 text-xs text-emerald-700">
@@ -1071,7 +1085,7 @@ export function BudgetsPage() {
         </div>
         <div className={panel}>
           <p className="text-xs text-muted-foreground">Dự toán chi phí {year}</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
+          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
             {fmtMoney(rep?.total_planned_expense)}
           </p>
           <p className="mt-0.5 text-xs text-amber-700">
@@ -1080,13 +1094,13 @@ export function BudgetsPage() {
         </div>
         <div className={panel}>
           <p className="text-xs text-muted-foreground">Chênh lệch kế hoạch</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
+          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
             {fmtMoney((rep?.total_planned_revenue ?? 0) - (rep?.total_planned_expense ?? 0))}
           </p>
         </div>
         <div className={panel}>
           <p className="text-xs text-muted-foreground">Tiến độ thời gian năm</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
+          <p className="mt-1 text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
             {(rep?.elapsed_pct ?? 0).toFixed(1)}%
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">Mốc tham chiếu tốc độ thu/chi</p>

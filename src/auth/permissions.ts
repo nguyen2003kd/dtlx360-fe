@@ -357,18 +357,73 @@ export function hasAnyPermission(perms: ReadonlySet<string>, required: readonly 
   return required.length === 0 || required.some((p) => perms.has(p));
 }
 
-/** Trang staff-only: một số vai trò giữ quyền ghi nhưng surface là
- * công cụ nội bộ — BE vẫn chặn theo scope, menu không nên mở đường
- * tới các action chắc chắn 403. */
+/** Trang staff-only / center-only: một số vai trò giữ finance:read hoặc
+ * setting:read cho phạm vi hẹp (VD: INVESTOR xem phiếu nộp/hóa đơn nhóm mình,
+ * TECHNICIAN xem hóa đơn xe, các vai trò nội bộ đọc cấu hình biểu phí/quy định)
+ * nhưng không thuộc thẩm quyền quản trị tài chính trung tâm hay cài đặt hệ thống. */
 export const PAGE_ROLE_EXCLUDE: Record<string, readonly string[]> = {
-  // INVESTOR có enrollment:write (ghi hồ sơ nhóm mình) nhưng trang
-  // đánh giá là bảng staff; SetSatisfaction chặn scope INVESTOR.
   evaluations: ['INVESTOR'],
+  // Các trang tài chính toàn trung tâm: ẩn với INVESTOR (scope nhóm) và TECHNICIAN (chỉ xem hóa đơn xe & tập sân).
+  finance: ['INVESTOR', 'TECHNICIAN'],
+  vouchers: ['INVESTOR', 'TECHNICIAN'],
+  payroll: ['INVESTOR', 'TECHNICIAN'],
+  budgets: ['INVESTOR', 'TECHNICIAN'],
+  'finance-reports': ['INVESTOR', 'TECHNICIAN'],
+  transactions: ['INVESTOR', 'TECHNICIAN'],
+  reconcile: ['INVESTOR', 'TECHNICIAN'],
+  'finance-alerts': ['INVESTOR', 'TECHNICIAN'],
+  submissions: ['TECHNICIAN'],
+  'yard-bookings': ['INVESTOR'],
+  // Trang Cài đặt hệ thống chỉ dành cho Quản trị hệ thống, Chủ sở hữu và Giám đốc trung tâm.
+  settings: [
+    'TRAINING_DIRECTOR',
+    'DOCUMENT_STAFF',
+    'ACCOUNTANT',
+    'ADMIN_STAFF',
+    'TECHNICIAN',
+    'TEACHER_LEADER',
+    'INVESTOR',
+    'TEACHER',
+    'STUDENT',
+  ],
+};
+
+export const PORTAL_HOME: Record<string, string> = {
+  OWNER: 'my-center',
+  INVESTOR: 'my-group',
+  TEACHER: 'my-teaching',
+  STUDENT: 'my-learning',
+};
+
+export const PORTAL_ROLE: Record<string, string> = {
+  'my-center': 'OWNER',
+  'my-group': 'INVESTOR',
+  'my-teaching': 'TEACHER',
+  'my-learning': 'STUDENT',
 };
 
 export function canAccessPage(perms: ReadonlySet<string>, page: string): boolean {
   const required = PAGE_PERMISSIONS[page];
   return !required || hasAnyPermission(perms, required);
+}
+
+/** Kiểm tra quyền truy cập trang đầy đủ theo vai trò + quyền hiệu lực (dùng chung cho menu, guard và redirect sau đăng nhập). */
+export function isPageAccessibleForRole(
+  role: string | undefined,
+  perms: ReadonlySet<string>,
+  page: string,
+): boolean {
+  return (
+    canAccessPage(perms, page) &&
+    !(role === 'OWNER' && aggregateBlockedFor(perms, page)) &&
+    (!PORTAL_ROLE[page] || PORTAL_ROLE[page] === role) &&
+    !(role != null && PAGE_ROLE_EXCLUDE[page]?.includes(role))
+  );
+}
+
+export function defaultHomePathForRole(role: string | undefined): string {
+  const portal = role ? PORTAL_HOME[role] : undefined;
+  return portal ? `/admin/${portal}` : '/admin';
 }
 
 /**

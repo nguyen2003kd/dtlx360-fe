@@ -1134,6 +1134,25 @@ export function QualityDashboardPage() {
     { per_page: 100, sort: 'code' },
     { query: { enabled: hasPermission(permissions, 'instructor:read') } },
   );
+  const instructorCodeMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const inst of instructors.data?.data ?? []) {
+      if (inst.id && inst.code) m.set(inst.id, inst.code);
+    }
+    return m;
+  }, [instructors.data]);
+  const formatLimitation = (raw: string) => {
+    if (raw.startsWith('lich_su_thieu:')) {
+      return 'Một số hồ sơ từ bước 6 trở lên chưa có lượt sát hạch ghi nhận trong hệ thống (ví dụ hồ sơ chuyển tiếp hoặc chưa chốt kỳ thi).';
+    }
+    if (raw.startsWith('vang_thi:')) {
+      return 'Các lượt vắng thi được tách riêng, không tính vào mẫu số tỷ lệ đạt.';
+    }
+    if (raw.startsWith('chi_tieu_chua_cau_hinh:')) {
+      return 'Chưa cấu hình ngưỡng chỉ tiêu chất lượng tại Cài đặt hệ thống.';
+    }
+    return raw;
+  };
   const params = {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -1278,7 +1297,7 @@ export function QualityDashboardPage() {
                   <p className="font-medium">Hạn chế dữ liệu</p>
                   <ul className="mt-1 list-disc pl-5">
                     {r.data_limitations.map((l, i) => (
-                      <li key={i}>{l}</li>
+                      <li key={i}>{formatLimitation(l)}</li>
                     ))}
                   </ul>
                 </div>
@@ -1318,7 +1337,7 @@ export function QualityDashboardPage() {
                             key={i.instructor_id}
                             className={i.below_target === true ? 'bg-red-50' : undefined}
                           >
-                            <td>{i.instructor_id?.slice(0, 8)}</td>
+                            <td>{(i.instructor_id && instructorCodeMap.get(i.instructor_id)) ?? i.instructor_id?.slice(0, 8)}</td>
                             <td>{i.instructor_name}</td>
                             <td className="text-right tabular-nums">
                               {i.first_attempt_denom ?? 0}
