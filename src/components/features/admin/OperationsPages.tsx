@@ -7,14 +7,18 @@
 //   AuditLogPage    — Nhật ký audit (GET /audit-logs, audit:read —
 //     SYSTEM_ADMIN; bảng append-only, chỉ đọc).
 import { useMemo, useRef, useState } from 'react';
-import { ClipboardCheck, Eye, Search, Upload } from 'lucide-react';
+import { ClipboardCheck, Eye, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { Field, Input, Select } from '@/components/shared/Field';
+import { FileDropzone } from '@/components/shared/FileDropzone';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
 import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { Can } from '@/auth/PermissionGuard';
+import { hasPermission } from '@/auth/permissions';
+import { useAuthStore } from '@/stores/auth';
 import { useServerList } from '@/hooks/use-server-list';
 import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
@@ -411,7 +415,6 @@ function StudentViolationDetail({
 }
 
 function C08ImportCard() {
-  const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const preview = usePreviewC08Import();
@@ -453,33 +456,29 @@ function C08ImportCard() {
   };
 
   return (
-    <div className={panel}>
-      <h3 className="font-semibold">Nhập dữ liệu tra cứu C08</h3>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Tệp Excel theo biểu mẫu chuẩn; các trường hợp đã có ngày trả lại giấy phép sẽ tự động bỏ qua. Cảnh báo C08 dùng để rà soát hồ sơ, không tự động chặn xét tốt nghiệp.
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".xlsx"
-          className="hidden"
-          disabled={importing}
-          onChange={(e) => {
-            if (busy.current) return;
-            preview.reset();
-            setFile(e.target.files?.[0] ?? null);
-            setConfirmed(false);
-          }}
-        />
-        <Button
-          variant={file ? 'outline' : 'default'}
-          disabled={importing}
-          onClick={() => fileRef.current?.click()}
-        >
-          <Upload size={15} />
-          {file ? file.name : 'Chọn tệp'}
-        </Button>
+    <div className={`${panel} space-y-3`}>
+      <div>
+        <h3 className="font-semibold">Nhập dữ liệu tra cứu C08</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Tệp Excel (.xlsx) theo biểu mẫu chuẩn; các trường hợp đã có ngày trả lại giấy phép sẽ tự động bỏ qua. Cảnh báo C08 dùng để rà soát hồ sơ và chặn trước khi đăng ký kỳ sát hạch chính thức.
+        </p>
+      </div>
+      <FileDropzone
+        file={file}
+        onFileChange={(picked) => {
+          if (busy.current) return;
+          preview.reset();
+          setFile(picked);
+          setConfirmed(false);
+        }}
+        accept=".xlsx"
+        disabled={importing}
+        ariaLabel="Chọn tệp C08 (.xlsx)"
+        title="Kéo thả tệp vi phạm C08 vào đây"
+        hint="hoặc nhấp để chọn từ máy tính · kiểm tra dòng hợp lệ trước khi ghi"
+        formats={['XLSX']}
+      />
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           variant={file && (!report || confirmed) ? 'default' : 'outline'}
           onClick={onPreview}
@@ -525,6 +524,8 @@ function C08ImportCard() {
 export function ViolationsPage() {
   const list = useServerList({ sort: 'created_at' });
   const [detailId, setDetailId] = useState('');
+  const [tab, setTab] = useState<'list' | 'import'>('list');
+  const canImport = hasPermission(useAuthStore((s) => s.permissions), 'data:import');
 
   const params = useMemo(
     () => ({ ...list.params, has_violations: true, per_page: list.perPage }),
@@ -585,29 +586,41 @@ export function ViolationsPage() {
           </p>
         </div>
       </header>
-      <Can permission="data:import">
+      {canImport && (
+        <Tabs
+          label="Phân hệ vi phạm C08"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'list', label: 'Danh sách học viên vi phạm' },
+            { value: 'import', label: 'Nhập tệp C08 (.xlsx)' },
+          ]}
+        />
+      )}
+      {canImport && tab === 'import' ? (
         <C08ImportCard />
-      </Can>
-      <ServerTable
-        data={q.data?.data}
-        meta={q.data?.meta}
-        columns={columns}
-        rowKey={(s) => s.id ?? ''}
-        isPending={q.isPending}
-        isError={q.isError}
-        error={q.error}
-        onRetry={() => void q.refetch()}
-        searchInput={list.searchInput}
-        onSearchInput={list.setSearchInput}
-        searchPlaceholder="Tìm mã / tên / CCCD..."
-        sort={list.sort}
-        order={list.order}
-        onToggleSort={list.toggleSort}
-        page={list.page}
-        onPage={list.setPage}
-        perPage={list.perPage}
-        onPerPage={list.setPageSize}
-      />
+      ) : (
+        <ServerTable
+          data={q.data?.data}
+          meta={q.data?.meta}
+          columns={columns}
+          rowKey={(s) => s.id ?? ''}
+          isPending={q.isPending}
+          isError={q.isError}
+          error={q.error}
+          onRetry={() => void q.refetch()}
+          searchInput={list.searchInput}
+          onSearchInput={list.setSearchInput}
+          searchPlaceholder="Tìm mã / tên / CCCD..."
+          sort={list.sort}
+          order={list.order}
+          onToggleSort={list.toggleSort}
+          page={list.page}
+          onPage={list.setPage}
+          perPage={list.perPage}
+          onPerPage={list.setPageSize}
+        />
+      )}
       <StudentViolationDetail studentId={detailId} onClose={() => setDetailId('')} />
     </section>
   );

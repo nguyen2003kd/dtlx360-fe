@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { ROLE_LABELS } from '@/auth/permissions';
@@ -1653,10 +1654,29 @@ function SettingCard({ settingKey, configured }: { settingKey: SettingKey; confi
   );
 }
 
+const SETTING_TAB_BY_KEY: Record<SettingKey, 'center' | 'training' | 'exam' | 'finance'> = {
+  'center.info': 'center',
+  'instructor.code': 'center',
+  'ekyc.roadmap': 'center',
+  'training.programs': 'training',
+  'documents.rules': 'training',
+  'quota.config': 'training',
+  'exam.config': 'exam',
+  'quality.targets': 'exam',
+  'alerts.config': 'exam',
+  'fees.schedule': 'finance',
+  'spending.limits': 'finance',
+};
+
 export default function SettingsPage() {
   const list = useListSettings();
+  const [tab, setTab] = useState<'center' | 'training' | 'exam' | 'finance'>('center');
+  const items = list.data?.data ?? [];
+  const filteredItems = items.filter(
+    (info) => (SETTING_TAB_BY_KEY[info.key as SettingKey] ?? 'center') === tab,
+  );
   return (
-    <section>
+    <section className="space-y-4">
       <header className="ops-page-heading">
         <div>
           <h1 className="text-2xl font-semibold">Cài đặt hệ thống</h1>
@@ -1676,16 +1696,32 @@ export default function SettingsPage() {
         </div>
       )}
       {list.data && (
-        <div className="space-y-4">
-          {(list.data.data ?? []).map((info) => (
-            <SettingCard
-              key={info.key}
-              settingKey={info.key as SettingKey}
-              configured={!!info.configured}
-            />
-          ))}
-          {!list.data.data?.length && <EmptyState title="Chưa có key cấu hình nào" />}
-        </div>
+        <>
+          <Tabs
+            label="Nhóm cài đặt hệ thống"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'center', label: 'Trung tâm & Định danh' },
+              { value: 'training', label: 'Đào tạo & Hồ sơ' },
+              { value: 'exam', label: 'Thi cử & Cảnh báo' },
+              { value: 'finance', label: 'Biểu phí & Hạn mức' },
+            ]}
+          />
+          <div className="space-y-4">
+            {filteredItems.map((info) => (
+              <SettingCard
+                key={info.key}
+                settingKey={info.key as SettingKey}
+                configured={!!info.configured}
+              />
+            ))}
+            {!items.length && <EmptyState title="Chưa có key cấu hình nào" />}
+            {items.length > 0 && !filteredItems.length && (
+              <EmptyState title="Không có mục cấu hình trong nhóm này" />
+            )}
+          </div>
+        </>
       )}
     </section>
   );

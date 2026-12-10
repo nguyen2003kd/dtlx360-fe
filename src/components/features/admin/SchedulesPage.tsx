@@ -1,8 +1,12 @@
+import ImportDataButton from './ImportDataDialog';
 import { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Copy, Download, Eye, Pencil, Plus, Settings2, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
 import { CalendarDatePicker } from '@/components/ui/calendar-date-picker';
+import { adminPagePath } from '@/configs/app-routes';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { CopyTableButton } from '@/components/shared/CopyTableButton';
 import { Field, Input, Select } from '@/components/shared/Field';
@@ -716,6 +720,7 @@ function ParticipantsDialog({
 // ---------- Main page ----------
 
 export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
+  const navigate = useNavigate();
   const title = type === 'CABIN' ? 'Lịch Cabin' : 'Lịch DAT';
   const permissions = useAuthStore((s) => s.permissions);
   const canManage = useScheduleManagement();
@@ -876,8 +881,10 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
         <div className="flex justify-end gap-1">
           <Button
             variant="ghost"
+            size="icon"
+            className="ops-row-action"
             onClick={() => void copyZaloForSchedule(s)}
-            title="Sao chép lịch gửi Zalo"
+            title="Gửi Zalo"
             aria-label="Sao chép lịch gửi Zalo"
           >
             <Copy size={15} />
@@ -886,7 +893,9 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
             <>
               <Button
                 variant="ghost"
-                title="Gán số máy Cabin & ca học"
+                size="icon"
+                className="ops-row-action"
+                title="Gán máy Cabin"
                 aria-label="Gán máy Cabin"
                 onClick={() => {
                   const meta = (s.meta ?? {}) as Record<string, unknown>;
@@ -899,7 +908,7 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
               </Button>
             </>
           )}
-          <Button variant="ghost" onClick={() => setViewing(s)} aria-label="Xem HV">
+          <Button variant="ghost" size="icon" className="ops-row-action" onClick={() => setViewing(s)} title="Xem HV" aria-label="Xem HV">
             <Eye size={15} />
           </Button>
           {canManage && <>
@@ -913,14 +922,15 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
 
   return (
     <section className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="ops-page-heading">
         <div>
-          <h1 className="text-2xl font-semibold">{title}</h1>
+          <h1 className="text-2xl font-semibold">Lịch thực hành — {title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Lịch dự kiến — kết quả học thực tế ghi nhận qua trạng thái tham gia / import.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <ImportDataButton kind={type === 'CABIN' ? 'cabin' : 'dat'} label={type === 'CABIN' ? 'Nhập kết quả Cabin' : 'Nhập kết quả DAT'} />
           {/* HDSD §14: "Bấm Sao chép sang Excel để gửi lịch cho giáo
               viên" — toàn bộ lịch theo bộ lọc hiện tại. */}
           <CopyTableButton
@@ -967,6 +977,19 @@ export default function SchedulesPage({ type }: { type: 'CABIN' | 'DAT' }) {
           </>}
         </div>
       </header>
+
+      <Tabs
+        label="Loại lịch thực hành"
+        value={type}
+        onChange={(next) => {
+          if (next === type) return;
+          navigate(adminPagePath(next === 'CABIN' ? 'cabins' : 'dat'));
+        }}
+        items={[
+          { value: 'CABIN', label: 'Lịch học Cabin' },
+          { value: 'DAT', label: 'Lịch học DAT' },
+        ]}
+      />
 
       <div className={cn(panel, 'grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-5')}>
         <Field label="Khoá học">
