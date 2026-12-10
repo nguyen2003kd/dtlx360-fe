@@ -1,16 +1,9 @@
 import { useMemo } from 'react';
 import { workflowStepLabel } from '@/lib/workflow-steps';
-import { useGetSetting } from '@/api/endpoints/settings/settings';
 import { useEnrollmentLookup, useStudentLookup } from '@/hooks/use-paged-lookups';
+import { useLicenseClasses } from '@/components/features/admin/courses/useLicenseClasses';
 
-export function useLicenseClasses(): string[] {
-  const programs = useGetSetting('training.programs');
-  return useMemo(() => {
-    const value = programs.data?.data?.value;
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
-    return Object.keys(value as Record<string, unknown>).sort();
-  }, [programs.data]);
-}
+export { useLicenseClasses };
 
 /** enrollment_id → "mã HV · họ tên" cho các picker. */
 

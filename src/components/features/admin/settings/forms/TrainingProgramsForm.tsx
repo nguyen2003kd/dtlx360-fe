@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
+import { useListTrainingClasses } from '@/api/admissions';
 import { LICENSE_CLASSES, type JsonMap, num, type FormProps } from '@/components/features/admin/settings/settings-meta';
 import { FormFooter } from '@/components/features/admin/settings/forms/FormFooter';
 
@@ -43,6 +44,31 @@ function blankProgramRow(): ProgramRow {
 }
 
 export function TrainingProgramsForm({ initial, onSave, pending, canManage }: FormProps) {
+  const catalogQuery = useListTrainingClasses({ active_only: true });
+  const availableClasses = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ code: string; label: string }> = [];
+    for (const tc of catalogQuery.data?.data ?? []) {
+      const key = tc.code.trim().toUpperCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        code: tc.code,
+        label:
+          tc.short_label && tc.short_label.toUpperCase() !== tc.code.toUpperCase()
+            ? `${tc.code} — ${tc.short_label}`
+            : `${tc.code} — ${tc.name}`,
+      });
+    }
+    for (const fallback of LICENSE_CLASSES) {
+      const key = fallback.toUpperCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({ code: fallback, label: fallback });
+    }
+    return list;
+  }, [catalogQuery.data]);
+
   const [rows, setRows] = useState<ProgramRow[]>(() =>
     Object.entries(initial).map(([cls, raw]) => {
       const p = (raw ?? {}) as JsonMap;
@@ -102,9 +128,13 @@ export function TrainingProgramsForm({ initial, onSave, pending, canManage }: Fo
                 disabled={!canManage}
               >
                 <option value="">-- Hạng --</option>
-                {LICENSE_CLASSES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+                {r.cls &&
+                  !availableClasses.some(
+                    (item) => item.code.toUpperCase() === r.cls.trim().toUpperCase(),
+                  ) && <option value={r.cls}>{r.cls}</option>}
+                {availableClasses.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.label}
                   </option>
                 ))}
               </Select>

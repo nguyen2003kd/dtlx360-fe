@@ -22,7 +22,6 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { appRoutes } from '@/configs/app-routes';
 import { appConfig } from '@/configs/base';
 import { cn } from '@/lib/utils';
-import { LearnerLogin } from './LearnerLogin';
 import type { Profile } from './learner-storage';
 import type { License } from './v16j-domain';
 import './practice.css';
@@ -67,8 +66,6 @@ export function PublicSiteShell({
   activeMode,
   running = false,
   profile,
-  defaultKind,
-  onEnterProfile,
   onLogoutProfile,
   onNavigateMode,
   onResetAdmissions,
@@ -79,7 +76,6 @@ export function PublicSiteShell({
 }: PublicSiteShellProps) {
   const navigate = useNavigate();
   const guest = !profile.phone;
-  const [loginOpen, setLoginOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [moreMenu, setMoreMenu] = useState(false);
@@ -192,7 +188,7 @@ export function PublicSiteShell({
               onClick={() => {
                 setMobileMenu(false);
                 setMoreMenu(false);
-                if (guest) setLoginOpen(true);
+                if (guest) navigate(appRoutes.login);
                 else setLogoutOpen(true);
               }}
             >
@@ -317,16 +313,6 @@ export function PublicSiteShell({
         </div>
         <div className="site-footer-bottom">DTLX360 · Nền tảng học lái xe</div>
       </footer>
-
-      <LearnerLogin
-        open={loginOpen && !running}
-        onOpenChange={setLoginOpen}
-        defaultKind={defaultKind ?? profile.kind}
-        onEnter={(p) => {
-          setLoginOpen(false);
-          onEnterProfile(p);
-        }}
-      />
 
       <ConfirmDialog
         open={logoutOpen && !running}

@@ -24,6 +24,8 @@ export interface Course {
   name?: string;
   license_class?: string;
   /** @nullable */
+  campus_code?: string | null;
+  /** @nullable */
   start_date?: string | null;
   /** @nullable */
   end_date?: string | null;

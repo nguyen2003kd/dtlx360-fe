@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 export const formSchema = z
   .object({
-    code: z.string().trim().min(1, 'Vui lòng nhập mã khoá').max(50),
     name: z.string().trim().min(1, 'Vui lòng nhập tên khoá').max(200),
-    license_class: z.string().trim().min(1, 'Chọn hạng đào tạo').max(10),
+    license_class: z.string().trim().min(1, 'Chọn hạng đào tạo').max(30),
+    campus_code: z.string().max(20).optional(),
     start_date: z.string(),
     end_date: z.string(),
     target_students: z.string(),
@@ -16,5 +16,3 @@ export const formSchema = z
   );
 
 export type FormValues = z.infer<typeof formSchema>;
-
-/** License-class options = các hạng đã cấu hình trong `training.programs`. */

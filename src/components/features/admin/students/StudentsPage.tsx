@@ -16,6 +16,13 @@ import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import { useDeleteStudent, useListStudents } from '@/api/endpoints/students/students';
+import {
+  downloadEnrollmentsExcel,
+  downloadOnlineAdmissionsExcel,
+  downloadStudentsExcel,
+  type ExportBundleMode,
+} from '@/api/student-exports';
+import { StudentExportMenu } from '@/components/shared/StudentExportMenu';
 import type { Student } from '@/api/models';
 import { ListStudentsAlert } from '@/api/models';
 import { StatusBadge } from '@/components/features/admin/common';
@@ -23,6 +30,7 @@ import { ALERT_GROUPS } from '@/components/features/admin/students/student-share
 import { StudentFormDialog } from '@/components/features/admin/students/StudentFormDialog';
 import { IntakeDialog } from '@/components/features/admin/students/intake/IntakeDialog';
 import { StudentDetail } from '@/components/features/admin/students/StudentDetail';
+import { OnlineAdmissionsTab } from '@/components/features/admin/students/admissions/OnlineAdmissionsTab';
 import { EnrollmentsTab } from '@/components/features/admin/enrollments/EnrollmentsTab';
 
 export default function StudentsPage() {
@@ -31,17 +39,41 @@ export default function StudentsPage() {
     sort: 'code',
   });
   const query = useListStudents(list.params);
-  // ORM-073 — ?tab=enrollments từ deep-link bấm số HV từng bước.
-  const [tab, setTab] = useState<'students' | 'enrollments'>(() =>
-    new URLSearchParams(window.location.search).get('tab') === 'enrollments'
-      ? 'enrollments'
-      : 'students',
-  );
+  const currentUser = useAuthStore((s) => s.user);
+  const canViewOnlineAdmissions =
+    !currentUser?.linked_entity_id &&
+    currentUser?.role !== 'INVESTOR' &&
+    currentUser?.role !== 'TEACHER' &&
+    currentUser?.role !== 'STUDENT';
+  // ORM-073 — ?tab=enrollments | ?tab=admissions từ deep-link.
+  const [tab, setTab] = useState<'students' | 'enrollments' | 'admissions'>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t === 'enrollments') return 'enrollments';
+    if (t === 'admissions') return 'admissions';
+    return 'students';
+  });
   const [form, setForm] = useState<Student | 'new' | null>(null);
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [enrolling, setEnrolling] = useState<Student | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Student | null>(null);
+
+  const handleHeaderExport = async (bundle: ExportBundleMode) => {
+    if (tab === 'admissions' && canViewOnlineAdmissions) {
+      await downloadOnlineAdmissionsExcel(undefined, bundle);
+    } else if (tab === 'enrollments') {
+      await downloadEnrollmentsExcel(undefined, undefined, bundle);
+    } else {
+      await downloadStudentsExcel(
+        {
+          search: list.searchInput.trim() || undefined,
+          cccd_last4: list.filters.cccd_last4,
+          alert: list.filters.alert,
+        },
+        bundle,
+      );
+    }
+  };
   // ORM-070: deep-link ?student=<id> — trang Cảnh báo mở đúng hồ sơ
   // học viên cần xử lý thay vì trang danh sách chung.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -168,6 +200,7 @@ export default function StudentsPage() {
           </p>
         </div>
         <div className="ui-page-actions">
+          <StudentExportMenu onExport={handleHeaderExport} />
           <ImportDataButton kind="theory" label="Nhập tệp tổng hợp học trực tuyến" />
           {canManage && canEnroll && (
             <Button onClick={() => setIntakeOpen(true)}>
@@ -191,6 +224,9 @@ export default function StudentsPage() {
         items={[
           { value: 'students', label: 'Hồ sơ học viên' },
           { value: 'enrollments', label: 'Ghi danh khóa học' },
+          ...(canViewOnlineAdmissions
+            ? [{ value: 'admissions' as const, label: 'Tuyển sinh trực tuyến' }]
+            : []),
         ]}
       />
 
@@ -268,6 +304,8 @@ export default function StudentsPage() {
             </div>
           }
         />
+      ) : tab === 'admissions' && canViewOnlineAdmissions ? (
+        <OnlineAdmissionsTab />
       ) : (
         <EnrollmentsTab />
       )}

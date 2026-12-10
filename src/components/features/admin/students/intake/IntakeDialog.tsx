@@ -14,6 +14,8 @@ import { useAuthStore } from '@/stores/auth';
 import { useCreateStudent, useParseStudentQR, useParseStudentQRImage } from '@/api/endpoints/students/students';
 import { useCreateEnrollment, useMarkEnrollmentDocument } from '@/api/endpoints/enrollments/enrollments';
 import { useListCourses } from '@/api/endpoints/courses/courses';
+import { useListTrainingClasses } from '@/api/admissions';
+import { isUpgradeClass } from '@/components/features/admissions/admissions-domain';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
 import { useListInstructors, useUpdateInstructor } from '@/api/endpoints/instructors/instructors';
 import type { CreateStudentRequest, Student } from '@/api/models';
@@ -36,6 +38,10 @@ export function IntakeDialog({ onClose, existing }: { onClose: () => void; exist
   const courses = useListCourses(
     { per_page: 100, status: 'OPEN' },
     { query: { enabled: permissions.has('course:read') } },
+  );
+  const trainingClasses = useListTrainingClasses(
+    { active_only: true },
+    permissions.has('course:read'),
   );
   const investors = useListInvestors(
     { per_page: 100 },
@@ -77,8 +83,30 @@ export function IntakeDialog({ onClose, existing }: { onClose: () => void; exist
       instructor_id: '',
       contact_instructor_id: '',
       health_check_date: '',
+      existing_license_no: '',
+      existing_license_class: '',
+      existing_license_issued_at: '',
+      existing_license_expires_at: '',
     },
   });
+
+  const selectedCourse = (courses.data?.data ?? []).find((c) => c.id === watch('course_id'));
+  const matchedTrainingClass = (trainingClasses.data?.data ?? []).find(
+    (tc) =>
+      selectedCourse?.license_class &&
+      tc.code.toUpperCase() === selectedCourse.license_class.toUpperCase(),
+  );
+  const isUpgradeCourse = matchedTrainingClass
+    ? matchedTrainingClass.is_upgrade
+    : selectedCourse?.license_class
+      ? isUpgradeClass(selectedCourse.license_class)
+      : false;
+  const existingGplxChoices = matchedTrainingClass?.allowed_existing_classes
+    ? matchedTrainingClass.allowed_existing_classes
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : ['A1', 'A', 'B.01', 'B1', 'B', 'B2', 'C1', 'C', 'D1', 'D2', 'D', 'BE', 'C1E', 'CE', 'DE'];
 
   const selectedInstructor = (instructors.data?.data ?? []).find(
     (t) => t.id === watch('contact_instructor_id'),
@@ -140,6 +168,49 @@ export function IntakeDialog({ onClose, existing }: { onClose: () => void; exist
       (!savedIdRef.current && !permissions.has('student:manage'))
     )
       return;
+    if (
+      values.existing_license_issued_at &&
+      values.existing_license_expires_at &&
+      values.existing_license_expires_at < values.existing_license_issued_at
+    ) {
+      setError('existing_license_expires_at', {
+        type: 'manual',
+        message: 'Ngày hết hạn không được nhỏ hơn ngày cấp',
+      });
+      return;
+    }
+    if (isUpgradeCourse) {
+      let missingUpgradeInfo = false;
+      if (!values.existing_license_no.trim()) {
+        setError('existing_license_no', {
+          type: 'manual',
+          message: 'Bắt buộc nhập số GPLX đã có khi nâng hạng',
+        });
+        missingUpgradeInfo = true;
+      }
+      if (!values.existing_license_class.trim()) {
+        setError('existing_license_class', {
+          type: 'manual',
+          message: 'Bắt buộc chọn hạng GPLX đã có khi nâng hạng',
+        });
+        missingUpgradeInfo = true;
+      }
+      if (!values.existing_license_issued_at) {
+        setError('existing_license_issued_at', {
+          type: 'manual',
+          message: 'Bắt buộc nhập ngày cấp GPLX đã có',
+        });
+        missingUpgradeInfo = true;
+      }
+      if (!values.existing_license_expires_at) {
+        setError('existing_license_expires_at', {
+          type: 'manual',
+          message: 'Bắt buộc nhập ngày hết hạn GPLX đã có',
+        });
+        missingUpgradeInfo = true;
+      }
+      if (missingUpgradeInfo) return;
+    }
     inFlight.current = true;
     const studentData: CreateStudentRequest = {
       code: values.code.trim(),
@@ -159,6 +230,18 @@ export function IntakeDialog({ onClose, existing }: { onClose: () => void; exist
           ...(values.instructor_id ? { instructor_id: values.instructor_id } : {}),
           ...(values.contact_instructor_id ? { contact_instructor_id: values.contact_instructor_id } : {}),
           ...(values.health_check_date ? { health_check_date: values.health_check_date } : {}),
+          ...(values.existing_license_no.trim()
+            ? { existing_license_no: values.existing_license_no.trim() }
+            : {}),
+          ...(values.existing_license_class.trim()
+            ? { existing_license_class: values.existing_license_class.trim() }
+            : {}),
+          ...(values.existing_license_issued_at
+            ? { existing_license_issued_at: values.existing_license_issued_at }
+            : {}),
+          ...(values.existing_license_expires_at
+            ? { existing_license_expires_at: values.existing_license_expires_at }
+            : {}),
         },
         {
           createStudent: async (data) => {
@@ -396,6 +479,57 @@ export function IntakeDialog({ onClose, existing }: { onClose: () => void; exist
           <Field label="Ngày khám sức khoẻ" error={errors.health_check_date?.message}>
             <Input type="date" {...register('health_check_date')} />
           </Field>
+        </fieldset>
+
+        <fieldset
+          disabled={pending}
+          className={`space-y-3 rounded-md border p-3 ${
+            isUpgradeCourse ? 'border-amber-300 bg-amber-50/40' : ''
+          }`}
+        >
+          <legend className="px-1 text-xs font-medium text-muted-foreground">
+            Thông tin GPLX đã có{' '}
+            {isUpgradeCourse
+              ? '(Bắt buộc đối với khoá nâng hạng)'
+              : '(Nhập khi học viên đã có GPLX hoặc ghi danh nâng hạng)'}
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Field
+              label="Số GPLX đã có"
+              required={isUpgradeCourse}
+              error={errors.existing_license_no?.message}
+            >
+              <Input placeholder="VD: 790201234567" {...register('existing_license_no')} />
+            </Field>
+            <Field
+              label="Hạng GPLX đã có"
+              required={isUpgradeCourse}
+              error={errors.existing_license_class?.message}
+            >
+              <Select {...register('existing_license_class')}>
+                <option value="">— Chưa có —</option>
+                {existingGplxChoices.map((cls) => (
+                  <option key={cls} value={cls}>
+                    {cls.startsWith('Hạng') ? cls : `Hạng ${cls}`}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label="Ngày cấp GPLX đã có"
+              required={isUpgradeCourse}
+              error={errors.existing_license_issued_at?.message}
+            >
+              <Input type="date" {...register('existing_license_issued_at')} />
+            </Field>
+            <Field
+              label="Ngày hết hạn GPLX đã có"
+              required={isUpgradeCourse}
+              error={errors.existing_license_expires_at?.message}
+            >
+              <Input type="date" {...register('existing_license_expires_at')} />
+            </Field>
+          </div>
         </fieldset>
 
         {/* [§11.1] Đánh dấu giấy tờ bản giấy đã nhận khi tiếp nhận —

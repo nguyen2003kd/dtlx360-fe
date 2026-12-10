@@ -30,6 +30,14 @@ export interface Enrollment {
   contact_instructor_id?: string | null;
   /** @nullable */
   health_check_date?: string | null;
+  /** @nullable */
+  existing_license_class?: string | null;
+  /** @nullable */
+  existing_license_no?: string | null;
+  /** @nullable */
+  existing_license_issued_at?: string | null;
+  /** @nullable */
+  existing_license_expires_at?: string | null;
   /**
    * Hệ thống quản lý — FE không ghi trực tiếp.
    * @minimum 1

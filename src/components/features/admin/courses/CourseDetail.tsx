@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Loading } from '@/components/shared/Feedback';
+import { StudentExportMenu } from '@/components/shared/StudentExportMenu';
 import { hasPermission } from '@/auth/permissions';
 import { getErrorMessage } from '@/utils/error';
 import { useAuthStore } from '@/stores/auth';
 import { useGetCourse } from '@/api/endpoints/courses/courses';
+import { downloadEnrollmentsExcel } from '@/api/student-exports';
 import { cn } from '@/lib/utils';
 import { DetailRow, StatusBadge } from '@/components/features/admin/common';
 import { fmtDate } from '@/components/features/admin/format';
@@ -21,6 +23,7 @@ export function CourseDetail({ courseId }: { courseId: string }) {
     'info',
   );
   const permissions = useAuthStore((s) => s.permissions);
+  const canExportCourseStudents = hasPermission(permissions, 'student:read');
   if (q.isPending) return <Loading label="Đang tải khoá học..." />;
   if (q.isError || !q.data?.data)
     return (
@@ -40,30 +43,51 @@ export function CourseDetail({ courseId }: { courseId: string }) {
   ];
   return (
     <div>
-      <div className="mb-4 flex gap-1 border-b">
-        {tabs
-          .filter(([, , visible]) => visible)
-          .map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={cn(
-                'border-b-2 px-3 py-2 text-sm font-medium',
-                tab === key
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {label}
-            </button>
-          ))}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b">
+        <div className="flex flex-wrap gap-1">
+          {tabs
+            .filter(([, , visible]) => visible)
+            .map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={cn(
+                  'border-b-2 px-3 py-2 text-sm font-medium',
+                  tab === key
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+        </div>
+        {canExportCourseStudents && c.id && (
+          <div className="mb-1">
+            <StudentExportMenu
+              label="Xuất Excel học viên"
+              onExport={async (bundle) => {
+                if (!c.id) return;
+                await downloadEnrollmentsExcel({ course_id: c.id }, c.code, bundle);
+              }}
+            />
+          </div>
+        )}
       </div>
       {tab === 'info' && (
         <div>
           <DetailRow label="Mã khoá">{c.code}</DetailRow>
           <DetailRow label="Tên khoá">{c.name}</DetailRow>
-          <DetailRow label="Hạng đào tạo">{c.license_class}</DetailRow>
+          <DetailRow label="Nơi ghi danh / Cơ sở">{c.campus_code || 'Tất cả cơ sở'}</DetailRow>
+          <DetailRow label="Hạng đào tạo">
+            {c.license_class}
+            {typeof snapshot.training_class_name === 'string' &&
+            snapshot.training_class_name &&
+            snapshot.training_class_name !== c.license_class
+              ? ` — ${snapshot.training_class_name}`
+              : ''}
+          </DetailRow>
           <DetailRow label="Khai giảng → Bế giảng">
             {fmtDate(c.start_date)} → {fmtDate(c.end_date)}
           </DetailRow>

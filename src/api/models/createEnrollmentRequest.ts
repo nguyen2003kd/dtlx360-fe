@@ -21,4 +21,8 @@ export interface CreateEnrollmentRequest {
   instructor_id?: string;
   contact_instructor_id?: string;
   health_check_date?: string;
+  existing_license_class?: string | null;
+  existing_license_no?: string | null;
+  existing_license_issued_at?: string | null;
+  existing_license_expires_at?: string | null;
 }

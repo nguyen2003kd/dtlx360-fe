@@ -15,7 +15,9 @@ export const REPORT1_LABELS: Record<string, { label: string; tone: 'warn' | 'goo
 };
 
 export const SNAPSHOT_FIELDS: Array<[string, string]> = [
-  ['license_class', 'Hạng đào tạo'],
+  ['license_class', 'Mã hạng đào tạo'],
+  ['gplx_class', 'Hạng GPLX cấp'],
+  ['training_days', 'Thời gian đào tạo chuẩn (ngày)'],
   ['duration_months', 'Thời lượng (tháng)'],
   ['total_hours', 'Tổng giờ'],
   ['theory_hours', 'Giờ lý thuyết'],
