@@ -102,6 +102,10 @@ export default defineConfig(({ command, mode }) => {
         ]),
       ),
     },
+    // Only run project tests; local tooling snapshots and caches are not test suites.
+    test: {
+      include: ['src/**/*.{test,spec}.{ts,tsx,js,jsx}', 'tests/**/*.{test,spec}.{ts,tsx,js,jsx}'],
+    },
     server: { port: 5173 },
   };
 });

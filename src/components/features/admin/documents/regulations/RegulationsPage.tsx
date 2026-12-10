@@ -1,0 +1,147 @@
+import { useState } from 'react';
+import { Download, Pencil } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
+import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { useServerList } from '@/hooks/use-server-list';
+import { hasPermission } from '@/auth/permissions';
+import { useAuthStore } from '@/stores/auth';
+import { useQueryClient } from '@tanstack/react-query';
+import { useListDocuments } from '@/api/endpoints/documents/documents';
+import type { Document } from '@/api/models';
+import { fmtDate } from '@/components/features/admin/format';
+import { LegalStatusBadge } from '@/components/features/admin/common';
+import { useCourseOptions } from '@/components/features/admin/documents/useCourseOptions';
+import { openDownload } from '@/components/features/admin/documents/document-helpers';
+import { EditDialog } from '@/components/features/admin/documents/EditDialog';
+import { DetailDialog } from '@/components/features/admin/documents/DetailDialog';
+import { EkycRoadmapPanel } from '@/components/features/admin/documents/regulations/EkycRoadmapPanel';
+
+export function RegulationsPage() {
+  const list = useServerList<Record<string, never>>({
+    perPage: 10,
+    sort: 'updated_at',
+    order: 'desc',
+    filters: {},
+  });
+  const params = { ...list.params, category: 'REGULATION' as const };
+  const query = useListDocuments(params);
+  const permissions = useAuthStore((s) => s.permissions);
+  const canWrite = hasPermission(permissions, 'document:write');
+  const courseOptions = useCourseOptions(hasPermission(permissions, 'course:read'));
+  const qc = useQueryClient();
+  const [viewing, setViewing] = useState<Document | null>(null);
+  const [editing, setEditing] = useState<Document | null>(null);
+  const invalidate = () => qc.invalidateQueries().then(() => query.refetch());
+
+  const columns: ServerColumn<Document>[] = [
+    {
+      id: 'doc_no',
+      header: 'Số hiệu',
+      cell: (d) => d.meta?.doc_no ?? '—',
+    },
+    {
+      id: 'title',
+      header: 'Tên văn bản',
+      sortKey: 'title',
+      cell: (d) => (
+        <button className="text-left font-medium hover:underline" onClick={() => setViewing(d)}>
+          {d.title}
+        </button>
+      ),
+    },
+    { id: 'issued', header: 'Ban hành', cell: (d) => fmtDate(d.meta?.issued_date) },
+    { id: 'eff', header: 'Hiệu lực', cell: (d) => fmtDate(d.meta?.effective_date) },
+    { id: 'src', header: 'Nguồn', cell: (d) => d.meta?.source ?? '—' },
+    {
+      id: 'status',
+      header: 'Trạng thái',
+      cell: (d) => <LegalStatusBadge status={d.meta?.legal_status} />,
+    },
+    {
+      id: 'ms',
+      header: 'Mốc lộ trình',
+      cell: (d) => d.meta?.milestones?.length ?? 0,
+    },
+    {
+      id: 'act',
+      header: 'Thao tác',
+      cell: (d) => (
+        <span className="flex gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ops-row-action"
+            title={`Tải ${d.title}`}
+            aria-label={`Tải ${d.title}`}
+            onClick={() => d.id && openDownload(d.id)}
+          >
+            <Download size={15} />
+          </Button>
+          {canWrite && (
+            <Button variant="ghost" size="icon" className="ops-row-action" title={`Sửa ${d.title}`} aria-label={`Sửa ${d.title}`} onClick={() => setEditing(d)}>
+              <Pencil size={15} />
+            </Button>
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  const [regTab, setRegTab] = useState<'regulations' | 'ekyc'>('regulations');
+  return (
+    <div className="space-y-4">
+      <Tabs
+        label="Quy định & Định danh"
+        value={regTab}
+        onChange={setRegTab}
+        items={[
+          { value: 'regulations', label: 'Văn bản quy định' },
+          { value: 'ekyc', label: 'Lộ trình định danh điện tử (eKYC)' },
+        ]}
+      />
+      {regTab === 'regulations' && (
+        <>
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            Văn bản chưa xác nhận chỉ mang tính tham khảo — trạng thái pháp lý do người quản trị đánh
+            dấu, hệ thống không tự suy diễn quy định hiện hành.
+          </p>
+          <ServerTable
+            data={query.data?.data}
+            meta={query.data?.meta}
+            columns={columns}
+            rowKey={(d) => d.id ?? ''}
+            isPending={query.isPending}
+            isError={query.isError}
+            error={query.error}
+            onRetry={() => query.refetch()}
+            searchInput={list.searchInput}
+            onSearchInput={list.setSearchInput}
+            searchPlaceholder="Tìm theo tên/số hiệu..."
+            sort={list.sort}
+            order={list.order}
+            onToggleSort={list.toggleSort}
+            page={list.page}
+            onPage={list.setPage}
+            perPage={list.perPage}
+            onPerPage={list.setPageSize}
+          />
+        </>
+      )}
+      {regTab === 'ekyc' && <EkycRoadmapPanel permissions={permissions} />}
+      <DetailDialog doc={viewing} onOpenChange={() => setViewing(null)} />
+      <EditDialog
+        doc={editing}
+        courseOptions={courseOptions}
+        onOpenChange={() => setEditing(null)}
+        onDone={invalidate}
+      />
+    </div>
+  );
+}
+
+/* [Alignment-02 §10/HDSD §18.2 tr.40-41] Lộ trình định danh điện
+   tử: countdown đọc từ settings.ekyc.roadmap (không hardcode — mốc
+   01/01/2027 trong tài liệu chỉ là tham chiếu nghiệp vụ), số + danh
+   sách học viên chưa xác thực, cập nhật trạng thái, xuất CSV theo
+   phạm vi dữ liệu của tài khoản. */

@@ -1,0 +1,129 @@
+import { Loading } from '@/components/shared/Feedback';
+import { getErrorMessage } from '@/utils/error';
+import { useExamHistory, useListExamSessions } from '@/api/endpoints/examination/examination';
+import { StatusBadge } from '@/components/features/admin/common';
+import { fmtDate } from '@/components/features/admin/format';
+
+const EXAM_PART_LABELS: Record<string, string> = {
+  LT: 'Lý thuyết',
+  SH: 'Sa hình',
+  DT: 'Đường trường',
+  MP: 'Mô phỏng',
+};
+
+const examPartLabel = (code: string) => EXAM_PART_LABELS[code] ?? code;
+
+const PART_RESULT_LABELS: Record<string, string> = {
+  PASS: 'Đạt',
+  FAIL: 'Trượt',
+  ABSENT: 'Vắng',
+  NOT_TAKEN: 'Chưa thi',
+};
+
+export function EnrollmentExamHistory({ enrollmentId }: { enrollmentId: string }) {
+  const q = useExamHistory(enrollmentId, { query: { retry: false } });
+  const sessions = useListExamSessions({ per_page: 100 });
+  const sessionById = new Map(
+    (sessions.data?.data ?? []).map((s) => [s.id, s]),
+  );
+  if (q.isPending) return <Loading label="Đang tải kết quả..." />;
+  if (q.isError)
+    return (
+      <p role="alert" className="p-2 text-sm text-destructive">
+        {getErrorMessage(q.error)}
+      </p>
+    );
+  const rows = q.data?.data ?? [];
+  if (!rows.length)
+    return (
+      <p className="p-2 text-sm text-muted-foreground">
+        Chưa có kỳ tốt nghiệp/sát hạch nào.
+      </p>
+    );
+  const grad = rows.filter((r) => r.session_type === 'GRADUATION');
+  const official = rows.filter((r) => r.session_type === 'OFFICIAL_EXAM');
+  const renderRow = (c: (typeof rows)[number]) => {
+    const sess = c.session_id ? sessionById.get(c.session_id) : undefined;
+    const scores = c.scores ?? {};
+    const entries = Object.entries(scores);
+    const remaining = entries
+      .filter(([, v]) => v.result && v.result !== 'PASS')
+      .map(([k]) => examPartLabel(k));
+    return (
+      <div key={c.id} className="border-b py-2 text-sm last:border-none">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge
+            label={c.result_status ?? '—'}
+            tone={
+              c.result_status === 'PASS'
+                ? 'good'
+                : c.result_status === 'FAIL'
+                  ? 'bad'
+                  : 'muted'
+            }
+          />
+          {sess?.exam_date && <span>{fmtDate(sess.exam_date)}</span>}
+          {sess?.name && (
+            <span className="text-muted-foreground">{sess.name}</span>
+          )}
+          {c.sbd && <span>SBD {c.sbd}</span>}
+        </div>
+        {entries.length > 0 && (
+          <p className="mt-1 text-muted-foreground">
+            {entries
+              .map(([k, v]) =>
+                `${examPartLabel(k)}: ${v.score ?? '—'} (${PART_RESULT_LABELS[v.result ?? ''] ?? v.result ?? '—'})`,
+              )
+              .join(' · ')}
+          </p>
+        )}
+        {remaining.length > 0 && (
+          <p className="mt-1 text-amber-700">
+            Phần còn phải thi: {remaining.join(', ')}
+          </p>
+        )}
+        {(c.fee_amount ?? 0) > 0 && (
+          <p className="mt-1 text-muted-foreground">
+            Lệ phí thi lại: phải nộp {(c.fee_amount ?? 0).toLocaleString('vi-VN')}đ · đã nộp{' '}
+            {(c.fee_paid ?? 0).toLocaleString('vi-VN')}đ
+          </p>
+        )}
+      </div>
+    );
+  };
+  // ORM-062 — tổng hợp phí thi lại của riêng HV trong hồ sơ.
+  const feeDue = official.reduce((s, c) => s + (c.fee_amount ?? 0), 0);
+  const feePaid = official.reduce((s, c) => s + (c.fee_paid ?? 0), 0);
+  return (
+    <div className="space-y-3">
+      <div>
+        <h4 className="text-sm font-semibold">Tốt nghiệp</h4>
+        {grad.length ? (
+          grad.map(renderRow)
+        ) : (
+          <p className="text-sm text-muted-foreground">Chưa có.</p>
+        )}
+      </div>
+      <div>
+        <h4 className="text-sm font-semibold">Sát hạch</h4>
+        {official.length ? (
+          official.map(renderRow)
+        ) : (
+          <p className="text-sm text-muted-foreground">Chưa có.</p>
+        )}
+        {official.length > 0 && (
+          <p className="mt-1 text-sm">
+            Tiền thi lại: phải nộp <b>{feeDue.toLocaleString('vi-VN')}đ</b> · đã nộp{' '}
+            <b>{feePaid.toLocaleString('vi-VN')}đ</b>
+            {feeDue > feePaid && (
+              <span className="text-amber-700">
+                {' '}
+                — còn thiếu {(feeDue - feePaid).toLocaleString('vi-VN')}đ
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

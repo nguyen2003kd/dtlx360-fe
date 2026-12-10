@@ -1,0 +1,153 @@
+/* ---------- 5. Segmented Tabs, Custom Checkbox & Capsule Switch ---------- */
+.ui-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  margin: 0 0 16px;
+  border: 1px solid #c6d6ce;
+  border-radius: 10px;
+  background: #e6efeb;
+  box-shadow: inset 0 1px 2px rgba(10, 31, 24, 0.06);
+}
+
+:where(.ops-portal, .space-y-3, .space-y-4, .space-y-5) > .ui-tabs {
+  margin-bottom: 0;
+}
+
+.ui-tabs button {
+  position: relative;
+  padding: 7.5px 15px;
+  color: #466055;
+  font-weight: 650;
+  font-size: 13px;
+  border-radius: 7px;
+  min-height: 35px;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ui-tabs button[aria-pressed='true'] {
+  background: linear-gradient(180deg, #ffffff 0%, #f9fcfa 100%);
+  color: #0d523d;
+  box-shadow:
+    0 1px 3px rgba(10, 35, 27, 0.1),
+    0 4px 10px -2px rgba(10, 35, 27, 0.08),
+    inset 0 0 0 1px rgba(20, 99, 77, 0.14);
+}
+
+.ui-tabs button:hover:not([aria-pressed='true']) {
+  color: #114736;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.ui-check-label,
+.ui-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.ui-checkbox {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 5px;
+  border: 1.5px solid #9bb4a9;
+  background-color: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(10, 31, 24, 0.06);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.ui-checkbox:hover:not(:disabled) {
+  border-color: #18795c;
+}
+
+.ui-checkbox:checked {
+  border-color: #0e4c3a;
+  background-color: #14684f;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 2px 6px rgba(20, 104, 79, 0.28);
+}
+
+.ops-shell input[type='checkbox']:not(.ui-checkbox),
+.ops-record-dialog input[type='checkbox']:not(.ui-checkbox) {
+  accent-color: #14634d;
+}
+
+.ui-check-label:has(input:disabled),
+.ui-switch-label:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ui-switch-label {
+  position: relative;
+}
+
+.ui-switch-label input {
+  position: absolute;
+  opacity: 0;
+  width: 40px;
+  height: 22px;
+  cursor: inherit;
+}
+
+.ui-switch-track {
+  width: 40px;
+  height: 22px;
+  flex: none;
+  border-radius: 7px;
+  background: #b2c3bb;
+  border: 1px solid #9ab0a6;
+  box-shadow: inset 0 1px 2px rgba(10, 31, 24, 0.12);
+  position: relative;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ui-switch-track::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  background: #ffffff;
+  border-radius: 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-switch-label input:checked + .ui-switch-track {
+  background: linear-gradient(180deg, #1e8667 0%, #14654d 100%);
+  border-color: #0d4937;
+  box-shadow: 0 2px 8px -1px rgba(20, 101, 77, 0.35);
+}
+
+.ui-switch-label input:checked + .ui-switch-track::after {
+  transform: translateX(18px);
+}
+
+.ui-switch-label input:focus-visible + .ui-switch-track {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

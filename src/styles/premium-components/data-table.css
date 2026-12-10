@@ -1,0 +1,331 @@
+/* ---------- 4. Flagship Enterprise DataTable & Obsidian Selection Dock ---------- */
+.ops-data-table {
+  position: relative;
+  border: 1px solid #c3d4cc;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow:
+    inset 0 2px 0 #14634d,
+    0 1px 3px rgba(10, 31, 24, 0.05),
+    0 14px 32px -12px rgba(10, 36, 28, 0.1);
+}
+
+.ops-table-toolbar {
+  background: linear-gradient(180deg, #ffffff 0%, #f7faf8 100%);
+  border-bottom: 1px solid #d1dfd8;
+  padding: 13px 16px;
+}
+
+.ops-table-search:focus-within svg {
+  color: #14634d;
+}
+
+.ops-table-count {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #134e3b;
+  background: linear-gradient(180deg, #f2faf5 0%, #e5f3ec 100%);
+  border: 1px solid #bedbcf;
+  padding: 5px 10px;
+  border-radius: 7px;
+  box-shadow: inset 0 1px 0 #ffffff;
+  white-space: nowrap;
+}
+
+.ops-shell .ops-data-table .ops-table-scroll:not([data-reference='true']) {
+  max-height: min(70vh, 680px);
+  overflow: auto;
+}
+
+.ops-data-table th,
+.ops-shell .ops-data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, #f3f7f5 0%, #e9f0ec 100%);
+  color: #284439;
+  border-bottom: 1px solid #c1d3ca;
+  border-right: 1px solid rgba(16, 53, 42, 0.06);
+  font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 11px 16px;
+}
+
+.ops-data-table th:last-child,
+.ops-shell .ops-data-table th:last-child {
+  border-right: 0;
+}
+
+.ops-data-table th[aria-sort='ascending'],
+.ops-data-table th[aria-sort='descending'] {
+  background: linear-gradient(180deg, #e7f5ed 0%, #d8ece1 100%);
+  color: #0b4e3a;
+  box-shadow: inset 0 -2px 0 #16785c;
+}
+
+.ops-data-table th[aria-sort='ascending'] svg,
+.ops-data-table th[aria-sort='descending'] svg {
+  color: #14634d;
+}
+
+.ops-data-table td,
+.ops-shell .ops-data-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e7efeb;
+  border-right: 1px solid rgba(16, 53, 42, 0.035);
+  background: #ffffff;
+  transition: background-color 120ms ease;
+}
+
+.ops-data-table td:last-child,
+.ops-shell .ops-data-table td:last-child {
+  border-right: 0;
+}
+
+.ops-data-table tbody tr:nth-child(even) td {
+  background: #fbfdfc;
+}
+
+.ops-data-table tbody tr:focus-within td,
+.ops-data-table tbody tr:hover td {
+  background: #eef8f3;
+}
+
+.ui-v4-table tr[data-selectable='true'] {
+  cursor: pointer;
+}
+
+.ui-v4-table tr[data-selectable='true']:hover td:first-child {
+  box-shadow: inset 3px 0 0 rgba(22, 120, 92, 0.38);
+}
+
+.ui-v4-table tr[data-selectable='true']:focus-visible {
+  outline: 2px solid #16785c;
+  outline-offset: -2px;
+}
+
+/* Show-stopping Selected Row State */
+.ui-v4-table tr[data-selected='true'] td {
+  background: #dcf1e6 !important;
+  border-bottom-color: #a6d3be !important;
+  color: #08281e;
+}
+
+.ui-v4-table tr[data-selected='true'] td:first-child {
+  background: linear-gradient(90deg, #cdebe0 0%, #dcf1e6 100%) !important;
+  box-shadow: inset 4px 0 0 #14634d !important;
+}
+
+/* Floating Obsidian Command Dock for Selected Row Actions */
+.ui-context-toolbar,
+.ui-v4-table .ui-context-toolbar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0b221c 0%, #13392e 100%);
+  border: 1px solid rgba(200, 240, 156, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 22px -4px rgba(7, 25, 19, 0.34);
+  animation: ui-dock-in 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-context-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c8f09c;
+  box-shadow: 0 0 8px #c8f09c;
+  margin: 0 3px 0 4px;
+  flex: none;
+}
+
+.ui-context-toolbar .ui-button,
+.ui-v4-table .ui-context-toolbar .ui-button {
+  min-height: 31px !important;
+  height: auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+/* Auto-expand icon-only & ghost row actions inside the obsidian dock so contrast is always crisp */
+.ui-context-toolbar .ops-row-action,
+.ui-v4-table .ui-context-toolbar .ops-row-action,
+.ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost'],
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost'] {
+  width: auto !important;
+  min-width: 31px;
+  padding: 4px 10px !important;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(200, 240, 156, 0.24);
+  color: #f0faf4 !important;
+  box-shadow: none;
+}
+
+.ui-context-toolbar .ops-row-action[title]::after,
+.ui-v4-table .ui-context-toolbar .ops-row-action[title]::after {
+  content: attr(title);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ui-context-toolbar .ops-row-action:hover,
+.ui-v4-table .ui-context-toolbar .ops-row-action:hover,
+.ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost']:hover,
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost']:hover {
+  background: rgba(200, 240, 156, 0.22) !important;
+  border-color: #c8f09c !important;
+  color: #ffffff !important;
+}
+
+.ui-context-toolbar .ui-context-actions .ui-button svg,
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button svg {
+  color: currentColor;
+}
+
+.ui-context-toolbar .ops-row-action:has(.text-destructive),
+.ui-v4-table .ui-context-toolbar .ops-row-action:has(.text-destructive),
+.ui-context-toolbar .ui-context-actions .ui-button:has(.text-destructive),
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button:has(.text-destructive) {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(252, 165, 165, 0.32);
+  color: #fecaca !important;
+}
+
+.ui-context-toolbar .ops-row-action:has(.text-destructive) svg,
+.ui-v4-table .ui-context-toolbar .ops-row-action:has(.text-destructive) svg,
+.ui-context-toolbar .ui-context-actions .ui-button:has(.text-destructive) svg,
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button:has(.text-destructive) svg {
+  color: #fca5a5 !important;
+}
+
+.ui-context-toolbar .ops-row-action:has(.text-destructive):hover,
+.ui-v4-table .ui-context-toolbar .ops-row-action:has(.text-destructive):hover,
+.ui-context-toolbar .ui-context-actions .ui-button:has(.text-destructive):hover,
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button:has(.text-destructive):hover {
+  background: rgba(239, 68, 68, 0.32) !important;
+  border-color: #fca5a5 !important;
+  color: #ffffff !important;
+}
+
+.ui-context-toolbar .ui-button[data-ui-button='outline'],
+.ui-v4-table .ui-context-toolbar .ui-button[data-ui-button='outline'] {
+  background: rgba(255, 255, 255, 0.1);
+  background-image: none;
+  border-color: rgba(200, 240, 156, 0.28);
+  color: #f0faf4;
+  box-shadow: none;
+}
+
+.ui-context-toolbar .ui-button[data-ui-button='outline']:hover,
+.ui-v4-table .ui-context-toolbar .ui-button[data-ui-button='outline']:hover {
+  transform: none;
+  background: rgba(200, 240, 156, 0.22);
+  border-color: #c8f09c;
+  color: #ffffff;
+}
+
+.ui-context-toolbar > .ui-button[data-ui-button='ghost'],
+.ui-v4-table .ui-context-toolbar > .ui-button[data-ui-button='ghost'] {
+  color: #b4d2c4;
+  width: 28px;
+  height: 28px;
+  min-height: 28px !important;
+  padding: 0;
+}
+
+.ui-context-toolbar > .ui-button[data-ui-button='ghost']:hover,
+.ui-v4-table .ui-context-toolbar > .ui-button[data-ui-button='ghost']:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.ops-row-action {
+  border-radius: 7px !important;
+}
+
+.ops-row-action:hover {
+  background: #dff0e7 !important;
+  color: #14634d;
+}
+
+/* Pagination & Table Footer */
+.ops-table-footer {
+  background: linear-gradient(180deg, #fafcfb 0%, #f3f8f5 100%);
+  border-top: 1px solid #d1dfd8;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 12px;
+}
+
+.ui-pagination {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-pagination .ui-button {
+  min-height: 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+.ui-page-current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-page-current strong {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid #0d4534;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #1b775b 0%, #11533f 100%);
+  color: #ffffff;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 2px 6px rgba(17, 83, 63, 0.25);
+}
+
+.ops-table-size .ui-select-shell {
+  width: auto;
+}
+
+.ops-table-size .ui-select,
+.ops-shell .ops-table-size .ui-select {
+  min-width: 78px;
+  width: auto;
+  height: 34px;
+  padding-left: 10px;
+  padding-right: 36px;
+  border-radius: 7px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 12px;
+}
+
+.ops-table-size .ui-select-chevron {
+  width: 21px;
+  height: 21px;
+  right: 5px;
+  border-radius: 5px;
+}

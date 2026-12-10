@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { appRoutes } from '@/configs/app-routes';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -149,6 +151,10 @@ export function LearningHome({
                 Thi thử GPLX
                 <ArrowUpRight size={18} />
               </button>
+              <Link className="ed-button ed-secondary" to={appRoutes.admissions}>
+                Đăng ký học lái xe
+                <ArrowUpRight size={18} />
+              </Link>
             </div>
           </div>
           <div className="ed-photo-note">

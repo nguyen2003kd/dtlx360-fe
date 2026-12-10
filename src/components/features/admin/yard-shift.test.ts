@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // [BUG-04] Ca tập sân chỉ có SANG/CHIEU — BE yardShiftHour + OpenAPI
 // enum đều không có "TOI". Option "Tối" từng gửi giá trị không hợp
 // lệ → 400. Source-scan giữ regression: không được đưa ca Tối lại.
-const src = readFileSync(resolve(__dirname, 'PortalPages.tsx'), 'utf-8');
+const src = readFileSync(resolve(__dirname, 'portals/teacher/TeacherYardSection.tsx'), 'utf-8');
 
 describe('BUG-04: ca tập sân chỉ SANG/CHIEU', () => {
   it('không còn option gửi giá trị TOI', () => {

@@ -1,0 +1,454 @@
+import { useRef, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Camera, QrCode } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Field, Input, Select } from '@/components/shared/Field';
+import { FormDialog } from '@/components/shared/FormDialog';
+import { applyServerValidation } from '@/lib/api-validation';
+import { toApiError } from '@/lib/api-error';
+import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
+import { useAuthStore } from '@/stores/auth';
+import { useCreateStudent, useParseStudentQR, useParseStudentQRImage } from '@/api/endpoints/students/students';
+import { useCreateEnrollment, useMarkEnrollmentDocument } from '@/api/endpoints/enrollments/enrollments';
+import { useListCourses } from '@/api/endpoints/courses/courses';
+import { useListInvestors } from '@/api/endpoints/investors/investors';
+import { useListInstructors, useUpdateInstructor } from '@/api/endpoints/instructors/instructors';
+import type { CreateStudentRequest, Student } from '@/api/models';
+import { completeIntake } from '@/components/features/admin/student-intake';
+import { DOC_TYPES, type DocType } from '@/components/features/admin/enrollments/document-types';
+import { intakeSchema, type IntakeValues, INTAKE_RECEIVED_DOCS } from '@/components/features/admin/students/intake/intake.schema';
+
+export function IntakeDialog({ onClose, existing }: { onClose: () => void; existing?: Student }) {
+  const [savedId, setSavedId] = useState<string | null>(existing?.id ?? null);
+  const savedIdRef = useRef<string | null>(existing?.id ?? null);
+  const inFlight = useRef(false);
+  const [uncertain, setUncertain] = useState(false);
+  const permissions = useAuthStore((state) => state.permissions);
+  const parseQR = useParseStudentQR();
+  const parseQRImage = useParseStudentQRImage();
+  const qrImageInput = useRef<HTMLInputElement>(null);
+  const createStudent = useCreateStudent();
+  const createEnrollment = useCreateEnrollment();
+  const markDoc = useMarkEnrollmentDocument();
+  const courses = useListCourses(
+    { per_page: 100, status: 'OPEN' },
+    { query: { enabled: permissions.has('course:read') } },
+  );
+  const investors = useListInvestors(
+    { per_page: 100 },
+    { query: { enabled: permissions.has('investor:read') } },
+  );
+  const instructors = useListInstructors(
+    { per_page: 100 },
+    { query: { enabled: permissions.has('instructor:read') } },
+  );
+  const updateInstructor = useUpdateInstructor();
+  const canWriteInstructor = permissions.has('instructor:manage');
+  const [receivedDocs, setReceivedDocs] = useState<Set<DocType>>(() => new Set());
+  const [cccdWarning, setCccdWarning] = useState('');
+  const pending =
+    createStudent.isPending ||
+    createEnrollment.isPending ||
+    markDoc.isPending ||
+    parseQR.isPending ||
+    parseQRImage.isPending;
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<IntakeValues>({
+    resolver: zodResolver(intakeSchema),
+    defaultValues: {
+      qr_data: '',
+      code: existing?.code ?? '',
+      full_name: existing?.full_name ?? '',
+      cccd_number: existing?.cccd_number ?? '',
+      birth_year: existing?.birth_year ? String(existing.birth_year) : '',
+      phone: existing?.phone ?? '',
+      address: existing?.address ?? '',
+      course_id: '',
+      investor_id: '',
+      instructor_id: '',
+      contact_instructor_id: '',
+      health_check_date: '',
+    },
+  });
+
+  const selectedInstructor = (instructors.data?.data ?? []).find(
+    (t) => t.id === watch('contact_instructor_id'),
+  );
+
+  const applyParsed = (d: NonNullable<Awaited<ReturnType<typeof parseQR.mutateAsync>>>) => {
+    if (d.cccd_number) setValue('cccd_number', d.cccd_number);
+    if (d.full_name) setValue('full_name', d.full_name);
+    if (d.birth_year) setValue('birth_year', String(d.birth_year));
+    if (d.address) setValue('address', d.address);
+    if (d.cccd_exists && d.existing_student_id && d.existing_student_code) {
+      savedIdRef.current = d.existing_student_id;
+      setSavedId(d.existing_student_id);
+      setValue('code', d.existing_student_code);
+      setCccdWarning(
+        d.address_differs
+          ? 'Địa chỉ QR khác hồ sơ đã lưu. Kiểm tra và cập nhật tại màn hình hồ sơ nếu cần; ghi danh không sửa thông tin gốc.'
+          : 'Đã tìm thấy hồ sơ trong phạm vi của bạn. Chỉ tạo ghi danh mới.',
+      );
+    } else if (d.cccd_exists) {
+      setCccdWarning(
+        `CCCD ${d.cccd_number} đã có hồ sơ${d.existing_student_code ? ` (${d.existing_student_code})` : ' ngoài phạm vi của bạn'} — mở hồ sơ hiện có để ghi danh, không tạo trùng.`,
+      );
+    }
+    toast.success('Đã đọc QR — kiểm tra lại trước khi lưu (đọc QR ≠ xác thực định danh)');
+  };
+
+  const onParseQR = async () => {
+    const raw = watch('qr_data').trim();
+    if (!raw || pending || savedIdRef.current || inFlight.current) return;
+    setCccdWarning('');
+    try {
+      const d = await parseQR.mutateAsync({ data: { qr_data: raw } });
+      if (d) applyParsed(d);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  const onPickQRImage = async (file: File | undefined) => {
+    if (!file || pending || savedIdRef.current || inFlight.current) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 100 * 1024 * 1024) {
+      toast.error('Chọn ảnh JPEG/PNG không quá 100 MB.');
+      return;
+    }
+    setCccdWarning('');
+    try {
+      const d = await parseQRImage.mutateAsync({ data: { file } });
+      if (d) applyParsed(d);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (pending || inFlight.current || uncertain || (!savedIdRef.current && cccdWarning)) return;
+    if (
+      !permissions.has('enrollment:write') ||
+      (!savedIdRef.current && !permissions.has('student:manage'))
+    )
+      return;
+    inFlight.current = true;
+    const studentData: CreateStudentRequest = {
+      code: values.code.trim(),
+      full_name: values.full_name.trim(),
+      ...(values.cccd_number ? { cccd_number: values.cccd_number.trim() } : {}),
+      ...(values.birth_year ? { birth_year: Number(values.birth_year) } : {}),
+      ...(values.phone ? { phone: values.phone } : {}),
+      ...(values.address ? { address: values.address } : {}),
+    };
+    try {
+      await completeIntake(
+        savedIdRef.current,
+        studentData,
+        {
+          course_id: values.course_id,
+          ...(values.investor_id ? { investor_id: values.investor_id } : {}),
+          ...(values.instructor_id ? { instructor_id: values.instructor_id } : {}),
+          ...(values.contact_instructor_id ? { contact_instructor_id: values.contact_instructor_id } : {}),
+          ...(values.health_check_date ? { health_check_date: values.health_check_date } : {}),
+        },
+        {
+          createStudent: async (data) => {
+            const res = await createStudent.mutateAsync({ data });
+            if (!res.data?.id) {
+              setUncertain(true);
+              void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
+            }
+            return res.data?.id;
+          },
+          onStudentSaved: (id) => {
+            savedIdRef.current = id;
+            setSavedId(id);
+            void queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
+          },
+          createEnrollment: async (data) => {
+            const result = await createEnrollment.mutateAsync({ data });
+            const eid = result.data?.id;
+            if (eid) {
+              const outcomes = await Promise.allSettled([...receivedDocs].map((docType) => markDoc.mutateAsync({ id: eid, docType, data: { has_paper: true } })));
+              if (outcomes.some((outcome) => outcome.status === 'rejected')) toast.error('Đã ghi danh, một số giấy tờ chưa được đánh dấu. Kiểm tra lại hồ sơ.');
+            }
+            return result;
+          },
+        },
+      );
+      void queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
+      toast.success('Đã ghi danh học viên vào khoá');
+      onClose();
+    } catch (err) {
+      if (savedIdRef.current) {
+        setError('root', {
+          type: 'server',
+          message: `Hồ sơ đã được lưu. Có thể sửa thông tin ghi danh và thử lại: ${getErrorMessage(err)}`,
+        });
+      } else if (toApiError(err).code === 'CONFLICT') {
+        setError('cccd_number', {
+          type: 'server',
+          message: 'CCCD hoặc mã đã tồn tại — chọn hồ sơ hiện có để ghi danh.',
+        });
+      } else if (!applyServerValidation(err, setError)) {
+        setError('root', { type: 'server', message: getErrorMessage(err) });
+      }
+    } finally {
+      inFlight.current = false;
+    }
+  });
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && !pending && !inFlight.current && onClose()}
+      pending={pending}
+      title={savedId ? 'Ghi danh hồ sơ hiện có' : 'Tiếp nhận hồ sơ + ghi danh'}
+      description="Quét hoặc dán dữ liệu mã QR trên thẻ CCCD (từ máy quét/ứng dụng) hoặc nhập thủ công. Hệ thống giải mã nội bộ an toàn, không gửi dữ liệu ra bên ngoài."
+      className="max-w-4xl"
+    >
+      {/* [§11.1] Luồng hai bước theo tài liệu: hồ sơ gốc khai báo ở
+          hệ thống của Sở trước, DTLX 360 chỉ ghi nhận để theo dõi —
+          không giả lập xác nhận từ hệ thống Sở. */}
+      <p className="mb-3 rounded-md bg-blue-50 p-2 text-sm text-blue-800">
+        Hồ sơ học viên được nhập vào hệ thống quản lý, giám sát đào
+        tạo lái xe của Sở trước, sau đó ghi nhận vào DTLX 360 để theo
+        dõi. Khi Lưu, phần mềm kiểm tra lưu lượng của nhà đầu tư — hết
+        lưu lượng sẽ báo.
+      </p>
+      <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
+        {!savedId && (
+          <div className="rounded-md border p-3">
+            <Field
+              label="Payload QR CCCD"
+              hint="Dạng: cccd|cmnd_cũ|họ tên|ddMMyyyy|giới tính|địa chỉ|…"
+            >
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  className="flex-1"
+                  placeholder="0790…|…|NGUYEN VAN A|01011990|Nam|…|…"
+                  {...register('qr_data')}
+                />
+                <Button type="button" variant="outline" onClick={onParseQR} disabled={pending}>
+                  <QrCode className="h-4 w-4" />
+                  {parseQR.isPending ? 'Đang đọc...' : 'Đọc QR'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => qrImageInput.current?.click()}
+                  disabled={pending}
+                >
+                  <Camera className="h-4 w-4" />
+                  {parseQRImage.isPending ? 'Đang giải mã...' : 'QR từ ảnh'}
+                </Button>
+                <input
+                  ref={qrImageInput}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  className="hidden"
+                  onChange={(e) => {
+                    void onPickQRImage(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </Field>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ảnh thẻ CCCD chứa mã QR (JPEG/PNG ≤ 100 MB) — giải mã phía máy chủ, ảnh không được lưu
+              lại.
+            </p>
+            {cccdWarning && (
+              <p role="alert" className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-800">
+                {cccdWarning}
+              </p>
+            )}
+          </div>
+        )}
+        {savedId && (
+          <p role="status" className="rounded-md border p-3 text-sm">
+            Hồ sơ gốc đã có. Không tạo lại hoặc sửa hồ sơ tại bước này. {cccdWarning}
+          </p>
+        )}
+
+        <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-3">
+          <Field label="Mã học viên" required error={errors.code?.message}>
+            <Input placeholder="HV-2026-001" readOnly={!!savedId} {...register('code')} />
+          </Field>
+          <Field
+            label="Họ tên"
+            required
+            error={errors.full_name?.message}
+            className="sm:col-span-2"
+          >
+            <Input readOnly={!!savedId} {...register('full_name')} />
+          </Field>
+          <Field label="Số CCCD" error={errors.cccd_number?.message}>
+            <Input readOnly={!!savedId} {...register('cccd_number')} />
+          </Field>
+          <Field label="Năm sinh" error={errors.birth_year?.message}>
+            <Input type="number" min={1900} readOnly={!!savedId} {...register('birth_year')} />
+          </Field>
+          <Field label="Điện thoại" error={errors.phone?.message}>
+            <Input readOnly={!!savedId} {...register('phone')} />
+          </Field>
+          <Field label="Địa chỉ" error={errors.address?.message} className="sm:col-span-3">
+            <Input readOnly={!!savedId} {...register('address')} />
+          </Field>
+        </fieldset>
+
+        <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
+          <Field label="Khoá ghi danh" required error={errors.course_id?.message}>
+            <Select {...register('course_id')}>
+              <option value="">Chọn khoá</option>
+              {(courses.data?.data ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} — {c.name} ({c.license_class})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Nhà đầu tư" error={errors.investor_id?.message}>
+            <Select {...register('investor_id')}>
+              <option value="">Không gắn NĐT</option>
+              {(investors.data?.data ?? []).map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.code} — {i.full_name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label="Giáo viên phụ trách"
+            error={errors.instructor_id?.message}
+            hint="GV dạy/phụ trách học viên — khác với đầu mối nộp hồ sơ"
+          >
+            <Select {...register('instructor_id')}>
+              <option value="">Chưa phân công</option>
+              {(instructors.data?.data ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.code} — {t.full_name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label="Đầu mối nộp hồ sơ (thầy)"
+            error={errors.contact_instructor_id?.message}
+            hint={
+              selectedInstructor
+                ? `SĐT: ${selectedInstructor.phone ?? '—'} · Zalo: ${selectedInstructor.has_zalo ? 'Có' : 'Không'} · Lịch cabin/DAT xếp theo đầu mối này`
+                : 'Lịch cabin, DAT được xếp theo đầu mối này'
+            }
+          >
+            <Select {...register('contact_instructor_id')}>
+              <option value="">Chưa phân công</option>
+              {(instructors.data?.data ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.code} — {t.full_name}
+                </option>
+              ))}
+            </Select>
+            {/* ORM-049 ([D] §11.1) — toggle "Thầy có Zalo" ngay tại
+                intake: PATCH instructor.has_zalo của đầu mối đang
+                chọn (chỉ khi có quyền instructor:write). */}
+            {selectedInstructor?.id && canWriteInstructor && (
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!selectedInstructor.has_zalo}
+                  disabled={updateInstructor.isPending}
+                  onChange={(e) =>
+                    updateInstructor.mutate(
+                      {
+                        id: selectedInstructor.id!,
+                        data: { has_zalo: e.target.checked },
+                      },
+                      {
+                        onSuccess: () => {
+                          toast.success(
+                            e.target.checked
+                              ? 'Đã đánh dấu thầy có Zalo'
+                              : 'Đã bỏ đánh dấu Zalo',
+                          );
+                          void queryClient.invalidateQueries({
+                            queryKey: ['/api/v1/instructors'],
+                          });
+                        },
+                        onError: (err) => toast.error(getErrorMessage(err)),
+                      },
+                    )
+                  }
+                />
+                Thầy có Zalo
+              </label>
+            )}
+          </Field>
+          <Field label="Ngày khám sức khoẻ" error={errors.health_check_date?.message}>
+            <Input type="date" {...register('health_check_date')} />
+          </Field>
+        </fieldset>
+
+        {/* [§11.1] Đánh dấu giấy tờ bản giấy đã nhận khi tiếp nhận —
+            ghi has_paper, không phải upload file. */}
+        <fieldset className="space-y-2 rounded-md border p-3">
+          <legend className="px-1 text-xs font-medium text-muted-foreground">
+            Giấy tờ đã nhận (bản giấy)
+          </legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {INTAKE_RECEIVED_DOCS.map((dt) => {
+              const label =
+                DOC_TYPES.find(([k]) => k === dt)?.[1] ?? dt;
+              const checked = receivedDocs.has(dt);
+              return (
+                <label
+                  key={dt}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) =>
+                      setReceivedDocs((s) => {
+                        const n = new Set(s);
+                        if (e.target.checked) n.add(dt);
+                        else n.delete(dt);
+                        return n;
+                      })
+                    }
+                  />
+                  {label}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {errors.root?.message && (
+          <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">
+            {errors.root.message}
+          </p>
+        )}
+        <div className="ops-dialog-actions">
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+            Huỷ
+          </Button>
+          <Button type="submit" disabled={pending || uncertain || (!savedId && !!cccdWarning)}>
+            {pending ? 'Đang xử lý...' : savedId ? 'Ghi danh' : 'Tiếp nhận & ghi danh'}
+          </Button>
+        </div>
+      </form>
+    </FormDialog>
+  );
+}
+
+// ---------- Per-student alerts (ORM-054 / [D] §11.3) ----------

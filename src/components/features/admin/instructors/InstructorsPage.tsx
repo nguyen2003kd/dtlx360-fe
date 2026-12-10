@@ -1,0 +1,267 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Eye, FileSpreadsheet, History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { Select } from '@/components/shared/Field';
+import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { Can } from '@/auth/PermissionGuard';
+import { hasPermission } from '@/auth/permissions';
+import { useServerList } from '@/hooks/use-server-list';
+import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
+import { useAuthStore } from '@/stores/auth';
+import { getListInstructorsQueryKey, useDeleteInstructor, useListInstructors } from '@/api/endpoints/instructors/instructors';
+import { useListVehicles } from '@/api/endpoints/vehicles/vehicles';
+import type { Instructor } from '@/api/models';
+import { fmtDate } from '@/components/features/admin/format';
+
+import { INSTRUCTOR_TYPE_LABELS, INSTRUCTOR_STATUS_LABELS, LICENSE_CLASSES } from './instructor-meta';
+
+import { InstructorFormDialog } from './InstructorFormDialog';
+import { InstructorDetailDialog } from './InstructorDetailDialog';
+import { InstructorHistoryDialog } from './InstructorHistoryDialog';
+import { instructorStatusBadge } from './instructor-status';
+
+export default function InstructorsPage() {
+  const list = useServerList<{
+    status?: string;
+    instructor_type?: string;
+    license_class?: string;
+  }>({ perPage: 10, sort: 'code' });
+  const query = useListInstructors(list.params);
+  const [form, setForm] = useState<Instructor | 'new' | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [historyFor, setHistoryFor] = useState<Instructor | null>(null);
+  const [deleting, setDeleting] = useState<Instructor | null>(null);
+  const del = useDeleteInstructor();
+  const permissions = useAuthStore((s) => s.permissions);
+  const canVehicleRead = hasPermission(permissions, 'vehicle:read');
+  const vehicles = useListVehicles(
+    { per_page: 100, sort: 'plate_number' },
+    { query: { enabled: canVehicleRead } },
+  );
+  const vehiclePlate = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const v of vehicles.data?.data ?? []) if (v.id) m.set(v.id, v.plate_number ?? '');
+    return m;
+  }, [vehicles.data]);
+
+  const columns: ServerColumn<Instructor>[] = useMemo(
+    () => [
+      {
+        id: 'code',
+        header: 'Mã GV',
+        sortKey: 'code',
+        cell: (t) => <span className="font-semibold text-slate-800">{t.code}</span>,
+      },
+      { id: 'name', header: 'Họ tên', sortKey: 'full_name', cell: (t) => t.full_name || '—' },
+      {
+        id: 'type',
+        header: 'Loại',
+        sortKey: 'instructor_type',
+        cell: (t) => (t.instructor_type ? INSTRUCTOR_TYPE_LABELS[t.instructor_type] : '—'),
+      },
+      { id: 'class', header: 'Hạng', cell: (t) => t.license_class || '—' },
+      {
+        id: 'vehicle',
+        header: 'Xe phân công',
+        cell: (t) =>
+          t.vehicle_id
+            ? (vehiclePlate.get(t.vehicle_id) || t.vehicle_plate || `${t.vehicle_id.slice(0, 8)}…`)
+            : '—',
+      },
+      // ORM-031 ([D] §8) — cột NĐT giải qua xe phân công từ BE.
+      {
+        id: 'investor',
+        header: 'Nhà đầu tư',
+        cell: (t) => [t.investor_code, t.investor_name].filter(Boolean).join(' · ') || '—',
+      },
+      { id: 'phone', header: 'Điện thoại', cell: (t) => t.phone || '—' },
+      {
+        id: 'cert',
+        header: 'Hạn chứng chỉ',
+        sortKey: 'cert_expires_at',
+        cell: (t) => fmtDate(t.cert_expires_at),
+      },
+      {
+        id: 'status',
+        header: 'Trạng thái',
+        sortKey: 'status',
+        cell: (t) => instructorStatusBadge(t.status),
+      },
+      {
+        id: 'actions',
+        header: 'Thao tác',
+        cell: (t) => (
+          <div className="flex gap-1">
+            <Button
+              variant="ghost"
+              className="ops-row-action"
+              title="Chi tiết"
+              aria-label="Chi tiết"
+              onClick={() => t.id && setViewingId(t.id)}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Can permission="instructor:manage">
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Ghi nhận vào/ra"
+                aria-label="Ghi nhận vào/ra"
+                onClick={() => setHistoryFor(t)}
+              >
+                <History className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Chỉnh sửa"
+                aria-label="Chỉnh sửa"
+                onClick={() => setForm(t)}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                className="ops-row-action"
+                title="Xoá"
+                aria-label="Xoá"
+                onClick={() => setDeleting(t)}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </Can>
+          </div>
+        ),
+      },
+    ],
+    [vehiclePlate],
+  );
+
+  return (
+    <section>
+      <header className="ops-page-heading">
+        <div>
+          <h1 className="text-2xl font-semibold">Giáo viên</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Giáo viên lý thuyết/thực hành, xe phân công, chứng chỉ và lịch sử vào/ra.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Can permission="data:import">
+            <Button variant="outline" asChild>
+              <Link to="/data-hub?kind=instructors">
+                <FileSpreadsheet className="h-4 w-4" />
+                Import Excel
+              </Link>
+            </Button>
+          </Can>
+          <Can permission="instructor:manage">
+            <Button onClick={() => setForm('new')}>
+              <Plus className="h-4 w-4" />
+              Thêm giáo viên
+            </Button>
+          </Can>
+        </div>
+      </header>
+      <ServerTable
+        data={query.data?.data}
+        meta={query.data?.meta}
+        columns={columns}
+        rowKey={(t) => t.id ?? t.code ?? ''}
+        isPending={query.isPending}
+        isError={query.isError}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        searchInput={list.searchInput}
+        onSearchInput={list.setSearchInput}
+        searchPlaceholder="Tìm theo mã, tên, điện thoại..."
+        sort={list.sort}
+        order={list.order}
+        onToggleSort={list.toggleSort}
+        page={list.page}
+        onPage={list.setPage}
+        perPage={list.perPage}
+        onPerPage={list.setPageSize}
+        toolbar={
+          <>
+            <Select
+              value={list.filters.instructor_type ?? ''}
+              onChange={(e) => list.setFilter('instructor_type', e.target.value || undefined)}
+              aria-label="Lọc loại giáo viên"
+              className="w-40"
+            >
+              <option value="">Mọi loại</option>
+              {Object.entries(INSTRUCTOR_TYPE_LABELS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={list.filters.license_class ?? ''}
+              onChange={(e) => list.setFilter('license_class', e.target.value || undefined)}
+              aria-label="Lọc hạng"
+              className="w-32"
+            >
+              <option value="">Mọi hạng</option>
+              {LICENSE_CLASSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={list.filters.status ?? ''}
+              onChange={(e) => list.setFilter('status', e.target.value || undefined)}
+              aria-label="Lọc trạng thái"
+              className="w-40"
+            >
+              <option value="">Mọi trạng thái</option>
+              {Object.entries(INSTRUCTOR_STATUS_LABELS).map(([v, m]) => (
+                <option key={v} value={v}>
+                  {m.label}
+                </option>
+              ))}
+            </Select>
+          </>
+        }
+      />
+
+      {form !== null && <InstructorFormDialog instructor={form} onClose={() => setForm(null)} />}
+      {viewingId && (
+        <InstructorDetailDialog instructorId={viewingId} onClose={() => setViewingId(null)} />
+      )}
+      {historyFor && (
+        <InstructorHistoryDialog instructor={historyFor} onClose={() => setHistoryFor(null)} />
+      )}
+
+      <ConfirmDialog
+        confirmLabel="Xóa giáo viên"
+        tone="destructive"
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Xoá giáo viên ${deleting?.code ?? ''}?`}
+        description="Xoá mềm — không xoá được khi giáo viên đang phụ trách lớp hoặc có dữ liệu liên quan (409)."
+        pending={del.isPending}
+        onConfirm={() => {
+          if (!deleting?.id || del.isPending) return;
+          del.mutate(
+            { id: deleting.id },
+            {
+              onSuccess: () => {
+                void queryClient.invalidateQueries({ queryKey: getListInstructorsQueryKey() });
+                toast.success('Đã xoá giáo viên');
+                setDeleting(null);
+              },
+              onError: (err) => toast.error(getErrorMessage(err)),
+            },
+          );
+        }}
+      />
+    </section>
+  );
+}
