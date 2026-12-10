@@ -35,6 +35,8 @@ export interface Instructor {
 (ORM-031/[D] §8); không lưu trên row.
  */
   investor_code?: string;
+  investor_name?: string;
+  vehicle_plate?: string;
   /** @nullable */
   cert_expires_at?: string | null;
   /** @nullable */

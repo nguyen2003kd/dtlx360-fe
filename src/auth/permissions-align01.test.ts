@@ -157,11 +157,13 @@ describe('Alignment-01 permission matrix', () => {
     expect(isPageAccessibleForRole(UserRole.ADMIN_STAFF, perms(UserRole.ADMIN_STAFF), 'settings')).toBe(false);
     expect(isPageAccessibleForRole(UserRole.TEACHER, perms(UserRole.TEACHER), 'settings')).toBe(false);
 
-    // Default post-login home path per role
-    expect(defaultHomePathForRole(UserRole.OWNER)).toBe('/admin/my-center');
-    expect(defaultHomePathForRole(UserRole.INVESTOR)).toBe('/admin/my-group');
-    expect(defaultHomePathForRole(UserRole.TEACHER)).toBe('/admin/my-teaching');
-    expect(defaultHomePathForRole(UserRole.STUDENT)).toBe('/admin/my-learning');
-    expect(defaultHomePathForRole(UserRole.DIRECTOR)).toBe('/admin');
+    // Default post-login home path per role (without /admin prefix)
+    expect(defaultHomePathForRole(UserRole.OWNER)).toBe('/my-center');
+    expect(defaultHomePathForRole(UserRole.INVESTOR)).toBe('/my-group');
+    expect(defaultHomePathForRole(UserRole.TEACHER)).toBe('/my-teaching');
+    expect(defaultHomePathForRole(UserRole.STUDENT)).toBe('/my-learning');
+    expect(defaultHomePathForRole(UserRole.DIRECTOR)).toBe('/overview');
+    expect(defaultHomePathForRole(UserRole.ACCOUNTANT)).toBe('/finance');
+    expect(defaultHomePathForRole(UserRole.TECHNICIAN)).toBe('/inspections');
   });
 });

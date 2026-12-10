@@ -9,6 +9,7 @@ import { fmtDateTime } from './format';
 import {
   ALLOWED_DOC_EXT,
   DOC_TYPE_RE,
+  MAX_DOC_SIZE,
   prepareDocumentFile,
   validateUploadFile,
 } from './upload';
@@ -36,8 +37,7 @@ export interface DocumentsPanelProps {
 
 /**
  * Hồ sơ giấy tờ (documents JSONB map doc_type → DocEntry).
- * Upload multipart ≤1,5 MB — ảnh tự thu nhỏ trước khi lưu
- * (HDSD §3); download qua Presigned URL 900s — URL không được
+ * Upload multipart ≤ 100 MB; download qua Presigned URL 900s — URL không được
  * lưu lại, xin URL mới mỗi lần.
  */
 export function DocumentsPanel({
@@ -63,7 +63,7 @@ export function DocumentsPanel({
     }
     const t = (fixedDocType ?? docType).trim();
     if (!DOC_TYPE_RE.test(t)) {
-      setErr('doc_type chỉ gồm chữ, số, gạch dưới/gạch ngang (tối đa 50 ký tự).');
+      setErr('Mã loại giấy tờ chỉ gồm chữ không dấu, số, gạch dưới hoặc gạch ngang (tối đa 50 ký tự).');
       return;
     }
     const fileErr = validateUploadFile(file.name, file.size);
@@ -71,14 +71,14 @@ export function DocumentsPanel({
       setErr(fileErr);
       return;
     }
-    // Ảnh thu nhỏ trước khi lưu (HDSD §3 — tệp tài liệu ≤1,5 MB).
+    // Kiểm tra và chuẩn bị tệp trước khi lưu (tối đa 100 MB).
     const prepared = await prepareDocumentFile(file);
     if (!prepared) {
-      setErr('Không đọc được ảnh — vui lòng chọn lại.');
+      setErr('Không đọc được tệp — vui lòng chọn lại.');
       return;
     }
-    if (prepared.size > 1536 * 1024) {
-      setErr('Ảnh không nén được về dưới 1,5 MB — chụp lại ảnh nhỏ hơn.');
+    if (prepared.size > MAX_DOC_SIZE) {
+      setErr('Tệp vượt quá giới hạn 100 MB.');
       return;
     }
     setErr('');
@@ -112,17 +112,17 @@ export function DocumentsPanel({
             title={cameraCapture ? 'Kéo thả hoặc chụp ảnh giấy tờ' : 'Kéo thả giấy tờ vào đây'}
             hint={
               cameraCapture
-                ? 'hoặc nhấp để chụp / chọn ảnh từ thiết bị · tự thu nhỏ ≤ 1,5 MB'
-                : 'hoặc nhấp để chọn từ máy tính · ảnh tự thu nhỏ trước khi lưu'
+                ? 'hoặc nhấp để chụp / chọn ảnh từ thiết bị · tối đa 100 MB'
+                : 'hoặc nhấp để chọn từ máy tính · tối đa 100 MB'
             }
             formats={cameraCapture ? ['JPG', 'PNG', 'WEBP'] : ['PDF', 'JPG/PNG', 'DOCX', 'XLSX', 'CSV']}
-            maxSizeLabel="Tối đa 1,5 MB"
+            maxSizeLabel="Tối đa 100 MB"
           />
           <div className="flex flex-wrap items-end justify-between gap-3">
             {!fixedDocType && (
               <div className="w-full sm:w-56">
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Loại giấy tờ (doc_type)
+                  Loại giấy tờ
                 </label>
                 <Input
                   value={docType}

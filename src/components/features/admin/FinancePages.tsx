@@ -127,8 +127,15 @@ function DashFilterBar({
   filter: { from?: string; to?: string; course_id?: string; instructor_id?: string };
   setFilter: (k: string, v?: string) => void;
 }) {
-  const courses = useListCourses({ per_page: 100 });
-  const instructors = useListInstructors({ per_page: 100 });
+  const perms = useAuthStore((s) => s.permissions);
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'course:read') } },
+  );
+  const instructors = useListInstructors(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'instructor:read') } },
+  );
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Field label="Từ ngày">
@@ -185,15 +192,17 @@ export function FinanceOverviewPage({ path }: { path: (p: string) => string }) {
     instructor_id?: string;
   }>({});
   const setFilter = (k: string, v?: string) => setFilterState((f) => ({ ...f, [k]: v }));
+  const perms = useAuthStore((s2) => s2.permissions);
+  const canDash = hasPermission(perms, 'dashboard:read');
   const query = useDashboardFinance(filter);
-  const overview = useDashboardOverview(filter);
-  const training = useDashboardTraining(filter);
-  const exam = useDashboardExam(filter);
+  const overview = useDashboardOverview(filter, { query: { enabled: canDash } });
+  const training = useDashboardTraining(filter, { query: { enabled: canDash } });
+  const exam = useDashboardExam(filter, { query: { enabled: canDash } });
   const s = query.data?.data;
   const t = training.data?.data;
   const e = exam.data?.data?.stats;
   const r = overview.data?.data?.resources;
-  const canExport = hasPermission(useAuthStore((s2) => s2.permissions), 'data:export');
+  const canExport = hasPermission(perms, 'data:export');
   const [finTab, setFinTab] = useState<'obligations' | 'yard' | 'operations'>('obligations');
 
   if (query.isPending) return <Loading />;

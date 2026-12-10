@@ -898,10 +898,17 @@ function Audit() {
     </div>
   );
 }
-export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean }) {
+export default function TrainingAdmin({
+  demoMode = false,
+  pageSlug,
+}: {
+  demoMode?: boolean;
+  pageSlug?: string;
+}) {
   const path: PageLink = (page) => adminPagePath(page, demoMode);
   const navigate = useNavigate();
-  const { page: routePage = 'overview' } = useParams();
+  const { page: paramPage } = useParams();
+  const routePage = pageSlug ?? paramPage ?? 'overview';
   // HDSD §2.2 (ORM-129/135/136) — demo chọn vai trò bất kỳ, đổi vai
   // trò trên thanh trên; dữ liệu persist localStorage (key riêng);
   // menu lọc theo quyền vai trò đã chọn, không gọi API thật.
@@ -1160,7 +1167,7 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
                   </span>
                   <span className="ops-role-card-body">
                     <strong>{ROLE_LABELS[r]}</strong>
-                    <small>{r}</small>
+                    <small>Mở bàn làm việc mô phỏng</small>
                   </span>
                   <ArrowRight size={17} className="ops-role-card-arrow" />
                 </button>
@@ -1248,10 +1255,8 @@ export default function TrainingAdmin({ demoMode = false }: { demoMode?: boolean
           <div className="ops-demo-note">
             <Info size={16} />
             <span>
-              <strong>Dữ liệu thử nghiệm (mock).</strong> Trang này là nội dung minh hoạ/thông
-              báo — toàn bộ phân hệ vận hành trong chế độ đăng nhập đã chạy trên API thật.
-              Dữ liệu demo lưu trong trình duyệt (localStorage) và được xoá khi nhấn Reset
-              hoặc đổi vai trò demo.
+              <strong>Chế độ dữ liệu mô phỏng.</strong> Màn hình này sử dụng dữ liệu mẫu lưu tạm trên
+              trình duyệt (không tác động máy chủ thật) và sẽ được xoá sạch khi bấm Đặt lại hoặc đổi vai trò.
             </span>
           </div>
         )}

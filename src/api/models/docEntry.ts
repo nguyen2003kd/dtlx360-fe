@@ -14,12 +14,22 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
  * OpenAPI spec version: 1.0.0
  */
 
+export interface DocFileItem {
+  file_key: string;
+  title?: string;
+  file_size?: number;
+  uploaded_at?: string;
+  uploaded_by?: string;
+}
+
 export interface DocEntry {
   file_key?: string;
   title?: string;
   file_size?: number;
   uploaded_at?: string;
   uploaded_by?: string;
+  /** Danh sách nhiều tệp đính kèm cho cùng một mục giấy tờ. */
+  files?: DocFileItem[];
   /** Đã nộp bản giấy (độc lập với file_key — BC-02). */
   has_paper?: boolean;
   paper_at?: string;

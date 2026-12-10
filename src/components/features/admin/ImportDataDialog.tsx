@@ -26,7 +26,7 @@ const IMPORT_SPECS: ImportSpec[] = [
     title: 'Danh sách xe tập lái',
     system: 'Phần mềm của Sở hoặc BA GPS → Xuất Excel',
     description:
-      'Nhập mới hoặc cập nhật biển số, hạng xe, nguồn sở hữu (CENTER / INVESTOR / RENTED), hạn giấy phép, đăng kiểm, bảo hiểm và IMEI DAT.',
+      'Nhập mới hoặc cập nhật biển số, hạng xe, nguồn sở hữu (Trung tâm / Nhà đầu tư / Xe thuê), hạn giấy phép, đăng kiểm, bảo hiểm và IMEI DAT.',
     columnsHint:
       'plate_number*, license_class*, ownership_type*, investor_code, brand, permit_no, permit_expires_at, inspection_expires_at, insurance_expires_at, dat_imei, dat_status',
     invalidateKeys: ['/api/v1/vehicles'],
@@ -36,7 +36,7 @@ const IMPORT_SPECS: ImportSpec[] = [
     title: 'Danh sách giáo viên',
     system: 'Phần mềm của Sở hoặc BA GPS → Xuất Excel',
     description:
-      'Nhập mới hoặc cập nhật mã giáo viên, họ tên, phân loại (THEORY / PRACTICE / BOTH), hạng dạy, biển số xe phân công, hạn chứng chỉ và điện thoại.',
+      'Nhập mới hoặc cập nhật mã giáo viên, họ tên, phân loại giảng dạy (Lý thuyết / Thực hành / Cả hai), hạng dạy, biển số xe phân công, hạn chứng chỉ và điện thoại.',
     columnsHint:
       'code*, full_name*, instructor_type*, license_class, plate_number, cert_expires_at, phone, has_zalo, employment_type, hired_at, status',
     invalidateKeys: ['/api/v1/instructors'],

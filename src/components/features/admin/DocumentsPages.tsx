@@ -47,7 +47,7 @@ import {
 } from '@/api/models';
 import { fmtDate, fmtDateTime, CATEGORY_LABELS } from './format';
 import { LegalStatusBadge } from './common';
-import { ALLOWED_DOC_EXT, prepareDocumentFile, validateUploadFile } from './upload';
+import { ALLOWED_DOC_EXT, MAX_DOC_SIZE, prepareDocumentFile, validateUploadFile } from './upload';
 const UPLOAD_CATEGORIES: DocumentUploadRequestCategory[] = [
   UploadCat.LESSON_PLAN,
   UploadCat.TEXTBOOK,
@@ -220,10 +220,10 @@ function UploadDialog({
       toast.error(fileErr);
       return;
     }
-    // Ảnh thu nhỏ trước khi lưu (HDSD §3 — tệp tài liệu ≤1,5 MB).
+    // Kiểm tra và chuẩn bị tệp trước khi lưu (tối đa 100 MB).
     const prepared = await prepareDocumentFile(file);
-    if (!prepared || prepared.size > 1536 * 1024) {
-      toast.error('Tệp vượt quá 1,5 MB — ảnh được thu nhỏ tự động.');
+    if (!prepared || prepared.size > MAX_DOC_SIZE) {
+      toast.error('Không đọc được tệp hoặc dung lượng vượt quá 100 MB.');
       return;
     }
     try {
@@ -253,7 +253,7 @@ function UploadDialog({
       onOpenChange={onOpenChange}
       pending={upload.isPending}
       title="Tải lên tài liệu"
-      description="File đi vào private bucket; kiểm tra định dạng & nội dung phía máy chủ."
+      description="Tệp được lưu trữ bảo mật và kiểm tra định dạng phía máy chủ (tối đa 100 MB)."
     >
       <div className="space-y-3 p-1">
         <div className="grid gap-3.5 sm:grid-cols-2">
@@ -275,7 +275,7 @@ function UploadDialog({
               title="Kéo thả tài liệu vào đây"
               hint="hoặc nhấp để chọn từ máy tính · tự động tối ưu dung lượng ảnh"
               formats={['PDF', 'JPG/PNG', 'DOCX', 'XLSX', 'CSV']}
-              maxSizeLabel="Tối đa 1,5 MB"
+              maxSizeLabel="Tối đa 100 MB"
             />
           </div>
           <Field label="Tên tài liệu" required>
@@ -1471,7 +1471,7 @@ export function EvaluationsPage() {
         onOpenChange={() => setScoring(null)}
         pending={sat.isPending}
         title="Ghi nhận đánh giá của học viên"
-        description="Staff ghi nhận hộ — audit ghi self_service=false. Chính sách sửa sau khi gửi chưa xác nhận."
+        description="Nhân viên trung tâm ghi nhận hộ phản hồi của học viên và lưu vết vào nhật ký hệ thống."
       >
         <div className="space-y-3 p-1">
           <Field label="Điểm hài lòng" required>

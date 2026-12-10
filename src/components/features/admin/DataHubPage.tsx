@@ -5,8 +5,18 @@ import ImportDataButton, { ImportDataDialog } from './ImportDataDialog';
 import type { ImportKind } from '@/api/v4-extensions';
 
 const sources = [
-  { kind: 'vehicles', title: 'Danh sách xe tập lái', description: 'Nhận biển số, hiệu xe, hạng xe, nguồn gốc, ngày cấp, ngày hết hạn và chủ xe. Dữ liệu được kiểm tra và chuẩn hoá trước khi nhập.' },
-  { kind: 'instructors', title: 'Danh sách giáo viên', description: 'Nhận họ tên, hạng, loại giáo viên, cơ hữu/thỉnh giảng và xe phân công. Kiểm tra thông tin trước khi nhập.' },
+  {
+    kind: 'vehicles',
+    title: 'Danh sách xe tập lái',
+    description:
+      'Nhận biển số, hiệu xe, hạng xe (tự chuẩn hóa B2 → B), nguồn gốc, ngày cấp, ngày hết hạn và chủ xe. Dữ liệu được kiểm tra và chuẩn hoá trước khi nhập.',
+  },
+  {
+    kind: 'instructors',
+    title: 'Danh sách giáo viên',
+    description:
+      'Nhận họ tên, hạng, loại giáo viên, cơ hữu/thỉnh giảng và xe phân công. Kiểm tra thông tin trước khi nhập.',
+  },
 ] as const;
 
 export default function DataHubPage() {

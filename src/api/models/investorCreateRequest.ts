@@ -16,7 +16,7 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
 export interface InvestorCreateRequest {
   /** @maxLength 50 */
-  code: string;
+  code?: string;
   /** @maxLength 150 */
   full_name: string;
   /** @maxLength 20 */

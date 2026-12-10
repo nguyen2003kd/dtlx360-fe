@@ -170,7 +170,36 @@ export const HTML_MENUS: Readonly<Record<HtmlRole, readonly HtmlPage[]>> = {
   INVESTOR: ['my-group'],
   TEACHER: ['my-teaching', 'documents'],
   STUDENT: ['my-learning'],
-  SYSTEM_ADMIN: ['settings', 'accounts', 'audit', 'imports'],
+  // SYSTEM_ADMIN: toàn bộ menu nghiệp vụ + hệ thống (không gồm hdqt
+  // chưa có route và các cổng my-* scope theo linked_entity).
+  SYSTEM_ADMIN: [
+    'overview',
+    'workflow',
+    'alerts',
+    'courses',
+    'students',
+    'certificates',
+    'cabins',
+    'exams',
+    'yard-bookings',
+    'teachers',
+    'vehicles',
+    'inspections',
+    'investors',
+    'allocation',
+    'submissions',
+    'finance',
+    'transactions',
+    'payroll',
+    'budgets',
+    'approvals',
+    'reports',
+    'imports',
+    'audit',
+    'documents',
+    'settings',
+    'accounts',
+  ],
 };
 
 export function htmlMenuForRole(role?: string): readonly HtmlPage[] | undefined {

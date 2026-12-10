@@ -65,7 +65,12 @@ function StudentEnrollments({ scope, student }: { scope: PortalScope; student: S
         (row) =>
           row.id && (
             <article key={row.id} className="space-y-2 rounded-lg border p-3">
-              <p className="text-sm font-medium">Khóa: {row.course_id ?? '—'}</p>
+              <p className="text-sm font-medium">
+                Khóa:{' '}
+                {row.course_code
+                  ? `${row.course_code}${row.course_name ? ` — ${row.course_name}` : ''}`
+                  : (row.course_id ?? '—')}
+              </p>
               <p className="text-sm">
                 Bước {row.workflow_step ?? '—'} —{' '}
                 {WORKFLOW_STEPS[(row.workflow_step ?? 0) - 1] ?? 'Chưa xác định'}
@@ -184,9 +189,24 @@ export function ScopedStudents({ scope }: { scope: PortalScope }) {
 
 const money = (value?: number) => (value == null ? '—' : fmtMoney(value));
 
+const SUBMISSION_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Chưa thu',
+  PARTIAL: 'Thu một phần',
+  PAID: 'Đã thu đủ',
+  APPROVED: 'Đã duyệt',
+  CANCELLED: 'Đã hủy',
+};
+
 const submissionColumns: ServerColumn<SubmissionView>[] = [
   { id: 'date', header: 'Ngày lập', cell: (s) => fmtDate(s.created_at) },
-  { id: 'status', header: 'Trạng thái', cell: (s) => s.approval_status ?? '—' },
+  {
+    id: 'status',
+    header: 'Trạng thái',
+    cell: (s) =>
+      s.approval_status
+        ? (SUBMISSION_STATUS_LABELS[s.approval_status] ?? s.approval_status)
+        : '—',
+  },
   { id: 'amount', header: 'Phải nộp', cell: (s) => money(s.amount) },
   { id: 'paid', header: 'Đã nộp', cell: (s) => money(s.paid_amount) },
   { id: 'debt', header: 'Còn lại', cell: (s) => money(s.outstanding) },

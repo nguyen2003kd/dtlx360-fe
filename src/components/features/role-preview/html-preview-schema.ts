@@ -504,7 +504,7 @@ export const HTML_SCREEN_SCHEMA: Partial<Record<HtmlPage, ScreenSchema>> = {
           choice('Loại', ['Giáo án', 'Giáo trình', 'Mẫu biểu', 'Văn bản pháp luật', 'Khác']),
           'Áp dụng cho',
           'Môn / nội dung',
-          'Tệp (tối đa 1,5 MB)',
+          'Tệp (tối đa 100 MB)',
         ],
         'Tải lên',
       ),

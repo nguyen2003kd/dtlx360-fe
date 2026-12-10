@@ -18,7 +18,7 @@ export default function GuestGuard() {
   if (typeof rawFrom === 'string') {
     const candidate = adminReturnPath(rawFrom);
     const [pathname] = candidate.split('?');
-    const slug = pathname === appRoutes.admin ? 'overview' : pathname.replace(/^\/admin\//, '');
+    const slug = pathname.replace(/^\//, '') || 'overview';
     if (slug !== 'overview' && isPageAccessibleForRole(user.role, permissions, slug)) {
       return <Navigate to={candidate} replace />;
     }

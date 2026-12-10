@@ -132,6 +132,7 @@ interface PlanForm {
   instructor_id: string; // cabin fallback
   days_per_student: string; // DAT
   investor_id: string; // DAT
+  skip_sunday: boolean;
 }
 
 const EMPTY_FORM: PlanForm = {
@@ -145,6 +146,7 @@ const EMPTY_FORM: PlanForm = {
   instructor_id: '',
   days_per_student: '3',
   investor_id: '',
+  skip_sunday: true,
 };
 
 function PlanGeneratorDialog({
@@ -180,6 +182,7 @@ function PlanGeneratorDialog({
     sessions_per_day: Number(form.sessions_per_day),
     day_start_hour: Number(form.day_start_hour),
     day_end_hour: Number(form.day_end_hour),
+    skip_sunday: form.skip_sunday,
     ...(type === 'CABIN' && form.instructor_id ? { instructor_id: form.instructor_id } : {}),
   });
 
@@ -313,12 +316,12 @@ function PlanGeneratorDialog({
             />
           </Field>
           {type === 'CABIN' ? (
-            <Field label="GV đầu mối (fallback)">
+            <Field label="GV đầu mối mặc định">
               <Select
                 value={form.instructor_id}
                 onChange={(e) => set('instructor_id', e.target.value)}
               >
-                <option value="">— Tự nhóm theo GV phụ trách —</option>
+                <option value="">— Tự nhóm theo Đầu mối nộp hồ sơ / GV phụ trách —</option>
                 {(instructors.data?.data ?? []).map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.code} · {i.full_name}
@@ -352,10 +355,21 @@ function PlanGeneratorDialog({
             </>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Tham số vận hành do người dùng nhập — giá trị chính thức chờ xác nhận (G2). Preview là
-          lịch dự kiến, không ghi tiến độ học viên.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium select-none">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-slate-300 accent-emerald-700"
+              checked={form.skip_sunday}
+              disabled={pending || confirm.isPending}
+              onChange={(e) => set('skip_sunday', e.target.checked)}
+            />
+            <span>Bỏ Chủ nhật khi xếp lịch tự động</span>
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Bản nháp là lịch dự kiến để kiểm tra xung đột trước khi xác nhận, chưa cộng tiến độ học viên.
+          </p>
+        </div>
         <div className="flex gap-2">
           <Button
             variant={draft ? 'outline' : 'default'}
@@ -363,7 +377,7 @@ function PlanGeneratorDialog({
             loading={pending}
             disabled={confirm.isPending}
           >
-            {pending ? 'Đang sinh nháp...' : 'Xem nháp (preview)'}
+            {pending ? 'Đang sinh nháp...' : 'Xem bản nháp'}
           </Button>
           {draft && (
             <Button

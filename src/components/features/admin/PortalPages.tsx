@@ -54,7 +54,7 @@ import { useListQuotaAllocations } from '@/api/endpoints/quota/quota';
 import { certPreview } from '@/api/endpoints/report2/report2';
 import { downloadStudentCardPng, printPages, studentCardPageHtml } from '@/lib/print';
 import type { GplxIssuanceInfo } from '@/api/models';
-import { prepareDocumentFile, validateUploadFile } from './upload';
+import { MAX_DOC_SIZE, prepareDocumentFile, validateUploadFile } from './upload';
 import { YardDetailDialog } from './BillingPages';
 import { canAccessUserPage, hasPermission } from '@/auth/permissions';
 import type {
@@ -89,6 +89,34 @@ import { ScopedStudents, ScopedSubmissions } from './PortalScopedLists';
 const SHIFT_LABELS: Record<string, string> = {
   SANG: 'Ca sáng',
   CHIEU: 'Ca chiều',
+};
+const PORTAL_VEHICLE_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Hoạt động',
+  MAINTENANCE: 'Bảo dưỡng',
+  INACTIVE: 'Ngừng hoạt động',
+};
+const PORTAL_INSTRUCTOR_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Đang dạy',
+  INACTIVE: 'Tạm nghỉ',
+};
+const PORTAL_SESSION_STATUS_LABELS: Record<string, string> = {
+  PLANNED: 'Dự kiến',
+  OPEN: 'Đang mở đăng ký',
+  LOCKED: 'Đã chốt danh sách',
+  IN_PROGRESS: 'Đang diễn ra',
+  COMPLETED: 'Đã hoàn thành',
+  CANCELLED: 'Đã hủy',
+};
+const PORTAL_DOC_TYPE_LABELS: Record<string, string> = {
+  portrait: 'Ảnh chân dung',
+  cccd: 'Căn cước công dân',
+  health_check: 'Giấy khám sức khỏe',
+  application_form: 'Đơn đề nghị học lái xe',
+  commitment: 'Bản cam kết',
+  training_contract: 'Hợp đồng đào tạo',
+  dat_photo: 'Hình nhận dạng DAT',
+  gplx: 'GPLX đã có',
+  other: 'Giấy tờ khác',
 };
 function fmtExamParts(raw?: string | null): string {
   if (!raw) return '';
@@ -339,17 +367,17 @@ export function MyCenterPage() {
               <div className="flex flex-wrap gap-2 pt-1 text-sm">
                 {canFinDetail && (
                   <Button asChild variant="outline">
-                    <Link to="/admin/transactions">Sổ thu chi</Link>
+                    <Link to="/transactions">Sổ thu chi</Link>
                   </Button>
                 )}
                 {canDebtView && (
                   <Button asChild variant="outline">
-                    <Link to="/admin/reconcile">Đối soát & công nợ</Link>
+                    <Link to="/reconcile">Đối soát & công nợ</Link>
                   </Button>
                 )}
                 {canReportDl && (
                   <Button asChild variant="outline">
-                    <Link to="/admin/submissions">Xuất phiếu nộp / báo cáo</Link>
+                    <Link to="/submissions">Xuất phiếu nộp / báo cáo</Link>
                   </Button>
                 )}
               </div>
@@ -415,9 +443,21 @@ export function MyCenterPage() {
           {hasSalaryView && (
             <Section title="Lương & ngân sách">
               <div className="flex flex-wrap gap-2 text-sm">
-                {canAccessUserPage(user, 'payroll') && <Button asChild variant="outline"><Link to="/admin/payroll">Bảng lương & bảo hiểm nhân viên</Link></Button>}
-                {canAccessUserPage(user, 'budgets') && <Button asChild variant="outline"><Link to="/admin/budgets">Ngân sách & dự toán năm</Link></Button>}
-                {canAccessUserPage(user, 'finance-reports') && <Button asChild variant="outline"><Link to="/admin/finance-reports">Báo cáo tài chính tổng hợp</Link></Button>}
+                {canAccessUserPage(user, 'payroll') && (
+                  <Button asChild variant="outline">
+                    <Link to="/payroll">Bảng lương & bảo hiểm nhân viên</Link>
+                  </Button>
+                )}
+                {canAccessUserPage(user, 'budgets') && (
+                  <Button asChild variant="outline">
+                    <Link to="/budgets">Ngân sách & dự toán năm</Link>
+                  </Button>
+                )}
+                {canAccessUserPage(user, 'finance-reports') && (
+                  <Button asChild variant="outline">
+                    <Link to="/finance-reports">Báo cáo tài chính tổng hợp</Link>
+                  </Button>
+                )}
               </div>
             </Section>
           )}
@@ -545,20 +585,29 @@ interface VehicleAlert {
   detail: string;
 }
 
-/** Cảnh báo xe của nhóm — hết hạn / sắp hết hạn (≤30 ngày) đăng kiểm
- * hoặc bảo hiểm. Tính từ danh sách xe đã scope, không tải thêm dữ
- * liệu nhạy cảm. */
-function vehicleAlerts(vehicles: { plate_number?: string; permit_expires_at?: string | null; insurance_expires_at?: string | null }[]): VehicleAlert[] {
+/** Cảnh báo xe của nhóm — hết hạn / sắp hết hạn (≤30 ngày) giấy phép tập lái,
+ * đăng kiểm, bảo hiểm hoặc hợp đồng thuê. Tính từ danh sách xe đã scope. */
+function vehicleAlerts(
+  vehicles: {
+    plate_number?: string;
+    permit_expires_at?: string | null;
+    inspection_expires_at?: string | null;
+    insurance_expires_at?: string | null;
+    rental_expires_at?: string | null;
+  }[],
+): VehicleAlert[] {
   const out: VehicleAlert[] = [];
   for (const v of vehicles) {
     for (const [kind, iso] of [
-      ['Đăng kiểm', v.permit_expires_at],
+      ['Giấy phép tập lái', v.permit_expires_at],
+      ['Đăng kiểm', v.inspection_expires_at],
       ['Bảo hiểm', v.insurance_expires_at],
+      ['Hợp đồng thuê', v.rental_expires_at],
     ] as const) {
       const d = daysUntil(iso);
       if (d === null) continue;
       if (d < 0)
-        out.push({ plate: v.plate_number, kind, detail: `hết hạn ${fmtDate(iso)}` });
+        out.push({ plate: v.plate_number, kind, detail: `đã hết hạn (${fmtDate(iso)})` });
       else if (d <= 30)
         out.push({ plate: v.plate_number, kind, detail: `còn ${d} ngày (${fmtDate(iso)})` });
     }
@@ -610,8 +659,14 @@ function MyGroupLatestExam() {
           [
             { h: 'SBD', c: (c: ExamCandidateView) => c.sbd ?? '—' },
             { h: 'Học viên', c: (c: ExamCandidateView) => `${c.student_code ?? ''} ${c.full_name ?? ''}` },
-            { h: 'Phần thi', c: (c: ExamCandidateView) => c.exam_parts ?? '—' },
-            { h: 'Kết quả', c: (c: ExamCandidateView) => c.result_status ?? '—' },
+            { h: 'Phần thi', c: (c: ExamCandidateView) => fmtExamParts(c.exam_parts) || '—' },
+            {
+              h: 'Kết quả',
+              c: (c: ExamCandidateView) =>
+                c.result_status
+                  ? (EXAM_RESULT_LABELS[c.result_status] ?? c.result_status)
+                  : 'Chờ kết quả',
+            },
             {
               h: 'Lệ phí',
               c: (c: ExamCandidateView) =>
@@ -718,7 +773,7 @@ export function MyGroupPage() {
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Chi tiết cảnh báo hồ sơ của nhóm cần API được phân quyền.
+                Theo dõi hạn giấy phép tập lái, đăng kiểm, bảo hiểm xe và chứng chỉ giáo viên thuộc nhóm.
               </p>
             </PortalCard>
           </div>
@@ -784,7 +839,11 @@ export function MyGroupPage() {
                     h: 'Hạn bảo hiểm',
                     c: (v: { insurance_expires_at?: string }) => fmtDate(v.insurance_expires_at),
                   },
-                  { h: 'Trạng thái', c: (v: { status?: string }) => v.status },
+                  {
+                    h: 'Trạng thái',
+                    c: (v: { status?: string }) =>
+                      v.status ? (PORTAL_VEHICLE_STATUS_LABELS[v.status] ?? v.status) : '—',
+                  },
                 ] as never
               }
             />
@@ -802,14 +861,17 @@ export function MyGroupPage() {
                     h: 'Hạn chứng chỉ',
                     c: (i: { cert_expires_at?: string }) => fmtDate(i.cert_expires_at),
                   },
-                  { h: 'Trạng thái', c: (i: { status?: string }) => i.status },
+                  {
+                    h: 'Trạng thái',
+                    c: (i: { status?: string }) =>
+                      i.status ? (PORTAL_INSTRUCTOR_STATUS_LABELS[i.status] ?? i.status) : '—',
+                  },
                 ] as never
               }
             />
           </Section>
         </div>
       )}
-
 
       {!!overview.isError && (
         <div role="alert" className="rounded-md border p-4 text-sm text-destructive">
@@ -1121,7 +1183,7 @@ function TeacherStudentRow({
   const progress = useGetEnrollmentProgress(e.id ?? '', { query: { enabled: open } });
   const examHist = useExamHistory(e.id ?? '', { query: { enabled: open && !!e.id } });
   const upload = useUploadEnrollmentDocument();
-  const [docType, setDocType] = useState('giay_to');
+  const [docType, setDocType] = useState('dat_photo');
   const [cardBusy, setCardBusy] = useState(false);
   const canWrite = hasPermission(useAuthStore((s) => s.permissions), 'document:write');
   const pv = progress.data?.data as ProgressView | undefined;
@@ -1179,8 +1241,8 @@ function TeacherStudentRow({
       return;
     }
     const prepared = await prepareDocumentFile(file);
-    if (!prepared || prepared.size > 1536 * 1024) {
-      toast.error('Ảnh không nén được về dưới 1,5 MB — chụp lại ảnh nhỏ hơn.');
+    if (!prepared || prepared.size > MAX_DOC_SIZE) {
+      toast.error('Không đọc được tệp hoặc dung lượng vượt quá 100 MB.');
       return;
     }
     upload.mutate(
@@ -1275,10 +1337,14 @@ function TeacherStudentRow({
                   aria-label="Loại giấy tờ"
                   value={docType}
                   onChange={(ev) => setDocType(ev.target.value)}
-                  className="w-40"
+                  className="w-48"
                 >
-                  <option value="giay_to">Giấy tờ</option>
-                  <option value="portrait">Ảnh thẻ</option>
+                  <option value="dat_photo">Hình nhận dạng DAT</option>
+                  <option value="portrait">Ảnh chân dung</option>
+                  <option value="cccd">Căn cước công dân</option>
+                  <option value="health_check">Giấy khám sức khỏe</option>
+                  <option value="gplx">GPLX đã có</option>
+                  <option value="other">Giấy tờ khác</option>
                 </Select>
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
                   <Upload className="h-4 w-4" />
@@ -1323,6 +1389,9 @@ export function MyTeachingPage() {
   const yardBookingsForCourses = useListYardBookings({ per_page: 20 });
   const courseLabelMap = useMemo(() => {
     const m = new Map<string, string>();
+    for (const e of enrollments.data?.data ?? []) {
+      if (e.course_id && e.course_code) m.set(e.course_id, e.course_code);
+    }
     for (const d of docs.data?.data ?? []) {
       if (d.course_id && d.course_code) m.set(d.course_id, d.course_code);
     }
@@ -1330,15 +1399,15 @@ export function MyTeachingPage() {
       if (b.course_id && b.course_code) m.set(b.course_id, b.course_code);
     }
     return m;
-  }, [docs.data, yardBookingsForCourses.data]);
+  }, [enrollments.data, docs.data, yardBookingsForCourses.data]);
   const v = dash?.vehicle;
   const exam = dash?.upcoming_exam;
   const permitDays = daysUntil(v?.permit_expires_at);
   const vehicleWarning =
     permitDays !== null && permitDays < 0
-      ? 'Đăng kiểm đã hết hạn'
+      ? 'Giấy phép tập lái đã hết hạn'
       : permitDays !== null && permitDays <= 30
-        ? `Đăng kiểm còn ${permitDays} ngày`
+        ? `Giấy phép tập lái còn ${permitDays} ngày`
         : null;
 
   const [batchPrinting, setBatchPrinting] = useState(false);
@@ -1455,7 +1524,11 @@ export function MyTeachingPage() {
                   key={e.id}
                   e={e}
                   studentName={studentName.get(e.student_id ?? '') ?? '—'}
-                  courseLabel={(e.course_id ? courseLabelMap.get(e.course_id) : undefined) ?? (e.course_id ? `Khoá #${e.course_id.slice(0, 8)}` : '—')}
+                  courseLabel={
+                    e.course_code ??
+                    (e.course_id ? courseLabelMap.get(e.course_id) : undefined) ??
+                    (e.course_id ? `Khoá #${e.course_id.slice(0, 8)}` : '—')
+                  }
                 />
               ))}
             </div>
@@ -1550,7 +1623,8 @@ function ExamAttemptCard({ attempt }: { attempt: ExamCandidateView }) {
           {exam.exam_date_2 ? '– ' + fmtDate(exam.exam_date_2) : ''} ·{' '}
           {exam.exam_time ??
             (typeof exam.meta?.exam_time === 'string' ? exam.meta.exam_time : 'Chưa có giờ')}{' '}
-          · {exam.location ?? 'Chưa có địa điểm'} · {exam.status ?? '—'}
+          · {exam.location ?? 'Chưa có địa điểm'} ·{' '}
+          {exam.status ? (PORTAL_SESSION_STATUS_LABELS[exam.status] ?? exam.status) : '—'}
         </p>
       )}
       <p>
@@ -1593,6 +1667,127 @@ function ExamAttemptCard({ attempt }: { attempt: ExamCandidateView }) {
   );
 }
 
+const LEARNER_MISSING_LABELS: Record<string, string> = {
+  health_check_date: 'Giấy khám sức khỏe',
+  cccd_number: 'Số CCCD',
+  documents: 'Giấy tờ hồ sơ đầu vào (ảnh thẻ, bản chụp CCCD, đơn đăng ký)',
+  theory: 'Giờ học Lý thuyết',
+  cabin: 'Giờ học Cabin mô phỏng',
+  dat_km: 'Quãng đường thực hành DAT (km)',
+  dat_night: 'Giờ chạy DAT ban đêm',
+  dat_auto: 'Giờ chạy xe số tự động',
+  practice: 'Thực hành sân tập / đường trường',
+};
+
+const STUDENT_LEVEL_ALERT_GROUPS = new Set([
+  'ekyc_unverified',
+  'c08_violations',
+  'cccd_address_changed',
+]);
+
+function formatLearnerAlert(
+  group: string,
+  row: { detail?: string; missing?: string[]; severity?: string; due_date?: string },
+): { title: string; detail?: string; guidance: string; tone: 'urgent' | 'warn' | 'info' } {
+  const missingRaw = row.missing ?? [];
+  const waitingInstructor = missingRaw.includes('instructor_id');
+  const learnerMissing = missingRaw
+    .filter((k) => k !== 'instructor_id')
+    .map((k) => LEARNER_MISSING_LABELS[k] ?? k);
+
+  switch (group) {
+    case 'dossier_incomplete': {
+      if (learnerMissing.length === 0 && waitingInstructor) {
+        return {
+          title: 'Đang chờ trung tâm phân công giáo viên hướng dẫn',
+          guidance:
+            'Hồ sơ của bạn đã được tiếp nhận. Trung tâm đang sắp xếp giáo viên phụ trách trước khi chốt danh sách khóa học.',
+          tone: 'info',
+        };
+      }
+      const extraNote = waitingInstructor
+        ? ' (đồng thời trung tâm đang chờ phân công giáo viên hướng dẫn)'
+        : '';
+      return {
+        title: 'Hồ sơ đầu vào chưa đầy đủ',
+        detail: learnerMissing.length
+          ? `Bạn cần bổ sung: ${learnerMissing.join(', ')}${extraNote}.`
+          : undefined,
+        guidance:
+          'Vui lòng nộp bổ sung trực tiếp tại quầy Bộ phận Hồ sơ hoặc gửi qua Giáo viên hướng dẫn để kịp đưa vào danh sách khai giảng.',
+        tone: 'warn',
+      };
+    }
+    case 'ekyc_unverified':
+      return {
+        title: 'Chưa xác thực định danh điện tử (CCCD gắn chip / VNeID)',
+        guidance:
+          'Vui lòng mang CCCD gắn chip hoặc mở ứng dụng VNeID tại quầy Hồ sơ trung tâm để nhân viên quét xác thực định danh.',
+        tone: 'warn',
+      };
+    case 'health_check_expired':
+      return {
+        title: 'Giấy khám sức khỏe đã hết hạn',
+        detail: row.due_date ? `Ngày khám ghi nhận trước đó: ${fmtDate(row.due_date)}.` : undefined,
+        guidance:
+          'Vui lòng khám lại sức khỏe người lái xe và nộp giấy khám mới cho trung tâm trước khi đăng ký dự sát hạch.',
+        tone: 'urgent',
+      };
+    case 'c08_violations':
+      return {
+        title: 'Hồ sơ có cảnh báo tra cứu vi phạm giao thông (C08)',
+        guidance:
+          'Vui lòng liên hệ Bộ phận Hồ sơ của trung tâm để đối chiếu và hoàn tất xử lý quyết định vi phạm trước kỳ sát hạch.',
+        tone: 'urgent',
+      };
+    case 'cccd_address_changed':
+      return {
+        title: 'Thông tin địa chỉ trên CCCD có thay đổi',
+        guidance:
+          'Vui lòng liên hệ Bộ phận Hồ sơ để đối chiếu và cập nhật lại địa chỉ mới khớp với CCCD hiện hành.',
+        tone: 'warn',
+      };
+    case 'progress_below_standard':
+      return {
+        title: 'Chưa tích lũy đủ định mức giờ học / km thực hành',
+        detail: learnerMissing.length
+          ? `Các môn còn thiếu định mức: ${learnerMissing.join(', ')}.`
+          : undefined,
+        guidance:
+          'Vui lòng theo dõi lịch học và phối hợp với Giáo viên phụ trách để hoàn thành đủ định mức trước kỳ xét tốt nghiệp.',
+        tone: 'warn',
+      };
+    case 'exam_absent':
+      return {
+        title: 'Ghi nhận vắng mặt ở kỳ sát hạch gần nhất',
+        guidance:
+          'Vui lòng liên hệ trung tâm để đăng ký lịch thi lại và hoàn tất lệ phí dự thi theo quy định.',
+        tone: 'warn',
+      };
+    case 'retention_expiring':
+      return {
+        title: 'Kết quả bảo lưu phần thi sắp hết hiệu lực',
+        guidance:
+          'Vui lòng liên hệ Bộ phận Hồ sơ để đăng ký dự thi lại các môn còn nợ trước ngày hết hạn bảo lưu 12 tháng.',
+        tone: 'urgent',
+      };
+    case 'retention_expired':
+      return {
+        title: 'Kết quả bảo lưu phần thi đã hết hạn (quá 12 tháng)',
+        guidance:
+          'Vui lòng liên hệ trung tâm để được hướng dẫn đăng ký sát hạch lại theo quy định hiện hành.',
+        tone: 'urgent',
+      };
+    default:
+      return {
+        title: 'Thông báo rà soát hồ sơ từ trung tâm',
+        detail: row.detail,
+        guidance: 'Vui lòng liên hệ Bộ phận Hồ sơ hoặc Giáo viên phụ trách để được hỗ trợ chi tiết.',
+        tone: row.severity === 'GAP' ? 'urgent' : 'warn',
+      };
+  }
+}
+
 function LearnerAlerts() {
   const allowed = useAuthStore((state) => state.permissions.has('alert:read'));
   const alerts = useListStudentAlerts(undefined, { query: { enabled: allowed } });
@@ -1604,23 +1799,58 @@ function LearnerAlerts() {
         {getErrorMessage(alerts.error)}
       </p>
     );
-  const items = Object.entries(alerts.data?.data?.groups ?? {}).flatMap(([group, rows]) =>
-    (rows ?? []).map((row, index) => ({ group, row, index })),
-  );
+  const seen = new Set<string>();
+  const items: Array<{
+    key: string;
+    formatted: ReturnType<typeof formatLearnerAlert>;
+  }> = [];
+  for (const [group, rows] of Object.entries(alerts.data?.data?.groups ?? {})) {
+    for (const row of rows ?? []) {
+      const dedupKey = STUDENT_LEVEL_ALERT_GROUPS.has(group)
+        ? group
+        : `${group}:${row.enrollment_id ?? ''}:${row.detail ?? ''}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      items.push({ key: dedupKey, formatted: formatLearnerAlert(group, row) });
+    }
+  }
   if (!items.length) return <EmptyState title="Chưa có cảnh báo từ trung tâm" />;
   return (
-    <div className="space-y-2">
-      {items.map(({ group, row, index }) => (
-        <div
-          key={group + ':' + (row.enrollment_id ?? '') + ':' + index}
-          className="rounded-md border p-3 text-sm"
-        >
-          <p>{row.detail ?? group}</p>
-          {!!row.missing?.length && (
-            <p className="text-muted-foreground">Còn thiếu: {row.missing.join(', ')}</p>
-          )}
-        </div>
-      ))}
+    <div className="space-y-2.5">
+      {items.map(({ key, formatted }) => {
+        const toneStyles =
+          formatted.tone === 'urgent'
+            ? 'border-red-200 bg-red-50/70'
+            : formatted.tone === 'info'
+              ? 'border-emerald-200 bg-emerald-50/50'
+              : 'border-amber-200 bg-amber-50/60';
+        const badgeStyles =
+          formatted.tone === 'urgent'
+            ? 'bg-red-100 text-red-800'
+            : formatted.tone === 'info'
+              ? 'bg-emerald-100 text-emerald-800'
+              : 'bg-amber-100 text-amber-800';
+        const badgeLabel =
+          formatted.tone === 'urgent'
+            ? 'Cần xử lý gấp'
+            : formatted.tone === 'info'
+              ? 'Trung tâm đang xử lý'
+              : 'Việc bạn cần phối hợp';
+        return (
+          <div key={key} className={`rounded-xl border p-3.5 text-sm ${toneStyles}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-foreground">{formatted.title}</p>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeStyles}`}>
+                {badgeLabel}
+              </span>
+            </div>
+            {formatted.detail && (
+              <p className="mt-1 text-foreground/90">{formatted.detail}</p>
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">{formatted.guidance}</p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1672,7 +1902,9 @@ function EnrollmentCard({
     undefined) as GplxIssuanceInfo | undefined;
   // Lượt sắp tới = candidate mới nhất chưa có kết quả.
   const upcoming = attempts.find((a) => !a.result_status);
-  const missingDocs = dossier.data?.data?.missing_required ?? [];
+  const missingDocs = (dossier.data?.data?.missing_required ?? []).map(
+    (k) => PORTAL_DOC_TYPE_LABELS[k] ?? k,
+  );
   const retained = upcoming?.retained_results
     ? Object.values(upcoming.retained_results)
     : attempts[0]?.retained_results
@@ -1942,7 +2174,7 @@ function EnrollmentCard({
         onOpenChange={setScoreOpen}
         pending={sat.isPending}
         title="Đánh giá mức độ hài lòng"
-        description="Điểm 1–5 cho khóa học này — chỉ đánh giá enrollment của bạn."
+        description="Chấm điểm từ 1 đến 5 sao cho chất lượng đào tạo của khóa học bạn đang theo học."
       >
         <div className="space-y-3 p-1">
           <Field label="Điểm hài lòng" required>
@@ -2065,6 +2297,9 @@ export function MyLearningPage({ showLegacyExtras = false }: { showLegacyExtras?
                   key={e.id}
                   e={e}
                   courseName={
+                    (e.course_code
+                      ? `${e.course_code}${e.course_name ? ` — ${e.course_name}` : ''}`
+                      : undefined) ||
                     (e.course_id ? courseName.get(e.course_id) : undefined) ||
                     ((enrollments.data?.data ?? []).every((item) => item.course_id === e.course_id) && dash?.course_code
                       ? `${dash.course_code}${dash.course_name ? ` — ${dash.course_name}` : ''}`

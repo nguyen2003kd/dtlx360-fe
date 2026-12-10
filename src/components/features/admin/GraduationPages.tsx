@@ -444,7 +444,19 @@ export function Report2Page() {
                       )}
                     </td>
                     <td className="p-3 text-xs">
-                      {(e.missing ?? []).length ? (e.missing ?? []).join(', ') : '—'}
+                      {(e.missing ?? []).length
+                        ? (e.missing ?? [])
+                            .map(
+                              (k) =>
+                                ({
+                                  health_check_date: 'Ngày khám sức khỏe',
+                                  instructor_id: 'Giáo viên phụ trách',
+                                  cccd_number: 'Số CCCD',
+                                  documents: 'Giấy tờ hồ sơ',
+                                })[k] ?? k,
+                            )
+                            .join(', ')
+                        : '—'}
                     </td>
                     <td className="p-3">
                       <StatusBadge

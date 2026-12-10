@@ -96,9 +96,9 @@ function VehiclePicker({
   if (!canRead) {
     return (
       <Field
-        label="UUID xe phân công"
+        label="Mã xe phân công"
         error={error}
-        hint="Không có quyền vehicle:read — nhập UUID trực tiếp"
+        hint="Không tải được danh sách xe — nhập trực tiếp mã định danh xe"
       >
         <Input
           value={value}
@@ -223,7 +223,7 @@ function InstructorFormDialog({
       onOpenChange={(open) => !open && onClose()}
       pending={pending}
       title={isNew ? 'Thêm giáo viên' : `Sửa giáo viên ${editing?.code ?? ''}`}
-      description="Lịch sử vào/ra do Backend tự ghi khi đổi trạng thái/xe phân công."
+      description="Lịch sử vào/ra được hệ thống tự động ghi nhận khi thay đổi trạng thái hoặc xe phân công."
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
@@ -238,7 +238,7 @@ function InstructorFormDialog({
               <option value="">-- Loại --</option>
               {Object.entries(INSTRUCTOR_TYPE_LABELS).map(([v, label]) => (
                 <option key={v} value={v}>
-                  {label} ({v})
+                  {label}
                 </option>
               ))}
             </Select>
@@ -291,7 +291,7 @@ function InstructorFormDialog({
               <Field
                 label="Ghi chú lịch sử"
                 error={errors.history_note?.message}
-                hint="Ghi vào history khi đổi trạng thái/xe"
+                hint="Lưu kèm vào lịch sử khi thay đổi trạng thái hoặc xe phân công"
                 className="sm:col-span-2"
               >
                 <Input maxLength={500} {...register('history_note')} />
@@ -376,7 +376,7 @@ function InstructorHistory({ history }: { history: Instructor['history'] }) {
   const rows = history ?? [];
   if (!rows.length)
     return (
-      <EmptyState title="Chưa có lịch sử vào/ra — Backend tự ghi khi đổi trạng thái hoặc xe." />
+      <EmptyState title="Chưa có lịch sử vào/ra — hệ thống tự động ghi nhận khi đổi trạng thái hoặc xe." />
     );
   return (
     <div className="ops-table-scroll">
@@ -404,14 +404,14 @@ function InstructorHistory({ history }: { history: Instructor['history'] }) {
   );
 }
 
-/** Checklist hồ sơ chuẩn GV — danh mục ĐỀ XUẤT (chưa được tài liệu
- * nghiệp vụ chuẩn hoá theo hạng); lưu vào compliance JSONB. */
+/** Checklist tiêu chuẩn giáo viên theo Khoản 2 Điều 10 Nghị định 94/2025/NĐ-CP (HDSD §8.2);
+ * lưu vào instructors.compliance.standard_checklist JSONB. */
 const CHECKLIST_ITEMS: Array<[string, string]> = [
-  ['hop_dong', 'Hợp đồng lao động / thỉnh giảng'],
-  ['chung_chi_gv', 'Chứng chỉ giáo viên (còn hạn)'],
-  ['gplx', 'GPLX đúng hạng'],
-  ['ly_lich', 'Lý lịch tư pháp'],
-  ['suc_khoe', 'Giấy khám sức khoẻ'],
+  ['trinh_do_chuyen_mon', 'Bằng tốt nghiệp trung cấp chuyên nghiệp trở lên (Khoản 2 Điều 10 NĐ 94)'],
+  ['gplx', 'Giấy phép lái xe hạng tương ứng hoặc cao hơn hạng xe đào tạo (đủ thâm niên)'],
+  ['chung_chi_gv', 'Giấy chứng nhận giáo viên dạy thực hành lái xe còn hiệu lực'],
+  ['suc_khoe', 'Giấy khám sức khỏe đủ điều kiện hành nghề'],
+  ['hop_dong', 'Hợp đồng lao động / hồ sơ nhân sự tại trung tâm'],
 ];
 
 function ChecklistTab({ instructor }: { instructor: Instructor }) {
@@ -421,18 +421,20 @@ function ChecklistTab({ instructor }: { instructor: Instructor }) {
     'instructor:manage',
   );
   const current = (instructor.compliance?.standard_checklist ?? {}) as Record<string, boolean>;
-  const [value, setValue] = useState<Record<string, boolean>>({ ...current });
-  const dirty = CHECKLIST_ITEMS.some(([k]) => value[k] !== !!current[k]);
+  const [value, setValue] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(CHECKLIST_ITEMS.map(([k]) => [k, !!current[k]])),
+  );
+  const dirty = CHECKLIST_ITEMS.some(([k]) => !!value[k] !== !!current[k]);
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        Checklist tiêu chuẩn giáo viên (lưu trong <code>instructors.compliance</code> — migration
-        000008, scratch DB). Danh mục đề xuất — chưa chuẩn hoá theo tài liệu.
+        Checklist tiêu chuẩn giáo viên dạy lái xe theo Khoản 2 Điều 10 Nghị định 94.
       </p>
       {CHECKLIST_ITEMS.map(([key, label]) => (
         <label key={key} className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
+            className="h-4 w-4 accent-emerald-700"
             checked={!!value[key]}
             disabled={!canManage || update.isPending}
             onChange={(e) => setValue((v) => ({ ...v, [key]: e.target.checked }))}
@@ -449,7 +451,12 @@ function ChecklistTab({ instructor }: { instructor: Instructor }) {
               {
                 onSuccess: () => {
                   void queryClient.invalidateQueries({ queryKey: ['/api/v1/instructors'] });
-                  toast.success('Đã lưu checklist giáo viên');
+                  if (instructor.id) {
+                    void queryClient.invalidateQueries({
+                      queryKey: getGetInstructorQueryKey(instructor.id),
+                    });
+                  }
+                  toast.success('Đã lưu checklist tiêu chuẩn giáo viên');
                 },
                 onError: (err) => toast.error(getErrorMessage(err)),
               },
@@ -524,7 +531,10 @@ function InstructorDetailDialog({
             {t.instructor_type ? INSTRUCTOR_TYPE_LABELS[t.instructor_type] : '—'}
           </DetailRow>
           <DetailRow label="Hạng đào tạo">{t.license_class || '—'}</DetailRow>
-          <DetailRow label="Xe phân công (ID)">{t.vehicle_id || '—'}</DetailRow>
+          <DetailRow label="Xe phân công">{t.vehicle_plate || t.vehicle_id || '—'}</DetailRow>
+          <DetailRow label="Nhà đầu tư">
+            {[t.investor_code, t.investor_name].filter(Boolean).join(' · ') || '—'}
+          </DetailRow>
           <DetailRow label="Hạn chứng chỉ">{fmtDate(t.cert_expires_at)}</DetailRow>
           <DetailRow label="Điện thoại">{t.phone || '—'}</DetailRow>
           <DetailRow label="Zalo">{t.has_zalo ? 'Có' : 'Không'}</DetailRow>
@@ -676,13 +686,15 @@ export default function InstructorsPage() {
         id: 'vehicle',
         header: 'Xe phân công',
         cell: (t) =>
-          t.vehicle_id ? (vehiclePlate.get(t.vehicle_id) ?? `${t.vehicle_id.slice(0, 8)}…`) : '—',
+          t.vehicle_id
+            ? (vehiclePlate.get(t.vehicle_id) || t.vehicle_plate || `${t.vehicle_id.slice(0, 8)}…`)
+            : '—',
       },
       // ORM-031 ([D] §8) — cột NĐT giải qua xe phân công từ BE.
       {
         id: 'investor',
         header: 'Nhà đầu tư',
-        cell: (t) => t.investor_code || '—',
+        cell: (t) => [t.investor_code, t.investor_name].filter(Boolean).join(' · ') || '—',
       },
       { id: 'phone', header: 'Điện thoại', cell: (t) => t.phone || '—' },
       {
@@ -759,7 +771,7 @@ export default function InstructorsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Can permission="data:import">
             <Button variant="outline" asChild>
-              <Link to="/admin/data-hub?kind=instructors">
+              <Link to="/data-hub?kind=instructors">
                 <FileSpreadsheet className="h-4 w-4" />
                 Import Excel
               </Link>

@@ -14,7 +14,7 @@ describe('role workspaces', () => {
   });
   it('uses the role-specific HTML landing page and preserves A06 scoped homes', () => {
     expect(defaultAdminPage('DIRECTOR')).toBe('overview');
-    expect(defaultAdminPage('SYSTEM_ADMIN')).toBe('settings');
+    expect(defaultAdminPage('SYSTEM_ADMIN')).toBe('overview');
     expect(defaultAdminPage('DOCUMENT_STAFF')).toBe('workflow');
     expect(defaultAdminPage('ACCOUNTANT')).toBe('finance');
     expect(defaultAdminPage('ADMIN_STAFF')).toBe('alerts');
