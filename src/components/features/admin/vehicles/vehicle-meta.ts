@@ -1,0 +1,42 @@
+export const OWNERSHIP_LABELS: Record<string, string> = {
+  CENTER: 'Xe trung tâm',
+  INVESTOR: 'Xe nhà đầu tư',
+  RENTED: 'Xe thuê',
+};
+export const VEHICLE_STATUS_LABELS: Record<
+  string,
+  { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' }
+> = {
+  ACTIVE: { label: 'Hoạt động', tone: 'good' },
+  MAINTENANCE: { label: 'Bảo trì', tone: 'warn' },
+  INACTIVE: { label: 'Ngừng', tone: 'bad' },
+};
+export const LICENSE_CLASSES = ['B', 'B1', 'C', 'C1', 'CE', 'D', 'D1', 'D2', 'DE', 'E', 'F'];
+// Typed DAT vocabulary (BC-01 §6) — mirror DatStatus enum; giá trị
+// legacy free-text đọc nguyên trạng (không ép về enum).
+export const DAT_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Đang hoạt động',
+  MOUNTED_UNCHECKED: 'Đã gắn chưa kiểm tra',
+  NOT_MOUNTED: 'Chưa gắn',
+  NOT_TRANSMITTING: 'Chưa truyền',
+  LOCKED: 'Đã khóa',
+};
+export const datStatusLabel = (s?: string | null) => (s ? (DAT_STATUS_LABELS[s] ?? s) : '—');
+
+// ---------- Inspection ----------
+// 5 trạng thái theo tài liệu hướng dẫn [D] tr.15, mirror
+// internal/modules/resource/model.go (InspectionStepConHan…DaCap).
+// Step 5 hợp lệ trong DB nhưng chưa có tên nghiệp vụ — không hiển thị.
+
+export const INSPECTION_STEPS: readonly { value: number; label: string }[] = [
+  { value: 0, label: 'Còn hạn' },
+  { value: 1, label: 'Chờ chủ xe nộp giấy tờ' },
+  { value: 2, label: 'Đã nộp đủ – chờ đăng ký Sở' },
+  { value: 3, label: 'Đã đăng ký Sở – chờ cấp' },
+  { value: 4, label: 'Đã cấp giấy phép' },
+];
+
+export function inspectionStepLabel(step: number | undefined): string {
+  const found = INSPECTION_STEPS.find((s) => s.value === step);
+  return found ? `${step} — ${found.label}` : `${step ?? 0}/5`;
+}

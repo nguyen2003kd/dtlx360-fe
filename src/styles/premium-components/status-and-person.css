@@ -1,0 +1,109 @@
+/* ---------- 3. Jewel-Toned Status Chips (6px radius) & Person Cells ---------- */
+.ui-badge,
+.ops-status,
+.ops-shell .ops-status,
+.ops-record-dialog .ops-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6.5px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  padding: 3.5px 9px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #f4f7f6 0%, #e9efec 100%);
+  color: #3f584e;
+  border: 1px solid #cddad4;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 2px rgba(10, 31, 24, 0.04);
+}
+
+.ui-badge > span:first-child,
+.ops-status::before {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, currentColor 20%, transparent);
+  flex: none;
+}
+
+.ui-badge[data-tone='success'],
+.ops-status.good,
+.ops-shell .ops-status.good,
+.ops-record-dialog .ops-status.good {
+  background: linear-gradient(180deg, #ecf9f1 0%, #dcf2e5 100%);
+  color: #0e603f;
+  border-color: #a3d9bc;
+}
+
+.ui-badge[data-tone='warning'],
+.ops-status.warn,
+.ops-shell .ops-status.warn,
+.ops-record-dialog .ops-status.warn {
+  background: linear-gradient(180deg, #fff9ea 0%, #feefd0 100%);
+  color: #8a520b;
+  border-color: #ebd094;
+}
+
+.ui-badge[data-tone='danger'],
+.ops-status.bad,
+.ops-shell .ops-status.bad,
+.ops-record-dialog .ops-status.bad {
+  background: linear-gradient(180deg, #fff1f0 0%, #fde2e0 100%);
+  color: #a42a25;
+  border-color: #efb7b3;
+}
+
+.ui-badge[data-tone='info'] {
+  background: linear-gradient(180deg, #eff5fe 0%, #e0ecfc 100%);
+  color: #254d91;
+  border-color: #b9cff3;
+}
+
+.ui-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ui-person-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #0d2b22 0%, #19684f 100%);
+  border: 1px solid #0e382c;
+  color: #d7f8b2;
+  font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 8px -2px rgba(13, 43, 34, 0.28);
+}
+
+.ui-person > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ui-person strong {
+  color: #0f261e;
+  font-weight: 650;
+  font-size: 13.5px;
+}
+
+.ui-person small {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  color: #587266;
+  font-size: 11px;
+}

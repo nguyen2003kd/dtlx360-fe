@@ -1,0 +1,224 @@
+import { useState } from 'react';
+import { Pencil } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Tabs } from '@/components/ui/premium-controls';
+import { Input, Select } from '@/components/shared/Field';
+import { Loading } from '@/components/shared/Feedback';
+import { hasPermission } from '@/auth/permissions';
+import { useAuthStore } from '@/stores/auth';
+import { queryClient } from '@/lib/query-client';
+import { getErrorMessage } from '@/utils/error';
+import { StatusBadge } from '@/components/features/admin/common';
+import { fmtMoney } from '@/components/features/admin/format';
+import { useGetBudgetReport, useSaveBudget } from '@/api/endpoints/finance/finance';
+import { panel } from '@/components/features/admin/finance/extended-shared';
+
+const BUDGET_STATUS_TONE: Record<string, 'good' | 'warn' | 'bad' | 'muted'> = {
+  IN_BUDGET: 'good',
+  TARGET_MET: 'good',
+  FASTER_THAN_PLAN: 'warn',
+  SLOWER_THAN_PLAN: 'warn',
+  OVER_BUDGET: 'bad',
+};
+
+export function BudgetsPage() {
+  const perms = useAuthStore((s) => s.permissions);
+  const canWrite = hasPermission(perms, 'finance:write');
+  const thisYear = new Date().getFullYear();
+  const [year, setYear] = useState(thisYear);
+  const [editing, setEditing] = useState(false);
+  const [budgetDir, setBudgetDir] = useState<'IN' | 'OUT'>('IN');
+  const [draft, setDraft] = useState<Record<string, string>>({});
+
+  const q = useGetBudgetReport({ year });
+  const saveMut = useSaveBudget();
+  const rep = q.data?.data;
+
+  const startEdit = () => {
+    const map: Record<string, string> = {};
+    for (const l of rep?.lines ?? []) {
+      map[l.category] = String(l.planned_amount);
+    }
+    setDraft(map);
+    setEditing(true);
+  };
+
+  const onSave = async () => {
+    if (!rep) return;
+    try {
+      await saveMut.mutateAsync({
+        year,
+        data: { lines: rep.lines.map((l) => ({
+          category: l.category,
+          label: l.label,
+          direction: l.direction,
+          planned_amount: Math.max(0, Math.round(Number(draft[l.category]) || 0)),
+          note: l.note,
+        })) },
+      });
+      toast.success(`Đã lưu dự toán ngân sách năm ${year}`);
+      setEditing(false);
+      void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/budgets'] });
+      void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/alerts'] });
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  if (q.isPending) return <Loading label="Đang tải ngân sách năm..." />;
+
+  return (
+    <section className="space-y-5">
+      <header className="ops-page-heading">
+        <div>
+          <h1 className="text-2xl font-semibold">Ngân sách & dự toán năm</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Đối chiếu dự toán năm với số thực hiện của từng danh mục doanh thu và chi phí hoạt động
+            (tách biệt khỏi các khoản thu hộ / nộp hộ).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            aria-label="Năm ngân sách"
+            value={String(year)}
+            onChange={(e) => {
+              setYear(Number(e.target.value));
+              setEditing(false);
+            }}
+            className="w-40"
+          >
+            {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
+              <option key={y} value={y}>
+                Năm {y}
+              </option>
+            ))}
+          </Select>
+          {canWrite && !editing && (
+            <Button onClick={startEdit}>
+              <Pencil size={15} /> Lập / sửa dự toán
+            </Button>
+          )}
+          {canWrite && editing && (
+            <>
+              <Button variant="outline" onClick={() => setEditing(false)}>
+                Huỷ
+              </Button>
+              <Button onClick={() => void onSave()} disabled={saveMut.isPending}>
+                Lưu dự toán {year}
+              </Button>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className={panel}>
+          <p className="text-xs text-muted-foreground">Dự toán doanh thu {year}</p>
+          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
+            {fmtMoney(rep?.total_planned_revenue)}
+          </p>
+          <p className="mt-0.5 text-xs text-emerald-700">
+            Thực hiện: {fmtMoney(rep?.total_actual_revenue)}
+          </p>
+        </div>
+        <div className={panel}>
+          <p className="text-xs text-muted-foreground">Dự toán chi phí {year}</p>
+          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
+            {fmtMoney(rep?.total_planned_expense)}
+          </p>
+          <p className="mt-0.5 text-xs text-amber-700">
+            Thực chi: {fmtMoney(rep?.total_actual_expense)}
+          </p>
+        </div>
+        <div className={panel}>
+          <p className="text-xs text-muted-foreground">Chênh lệch kế hoạch</p>
+          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
+            {fmtMoney((rep?.total_planned_revenue ?? 0) - (rep?.total_planned_expense ?? 0))}
+          </p>
+        </div>
+        <div className={panel}>
+          <p className="text-xs text-muted-foreground">Tiến độ thời gian năm</p>
+          <p className="mt-1 text-base font-semibold tabular-nums sm:text-lg lg:text-xl">
+            {(rep?.elapsed_pct ?? 0).toFixed(1)}%
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Mốc tham chiếu tốc độ thu/chi</p>
+        </div>
+      </div>
+
+      <Tabs
+        label="Danh mục dự toán ngân sách"
+        value={budgetDir}
+        onChange={setBudgetDir}
+        items={[
+          { value: 'IN', label: 'Dự toán Doanh thu hoạt động' },
+          { value: 'OUT', label: 'Dự toán Chi phí vận hành' },
+        ]}
+      />
+
+      {([budgetDir] as const).map((dir) => {
+        const rows = (rep?.lines ?? []).filter((l) => l.direction === dir);
+        return (
+          <div key={dir} className={panel}>
+            <h2 className="mb-3 text-base font-semibold">
+              {dir === 'IN' ? 'Dự toán Doanh thu hoạt động' : 'Dự toán Chi phí vận hành'}
+            </h2>
+            <div className="ops-data-table">
+              <div className="ops-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Danh mục</th>
+                      <th className="text-right">Dự toán năm</th>
+                      <th className="text-right">Thực hiện</th>
+                      <th className="text-right">Còn lại</th>
+                      <th className="text-right">Hoàn thành</th>
+                      <th>Tình trạng</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((l) => (
+                      <tr key={l.category}>
+                        <td className="font-medium">{l.label}</td>
+                        <td className="whitespace-nowrap text-right">
+                          {editing ? (
+                            <Input
+                              type="number"
+                              min={0}
+                              value={draft[l.category] ?? '0'}
+                              onChange={(e) =>
+                                setDraft((d) => ({ ...d, [l.category]: e.target.value }))
+                              }
+                              className="ml-auto w-40 text-right"
+                            />
+                          ) : (
+                            fmtMoney(l.planned_amount)
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap text-right font-medium">
+                          {fmtMoney(l.actual_amount)}
+                        </td>
+                        <td className="whitespace-nowrap text-right">{fmtMoney(l.remaining)}</td>
+                        <td className="whitespace-nowrap text-right">
+                          {l.planned_amount > 0 ? `${l.completion_pct.toFixed(1)}%` : '—'}
+                        </td>
+                        <td>
+                          <StatusBadge
+                            label={l.status_label}
+                            tone={BUDGET_STATUS_TONE[l.status] ?? 'muted'}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+// ==================== 4. Báo cáo tài chính kỳ & So sánh năm (/admin/finance-reports) ====================

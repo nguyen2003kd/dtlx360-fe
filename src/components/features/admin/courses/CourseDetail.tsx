@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import { Loading } from '@/components/shared/Feedback';
+import { hasPermission } from '@/auth/permissions';
+import { getErrorMessage } from '@/utils/error';
+import { useAuthStore } from '@/stores/auth';
+import { useGetCourse } from '@/api/endpoints/courses/courses';
+import { cn } from '@/lib/utils';
+import { DetailRow, StatusBadge } from '@/components/features/admin/common';
+import { fmtDate } from '@/components/features/admin/format';
+import { REPORT1_LABELS, SNAPSHOT_FIELDS } from '@/components/features/admin/courses/course-meta';
+import { SnapshotValue } from '@/components/features/admin/courses/SnapshotValue';
+import { PlanTab } from '@/components/features/admin/courses/plan/PlanTab';
+import { QuotaTab } from '@/components/features/admin/courses/quota/QuotaTab';
+import { Report1Tab } from '@/components/features/admin/courses/report1/Report1Tab';
+import { ProgressTab } from '@/components/features/admin/courses/progress/ProgressTab';
+import { ImportsTab } from '@/components/features/admin/courses/imports/ImportsTab';
+
+export function CourseDetail({ courseId }: { courseId: string }) {
+  const q = useGetCourse(courseId);
+  const [tab, setTab] = useState<'info' | 'plan' | 'quota' | 'report1' | 'progress' | 'imports'>(
+    'info',
+  );
+  const permissions = useAuthStore((s) => s.permissions);
+  if (q.isPending) return <Loading label="Đang tải khoá học..." />;
+  if (q.isError || !q.data?.data)
+    return (
+      <p role="alert" className="p-3 text-sm text-destructive">
+        {getErrorMessage(q.error)}
+      </p>
+    );
+  const c = q.data.data;
+  const snapshot = (c.program_snapshot ?? {}) as Record<string, unknown>;
+  const tabs: Array<[typeof tab, string, boolean]> = [
+    ['info', 'Thông tin & định mức', true],
+    ['plan', 'Kế hoạch đào tạo', true],
+    ['quota', 'Phân bổ lưu lượng', hasPermission(permissions, 'quota:read')],
+    ['report1', 'Báo cáo 1', hasPermission(permissions, 'report:read')],
+    ['progress', 'Tiến độ', true],
+    ['imports', 'Import kết quả', hasPermission(permissions, 'data:import')],
+  ];
+  return (
+    <div>
+      <div className="mb-4 flex gap-1 border-b">
+        {tabs
+          .filter(([, , visible]) => visible)
+          .map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={cn(
+                'border-b-2 px-3 py-2 text-sm font-medium',
+                tab === key
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+      </div>
+      {tab === 'info' && (
+        <div>
+          <DetailRow label="Mã khoá">{c.code}</DetailRow>
+          <DetailRow label="Tên khoá">{c.name}</DetailRow>
+          <DetailRow label="Hạng đào tạo">{c.license_class}</DetailRow>
+          <DetailRow label="Khai giảng → Bế giảng">
+            {fmtDate(c.start_date)} → {fmtDate(c.end_date)}
+          </DetailRow>
+          <DetailRow label="Chỉ tiêu">{c.target_students ?? '—'}</DetailRow>
+          <DetailRow label="Trạng thái">
+            <StatusBadge
+              label={c.status === 'CLOSED' ? 'Đã đóng' : 'Đang mở'}
+              tone={c.status === 'CLOSED' ? 'muted' : 'good'}
+            />
+          </DetailRow>
+          <DetailRow label="Báo cáo 1">
+            {c.report1_status ? (
+              <StatusBadge
+                label={REPORT1_LABELS[c.report1_status]?.label ?? c.report1_status}
+                tone={REPORT1_LABELS[c.report1_status]?.tone ?? 'muted'}
+              />
+            ) : (
+              'Chưa lập'
+            )}
+          </DetailRow>
+          <DetailRow label="Lưu lượng">
+            {c.quota_locked ? (
+              <StatusBadge label="Đã chốt" tone="good" />
+            ) : (
+              'Chưa chốt'
+            )}
+          </DetailRow>
+          <h3 className="mb-2 mt-4 text-sm font-semibold">
+            Định mức snapshot (read-only — đóng băng lúc tạo)
+          </h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {SNAPSHOT_FIELDS.map(([key, label]) => (
+              <div key={key} className="rounded-md border p-2 text-sm">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <SnapshotValue value={snapshot[key]} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Giá trị 0 ≠ không áp dụng; “Chưa cấu hình” = trường không có trong snapshot — thiếu
+            định mức không đồng nghĩa đã đạt yêu cầu.
+          </p>
+        </div>
+      )}
+      {tab === 'plan' && <PlanTab course={c} />}
+      {tab === 'quota' && <QuotaTab course={c} />}
+      {tab === 'report1' && <Report1Tab course={c} />}
+      {tab === 'progress' && <ProgressTab course={c} />}
+      {tab === 'imports' && <ImportsTab course={c} />}
+    </div>
+  );
+}

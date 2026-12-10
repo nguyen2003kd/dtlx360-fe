@@ -25,6 +25,19 @@ const ComponentShowcase = import.meta.env.DEV
   ? lazy(() => import('@/components/features/role-preview/ComponentShowcase'))
   : null;
 const PracticePage = lazy(() => import('@/components/features/practice/PracticePage'));
+const AdmissionsPage = lazy(() => import('@/components/features/admissions/AdmissionsPage'));
+
+function PublicHomeRoute() {
+  const { hash } = useLocation();
+  const normalizedHash = hash.toLowerCase();
+  if (normalizedHash === '#dangky') {
+    return <Navigate to={appRoutes.admissions} replace />;
+  }
+  if (normalizedHash === '#tracuu') {
+    return <Navigate to={appRoutes.admissionsLookup} replace />;
+  }
+  return <PracticePage />;
+}
 
 function LegacyWorkspaceRedirect({ demoMode = false }: { demoMode?: boolean }) {
   const { page } = useParams();
@@ -104,8 +117,20 @@ export function AppRoutes() {
             </Route>
           </Route>
 
+          {/* Public Admissions & Online Enrollment Portal */}
+          <Route path={appRoutes.admissions} element={<AdmissionsPage initialTab="apply" />} />
+          <Route
+            path={appRoutes.admissionsLookup}
+            element={<AdmissionsPage initialTab="lookup" />}
+          />
+          <Route path="/tra-cuu" element={<Navigate to={appRoutes.admissionsLookup} replace />} />
+          <Route path="/tracuu" element={<Navigate to={appRoutes.admissionsLookup} replace />} />
+          <Route path="/dang-ky" element={<Navigate to={appRoutes.admissions} replace />} />
+          <Route path="/dangky" element={<Navigate to={appRoutes.admissions} replace />} />
+          <Route path="/index.html" element={<PublicHomeRoute />} />
+
           {/* Public Driving Theory Practice Portal */}
-          <Route path="/" element={<PracticePage />} />
+          <Route path="/" element={<PublicHomeRoute />} />
           <Route path="/practice" element={<Navigate to="/" replace />} />
           <Route path="/403" element={<ErrorPage code={403} />} />
           <Route path="/500" element={<ErrorPage code={500} />} />

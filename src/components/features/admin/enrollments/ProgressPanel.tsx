@@ -1,0 +1,151 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Field, Input } from '@/components/shared/Field';
+import { EmptyState, Loading } from '@/components/shared/Feedback';
+import { hasPermission } from '@/auth/permissions';
+import { getErrorMessage } from '@/utils/error';
+import { queryClient } from '@/lib/query-client';
+import { useAuthStore } from '@/stores/auth';
+import { useGetEnrollmentProgress, useUpdateEnrollmentProgress } from '@/api/endpoints/enrollments/enrollments';
+import type { ProgressDomain } from '@/api/models/progressDomain';
+import type { Enrollment } from '@/api/models';
+import { StatusBadge } from '@/components/features/admin/common';
+import { DomainsTable } from '@/components/features/admin/ProgressDomains';
+import { domainLabel } from '@/components/features/admin/format';
+
+export function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
+  const q = useGetEnrollmentProgress(enrollment.id ?? '');
+  const canWrite = hasPermission(
+    useAuthStore((s) => s.permissions),
+    'enrollment:write',
+  );
+  const save = useUpdateEnrollmentProgress();
+  const [manual, setManual] = useState<{
+    theory?: string; cabin?: string; km?: string; night?: string; auto?: string;
+  } | null>(null);
+  const enrollmentId = enrollment.id ?? '';
+  if (q.isPending) return <Loading label="Đang tải tiến độ..." />;
+  if (q.isError)
+    return (
+      <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">
+        {getErrorMessage(q.error)}
+      </p>
+    );
+  const view = q.data?.data;
+  if (!view) return <EmptyState title="Chưa có dữ liệu tiến độ" />;
+  // Record nguồn MANUAL (key "manual") — giá trị nhập tay hiện có;
+  // totals = records import/lịch + record này (ORM-056).
+  const manualRec = (d?: ProgressDomain) =>
+    d?.records?.find((r) => r.key === 'manual');
+  const startEdit = () =>
+    setManual({
+      theory: String(manualRec(view.progress?.theory)?.hours ?? ''),
+      cabin: String(manualRec(view.progress?.cabin)?.hours ?? ''),
+      km: String(manualRec(view.progress?.dat)?.km ?? ''),
+      night: String(manualRec(view.progress?.dat)?.night_hours ?? ''),
+      auto: String(manualRec(view.progress?.dat)?.auto_hours ?? ''),
+    });
+  const num = (s?: string) =>
+    s === undefined || s.trim() === '' ? undefined : Number(s);
+  const onSave = async () => {
+    if (!manual) return;
+    const body = {
+      theory_hours: num(manual.theory),
+      cabin_hours: num(manual.cabin),
+      dat_km: num(manual.km),
+      dat_night_hours: num(manual.night),
+      dat_auto_hours: num(manual.auto),
+    };
+    for (const v of Object.values(body)) {
+      if (v !== undefined && (Number.isNaN(v) || v < 0)) {
+        toast.error('Giá trị phải là số không âm.');
+        return;
+      }
+    }
+    try {
+      await save.mutateAsync({ id: enrollmentId, data: body });
+      toast.success('Đã lưu tiến độ nhập tay');
+      setManual(null);
+      void queryClient.invalidateQueries({
+        queryKey: [`/api/v1/enrollments/${enrollmentId}/progress`],
+      });
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const fields: ['theory' | 'cabin' | 'km' | 'night' | 'auto', string][] = [
+    ['theory', 'Giờ lý thuyết'],
+    ['cabin', 'Giờ cabin'],
+    ['km', 'Km DAT'],
+    ['night', 'Giờ DAT ban đêm'],
+    ['auto', 'Giờ DAT số tự động'],
+  ];
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge
+          label={view.ready_for_exam ? 'Đủ định mức đào tạo' : 'Chưa đủ điều kiện'}
+          tone={view.ready_for_exam ? 'good' : 'warn'}
+        />
+        {!!view.config_missing?.length && (
+          <StatusBadge
+            label={`Chưa cấu hình: ${view.config_missing.map(domainLabel).join(', ')}`}
+            tone="muted"
+          />
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Đối chiếu với định mức chương trình cố định của khoá học — “đủ định mức” ở đây là đánh giá
+        giờ học/km tích lũy, chưa thay thế bước xét tốt nghiệp chính thức.
+      </p>
+      <DomainsTable domains={view.domains} />
+      {canWrite && (
+        <div className="rounded-md border p-3">
+          <p className="mb-2 text-xs font-medium">Nhập tay tiến độ</p>
+          {manual === null ? (
+            <Button variant="outline" onClick={startEdit}>
+              Nhập tay giờ/km
+            </Button>
+          ) : (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {fields.map(([k, label]) => (
+                  <Field key={k} label={label}>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={manual[k] ?? ''}
+                      onChange={(e) =>
+                        setManual((m) => m && { ...m, [k]: e.target.value })
+                      }
+                    />
+                  </Field>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Giờ/km nhập tay cộng vào dữ liệu import — lưu lại thay thế lần nhập trước.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setManual(null)}>
+                  Huỷ
+                </Button>
+                <Button onClick={() => void onSave()} disabled={save.isPending}>
+                  {save.isPending ? 'Đang lưu...' : 'Lưu tiến độ'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Enrollment documents (hồ sơ giấy tờ) ----------
+
+// ---------- Student detail ----------
+
+// ---------- Enrollment exam history (ORM-057/058/062 — [D] §11.3
+// thẻ Tốt nghiệp + thẻ Sát hạch + tiền thi lại) ----------

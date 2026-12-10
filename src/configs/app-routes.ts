@@ -7,6 +7,11 @@ const RESERVED_ROOT_SLUGS = new Set([
   'component-showcase',
   'change-password',
   'practice',
+  'tuyen-sinh',
+  'tra-cuu',
+  'dang-ky',
+  'dangky',
+  'tracuu',
   'preview',
   'admin',
   '403',
@@ -71,6 +76,8 @@ export function isWorkspacePageSlug(slug: string): boolean {
 
 export const appRoutes = {
   home: '/',
+  admissions: '/tuyen-sinh',
+  admissionsLookup: '/tuyen-sinh/tra-cuu',
   admin: '/overview',
   login: '/login',
   rolePreview: '/role-preview',

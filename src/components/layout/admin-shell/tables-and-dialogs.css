@@ -1,0 +1,396 @@
+/* ---------- Data Tables & Toolbars ---------- */
+.ops-data-table {
+  background: var(--ops-surface);
+  border: 1px solid #c3d4cc;
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--ops-ink);
+  box-shadow:
+    inset 0 2px 0 #14634d,
+    var(--ops-shadow);
+}
+
+.ops-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--ops-line);
+  background: linear-gradient(180deg, #ffffff 0%, #fafcfb 100%);
+  flex-wrap: wrap;
+}
+
+.ops-table-toolbar > div:last-child {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ops-table-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ops-table-toolbar-controls select,
+.ops-table-toolbar-controls input[type='date'] {
+  width: auto;
+  min-width: max-content;
+}
+.ops-table-search {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: 180px;
+}
+
+.ops-table-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6b857a;
+  pointer-events: none;
+}
+
+.ops-table-search input {
+  padding-left: 38px !important;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.ops-table-count {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ops-muted);
+}
+
+.ops-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+}
+
+.ops-table-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.ops-data-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+  min-width: 520px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-data-table thead {
+  background: #f4f8f6;
+  color: #425a50;
+}
+
+.ops-data-table th {
+  font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+  font-weight: 700;
+  padding: 12px 16px;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.ops-data-table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  font-weight: inherit;
+}
+
+.ops-data-table th button svg {
+  color: #7d968b;
+  flex: none;
+}
+
+.ops-data-table td {
+  padding: 12px 16px;
+  line-height: 1.5;
+  border-bottom: 1px solid #edf2ef;
+  max-width: 360px;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.ops-data-table td :where(.ui-button, .ui-badge, .ops-status, .ops-badge) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.ops-data-table tfoot td {
+  background: #f3f6f0;
+  border-bottom: none;
+  border-top: 2px solid #dde5dc;
+  color: #19382f;
+}
+
+.ops-table-scroll tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ops-data-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.ops-data-table tbody tr:hover td {
+  background: #f3f9f5;
+}
+
+.ops-data-table td:last-child {
+  white-space: nowrap;
+}
+
+/* Bảng nhỏ trong dialog chi tiết / panel — card compact đồng bộ ops-data-table */
+.ops-mini-table {
+  border: 1px solid #dde5dc;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+.ops-mini-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  color: #19382f;
+}
+.ops-mini-table thead {
+  background: #f3f6f0;
+  color: #526a5c;
+}
+.ops-mini-table th {
+  padding: 8px 12px;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+}
+.ops-mini-table td {
+  padding: 7px 12px;
+  border-top: 1px solid #ebf0e9;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+/* Harmonized styling for inline sub-tables (zero-specificity :where so .ops-data-table wins) */
+.ops-table-scroll:not(.ops-data-table .ops-table-scroll) {
+  border: 1px solid #c6d6ce;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+:where(.ops-main, .ops-dialog-body, .ops-record-dialog, .ops-table-scroll)
+  :where(table):not(.ops-data-table table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.ops-main, .ops-dialog-body, .ops-record-dialog, .ops-table-scroll)
+  :where(thead):not(.ops-data-table thead) {
+  background: linear-gradient(180deg, #f3f7f5 0%, #e9f0ec 100%);
+  color: #284439;
+}
+
+:where(.ops-main, .ops-dialog-body, .ops-record-dialog, .ops-table-scroll)
+  :where(th):not(.ops-data-table th) {
+  font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  padding: 10px 14px;
+  border-bottom: 1px solid #c5d5cd;
+  white-space: nowrap;
+}
+
+:where(.ops-main, .ops-dialog-body, .ops-record-dialog, .ops-table-scroll)
+  :where(td):not(.ops-data-table td) {
+  padding: 10.5px 14px;
+  border-bottom: 1px solid #e7efeb;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+
+:where(.ops-main, .ops-dialog-body, .ops-record-dialog, .ops-table-scroll)
+  :where(tbody tr:last-child td):not(.ops-data-table td) {
+  border-bottom: 0;
+}
+
+:where(.ops-main, .ops-dialog-body, .ops-record-dialog, .ops-table-scroll)
+  :where(tbody tr:hover td):not(.ops-data-table td) {
+  background: #f2f9f5;
+}
+
+.ops-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--ops-line);
+  background: #fafcfb;
+  flex-wrap: wrap;
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.ops-table-pages,
+.ops-table-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ops-table-size select {
+  height: 34px;
+  min-width: 60px;
+  padding: 0 8px;
+  background: white;
+  border: 1px solid var(--ops-line);
+  border-radius: 8px;
+  color: var(--ops-ink);
+}
+
+.ops-table-pages button {
+  min-height: 34px;
+  padding: 6px 9px;
+}
+
+.ops-row-action {
+  width: 34px;
+  min-height: 34px !important;
+  padding: 0 !important;
+}
+
+/* Status & Legal Badges */
+.ops-status,
+.ops-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6.5px;
+  border-radius: 6px;
+  padding: 3.5px 9px;
+  background: linear-gradient(180deg, #f4f7f6 0%, #e9efec 100%);
+  color: #3f584e;
+  border: 1px solid #cddad4;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+}
+.ops-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #fff2db;
+  color: #855715;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ops-badge-ok {
+  background: #e8f5ed;
+  color: #246442;
+}
+
+.ops-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.ops-status.good,
+.ops-badge-ok {
+  background: #e5f6ec;
+  color: #146342;
+  border-color: #bfe6cf;
+}
+
+.ops-status.warn {
+  background: #fff3db;
+  color: #8a560f;
+  border-color: #f2daab;
+}
+
+.ops-status.bad {
+  background: #fdeae8;
+  color: #a6322c;
+  border-color: #f3c8c4;
+}
+
+/* ---------- Modal Dialogs & Drawers ---------- */
+.ops-record-dialog {
+  --primary: 163 66% 23%;
+  --ring: 162 64% 34%;
+  --muted: 150 18% 94%;
+  --muted-foreground: 160 12% 38%;
+  --border: 155 16% 87%;
+  --input: 155 16% 80%;
+  --foreground: 164 36% 12%;
+  color: var(--ops-ink, #0f241d);
+}
+
+.ops-record-dialog .ops-dialog-head {
+  position: sticky;
+  top: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fbfa 100%);
+  padding: 18px 24px;
+  border-bottom: 1px solid #dce5e0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.ops-record-dialog .ops-dialog-head h2,
+.ops-record-dialog [data-radix-dialog-title] {
+  font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+  letter-spacing: -0.025em;
+}
+
+.ops-record-dialog .ops-dialog-form {
+  padding: 20px 24px;
+}
+
+.ops-dialog-body {
+  padding: 20px 24px 24px;
+  min-width: 0;
+}
+
+.ops-dialog-body > :first-child {
+  min-width: 0;
+}
+
+.ops-record-dialog .ops-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  background: #ffffff;
+  padding: 14px 0;
+  border-top: 1px solid #dce5e0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}

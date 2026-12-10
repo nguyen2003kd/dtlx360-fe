@@ -39,6 +39,12 @@ export function robotsDirective(pathname: string, indexable: boolean) {
 }
 export function pageTitle(pathname: string) {
   if (pathname === '/' || pathname === '/practice') return HOME_TITLE;
+  if (pathname === '/tuyen-sinh' || pathname === '/dang-ky' || pathname === '/dangky') {
+    return 'Đăng ký tuyển sinh học lái xe trực tuyến | DTLX360';
+  }
+  if (pathname === '/tuyen-sinh/tra-cuu' || pathname === '/tra-cuu' || pathname === '/tracuu') {
+    return 'Tra cứu & bổ sung hồ sơ tuyển sinh | DTLX360';
+  }
   if (pathname === '/login' || pathname === '/admin/login') return 'Đăng nhập hệ thống | DTLX360';
   const rootSlug = pathname.replace(/^\//, '').split('/')[0] ?? '';
   if (

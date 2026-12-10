@@ -4,7 +4,7 @@ import { Field, Select } from '@/components/shared/Field';
 import { EmptyState, Loading } from '@/components/shared/Feedback';
 import { getErrorMessage } from '@/utils/error';
 import { useGetCourse, useListCourses } from '@/api/endpoints/courses/courses';
-import { QuotaTab } from './CoursesPage';
+import { QuotaTab } from './courses/quota/QuotaTab';
 
 /**
  * Phân bổ lưu lượng — chọn khoá rồi preview/chốt bằng dữ liệu thật

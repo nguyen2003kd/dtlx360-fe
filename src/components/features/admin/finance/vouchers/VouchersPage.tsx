@@ -1,0 +1,453 @@
+import { useState } from 'react';
+import { Check, Plus, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Field, Input, Select } from '@/components/shared/Field';
+import { FormDialog } from '@/components/shared/FormDialog';
+import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
+import { useServerList } from '@/hooks/use-server-list';
+import { hasPermission } from '@/auth/permissions';
+import { useAuthStore } from '@/stores/auth';
+import { queryClient } from '@/lib/query-client';
+import { getErrorMessage } from '@/utils/error';
+import { StatusBadge } from '@/components/features/admin/common';
+import { fmtDateTime, fmtMoney, PAYMENT_METHODS } from '@/components/features/admin/format';
+import { PaymentFormDialog } from '@/components/features/admin/finance/payments/PaymentFormDialog';
+import { useApproveVoucher, useCreateVoucher, useListVouchers, usePayVoucher, useRejectVoucher } from '@/api/endpoints/finance/finance';
+import type { VoucherView, CreateVoucherRequestPaymentMethod, ListVouchersDirection } from '@/api/models';
+import { VOUCHER_CATEGORIES, VOUCHER_STATUS } from '@/components/features/admin/finance/vouchers/voucher-meta';
+
+export function VouchersPage() {
+  const perms = useAuthStore((s) => s.permissions);
+  const canWrite = hasPermission(perms, 'finance:write');
+  const canApproveDir = hasPermission(perms, 'finance:approve');
+  const canApproveOwner = hasPermission(perms, 'owner:approve_large');
+
+  const list = useServerList<{
+    direction?: ListVouchersDirection;
+    category?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+  }>({ perPage: 10, sort: 'created_at', order: 'desc' });
+
+  const q = useListVouchers(list.params);
+  const create = useCreateVoucher();
+  const approve = useApproveVoucher();
+  const reject = useRejectVoucher();
+  const pay = usePayVoucher();
+
+  const [openNew, setOpenNew] = useState(false);
+  const [paying, setPaying] = useState<VoucherView | null>(null);
+  const [rejecting, setRejecting] = useState<VoucherView | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const [dir, setDir] = useState<'OUT' | 'IN'>('OUT');
+  const [cat, setCat] = useState('UTILITIES');
+  const [vNo, setVNo] = useState('');
+  const [vDate, setVDate] = useState('');
+  const [counterparty, setCounterparty] = useState('');
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<CreateVoucherRequestPaymentMethod>('TRANSFER');
+  const [paidBy, setPaidBy] = useState('');
+  const [desc, setDesc] = useState('');
+  const [payNow, setPayNow] = useState(false);
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/vouchers'] });
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/budgets'] });
+    void queryClient.invalidateQueries({ queryKey: ['/api/v1/finance/period-report'] });
+  };
+
+  const canActApprove = (r: VoucherView) => {
+    if (r.direction !== 'OUT' || r.approval_status !== 'PENDING') return false;
+    if (r.required_tier === 'OWNER') return canApproveOwner;
+    return canApproveDir || canApproveOwner;
+  };
+
+  const columns: ServerColumn<VoucherView>[] = [
+    {
+      id: 'date',
+      header: 'Thời gian',
+      sortKey: 'created_at',
+      cell: (r) => <span className="whitespace-nowrap">{r.voucher_date || fmtDateTime(r.created_at)}</span>,
+    },
+    {
+      id: 'dir',
+      header: 'Loại phiếu',
+      cell: (r) =>
+        r.direction === 'IN' ? (
+          <StatusBadge label="Phiếu thu" tone="good" />
+        ) : (
+          <StatusBadge label="Phiếu chi" tone="warn" />
+        ),
+    },
+    {
+      id: 'cat',
+      header: 'Danh mục',
+      cell: (r) => VOUCHER_CATEGORIES[r.category]?.label ?? r.category,
+    },
+    {
+      id: 'desc',
+      header: 'Số CT / Nội dung',
+      cell: (r) => (
+        <div>
+          {r.voucher_no && <p className="text-xs font-semibold">{r.voucher_no}</p>}
+          <p className="text-sm">{r.description || '—'}</p>
+          {r.counterparty && <p className="text-xs text-muted-foreground">{r.counterparty}</p>}
+        </div>
+      ),
+    },
+    {
+      id: 'amt',
+      header: 'Số tiền',
+      sortKey: 'amount',
+      cell: (r) => <span className="whitespace-nowrap font-semibold">{fmtMoney(r.amount)}</span>,
+    },
+    {
+      id: 'paid',
+      header: 'Thực thu/chi',
+      cell: (r) => <span className="whitespace-nowrap">{fmtMoney(r.paid_amount)}</span>,
+    },
+    {
+      id: 'status',
+      header: 'Trạng thái',
+      cell: (r) => {
+        const isFullyDisbursed =
+          r.direction === 'OUT' &&
+          r.approval_status === 'APPROVED' &&
+          r.amount > 0 &&
+          r.paid_amount >= r.amount;
+        const isPartialDisbursed =
+          r.direction === 'OUT' &&
+          r.approval_status === 'APPROVED' &&
+          r.paid_amount > 0 &&
+          r.paid_amount < r.amount;
+        const st = isFullyDisbursed
+          ? { label: 'Đã thực chi', tone: 'good' as const }
+          : isPartialDisbursed
+            ? { label: 'Chi một phần', tone: 'warn' as const }
+            : VOUCHER_STATUS[r.approval_status ?? ''] ?? {
+                label: r.approval_status ?? '—',
+                tone: 'muted' as const,
+              };
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge label={st.label} tone={st.tone} />
+            {r.approval_status === 'PENDING' && r.required_tier && (
+              <StatusBadge
+                label={r.required_tier === 'OWNER' ? 'Cần CSH duyệt' : 'Chờ GĐ duyệt'}
+                tone={r.required_tier === 'OWNER' ? 'bad' : 'warn'}
+              />
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'act',
+      header: 'Thao tác',
+      cell: (r) => (
+        <div className="flex flex-wrap gap-1.5">
+          {canActApprove(r) && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={approve.isPending}
+                onClick={() =>
+                  approve.mutate({ id: r.id }, {
+                    onSuccess: () => {
+                      toast.success('Đã phê duyệt phiếu chi');
+                      invalidate();
+                    },
+                    onError: (e) => toast.error(getErrorMessage(e)),
+                  })
+                }
+              >
+                <Check size={14} /> Duyệt
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setRejecting(r);
+                  setRejectReason('');
+                }}
+              >
+                <X size={14} /> Từ chối
+              </Button>
+            </>
+          )}
+          {canWrite &&
+            r.direction === 'OUT' &&
+            r.approval_status === 'APPROVED' &&
+            r.outstanding > 0 && (
+              <Button variant="outline" size="sm" onClick={() => setPaying(r)}>
+                Thực chi
+              </Button>
+            )}
+        </div>
+      ),
+    },
+  ];
+
+  const onCreate = async () => {
+    const n = Math.round(Number(amount));
+    if (!Number.isFinite(n) || n <= 0) {
+      toast.error('Nhập số tiền hợp lệ (> 0)');
+      return;
+    }
+    if (!desc.trim()) {
+      toast.error('Nhập nội dung chứng từ');
+      return;
+    }
+    try {
+      await create.mutateAsync({ data: {
+        direction: dir,
+        category: cat,
+        voucher_no: vNo.trim() || undefined,
+        voucher_date: vDate || undefined,
+        counterparty: counterparty.trim() || undefined,
+        amount: n,
+        payment_method: method,
+        paid_by: paidBy.trim() || undefined,
+        description: desc.trim(),
+        pay_immediately: payNow,
+      } });
+      toast.success(dir === 'IN' ? 'Đã ghi nhận phiếu thu' : 'Đã tạo phiếu chi vận hành');
+      setOpenNew(false);
+      setAmount('');
+      setDesc('');
+      setVNo('');
+      setCounterparty('');
+      invalidate();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  return (
+    <section className="space-y-4">
+      <header className="ops-page-heading">
+        <div>
+          <h1 className="text-2xl font-semibold">Thu – chi vận hành</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Quản lý các khoản chi phí vận hành trung tâm (điện nước, mặt bằng, bảo trì sân/Cabin,
+            phần mềm) và khoản thu hoạt động khác theo quy trình phê duyệt hạn mức.
+          </p>
+        </div>
+        {canWrite && (
+          <Button
+            onClick={() => {
+              setDir('OUT');
+              setCat('UTILITIES');
+              setOpenNew(true);
+            }}
+          >
+            <Plus size={16} /> Lập phiếu thu / chi
+          </Button>
+        )}
+      </header>
+
+      <ServerTable
+        data={q.data?.data}
+        meta={q.data?.meta}
+        columns={columns}
+        rowKey={(r) => r.id}
+        isPending={q.isPending}
+        isError={q.isError}
+        error={q.error}
+        onRetry={() => void q.refetch()}
+        searchInput={list.searchInput}
+        onSearchInput={list.setSearchInput}
+        searchPlaceholder="Tìm số chứng từ, nội dung, đối tác..."
+        toolbar={
+          <>
+            <Select
+              value={list.filters.direction ?? ''}
+              onChange={(e) => list.setFilter('direction', (e.target.value || undefined) as ListVouchersDirection | undefined)}
+            >
+              <option value="">Thu + Chi</option>
+              <option value="OUT">Phiếu chi vận hành</option>
+              <option value="IN">Phiếu thu khác</option>
+            </Select>
+            <Select
+              value={list.filters.category ?? ''}
+              onChange={(e) => list.setFilter('category', e.target.value || undefined)}
+            >
+              <option value="">Mọi danh mục</option>
+              {Object.entries(VOUCHER_CATEGORIES).map(([k, m]) => (
+                <option key={k} value={k}>
+                  {m.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={list.filters.status ?? ''}
+              onChange={(e) => list.setFilter('status', e.target.value || undefined)}
+            >
+              <option value="">Mọi trạng thái</option>
+              <option value="PENDING">Chờ duyệt</option>
+              <option value="APPROVED">Đã duyệt</option>
+              <option value="PAID">Đã thu</option>
+              <option value="REJECTED">Từ chối</option>
+            </Select>
+          </>
+        }
+        sort={list.sort}
+        order={list.order}
+        onToggleSort={list.toggleSort}
+        page={list.page}
+        onPage={list.setPage}
+        perPage={list.perPage}
+        onPerPage={list.setPageSize}
+      />
+
+      <FormDialog
+        open={openNew}
+        onOpenChange={setOpenNew}
+        title="Lập phiếu thu / chi vận hành"
+        description="Khoản chi vượt hạn mức tự duyệt sẽ chuyển sang trạng thái Chờ duyệt theo phân cấp Giám đốc / Chủ sở hữu."
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Loại phiếu" required>
+            <Select
+              value={dir}
+              onChange={(e) => {
+                const next = e.target.value as 'IN' | 'OUT';
+                setDir(next);
+                setCat(next === 'IN' ? 'SENSOR_YARD' : 'UTILITIES');
+              }}
+            >
+              <option value="OUT">Phiếu chi vận hành</option>
+              <option value="IN">Phiếu thu hoạt động khác</option>
+            </Select>
+          </Field>
+          <Field label="Danh mục" required>
+            <Select value={cat} onChange={(e) => setCat(e.target.value)}>
+              {Object.entries(VOUCHER_CATEGORIES)
+                .filter(([, m]) => m.dir === dir)
+                .map(([k, m]) => (
+                  <option key={k} value={k}>
+                    {m.label}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          <Field label="Số chứng từ / hóa đơn">
+            <Input value={vNo} onChange={(e) => setVNo(e.target.value)} placeholder="VD: PC-2026-01" />
+          </Field>
+          <Field label="Ngày chứng từ">
+            <Input type="date" value={vDate} onChange={(e) => setVDate(e.target.value)} />
+          </Field>
+          <Field label="Số tiền (VNĐ)" required>
+            <Input
+              type="number"
+              min={1}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="VD: 5000000"
+            />
+          </Field>
+          <Field label="Phương thức">
+            <Select value={method} onChange={(e) => setMethod(e.target.value as CreateVoucherRequestPaymentMethod)}>
+              {Object.entries(PAYMENT_METHODS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Đơn vị nhận / nộp">
+            <Input
+              value={counterparty}
+              onChange={(e) => setCounterparty(e.target.value)}
+              placeholder="VD: Điện lực / Nhà cung cấp"
+            />
+          </Field>
+          <Field label="Người thực hiện">
+            <Input value={paidBy} onChange={(e) => setPaidBy(e.target.value)} />
+          </Field>
+          <Field label="Nội dung chi tiết" required className="sm:col-span-2">
+            <Input
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              placeholder="Mô tả rõ nội dung thu/chi..."
+            />
+          </Field>
+          {dir === 'OUT' && (
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={payNow}
+                onChange={(e) => setPayNow(e.target.checked)}
+              />
+              Ghi nhận đã thực chi ngay nếu nằm trong hạn mức tự duyệt
+            </label>
+          )}
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setOpenNew(false)}>
+            Huỷ
+          </Button>
+          <Button onClick={() => void onCreate()} disabled={create.isPending}>
+            {create.isPending ? 'Đang lưu...' : 'Lưu chứng từ'}
+          </Button>
+        </div>
+      </FormDialog>
+
+      <PaymentFormDialog
+        open={!!paying}
+        onClose={() => setPaying(null)}
+        title={`Ghi nhận thực chi — ${paying?.voucher_no || paying?.description || ''}`}
+        hint={paying ? `Còn phải chi: ${fmtMoney(paying.outstanding)}` : undefined}
+        onSubmit={async (v) => {
+          if (!paying) return;
+          await pay.mutateAsync({ id: paying.id, data: v });
+          toast.success('Đã ghi nhận thực chi');
+          invalidate();
+        }}
+      />
+
+      <FormDialog
+        open={!!rejecting}
+        onOpenChange={(o) => !o && setRejecting(null)}
+        title="Từ chối phê duyệt phiếu chi"
+      >
+        <Field label="Lý do từ chối">
+          <Input
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Nhập lý do không duyệt..."
+          />
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setRejecting(null)}>
+            Đóng
+          </Button>
+          <Button
+            onClick={() => {
+              if (!rejecting) return;
+              reject.mutate(
+                { id: rejecting.id, data: { reason: rejectReason } },
+                {
+                  onSuccess: () => {
+                    toast.success('Đã từ chối phiếu chi');
+                    setRejecting(null);
+                    invalidate();
+                  },
+                  onError: (e) => toast.error(getErrorMessage(e)),
+                },
+              );
+            }}
+          >
+            Xác nhận từ chối
+          </Button>
+        </div>
+      </FormDialog>
+    </section>
+  );
+}
+
+// ==================== 2. Lương & Bảo hiểm (/admin/payroll) ====================
