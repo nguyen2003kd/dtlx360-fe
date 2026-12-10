@@ -97,6 +97,53 @@ export function CenterInfoForm({ initial, onSave, pending, canManage }: FormProp
           />
         </Field>
       </div>
+
+      <fieldset className="space-y-3 rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4">
+        <legend className="px-1.5 text-xs font-bold uppercase tracking-wider text-emerald-900">
+          Thông tin hiển thị trên cổng Tuyển sinh trực tuyến (/tuyen-sinh)
+        </legend>
+        <p className="text-xs text-muted-foreground">
+          Tùy chỉnh thông điệp riêng cho từng trường / trung tâm đào tạo. Nếu để trống số điện thoại
+          phòng tuyển sinh, hệ thống sẽ tự lấy theo ô Điện thoại trung tâm ở trên.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Tiêu đề chính trên Banner Tuyển sinh"
+            hint="Để trống sẽ dùng tiêu đề mặc định"
+          >
+            <Input
+              value={String(v.admission_headline ?? '')}
+              onChange={f('admission_headline')}
+              placeholder="VD: Tuyển sinh đào tạo lái xe các hạng A1, B, C1, nâng hạng D"
+              disabled={!canManage}
+            />
+          </Field>
+          <Field label="Khẩu hiệu tuyển sinh">
+            <Input
+              value={String(v.slogan ?? '')}
+              onChange={f('slogan')}
+              placeholder="VD: Tận tâm – Tin tưởng – Thực tài"
+              disabled={!canManage}
+            />
+          </Field>
+          <Field label="Số điện thoại Phòng tuyển sinh">
+            <Input
+              value={String(v.admission_phones ?? '')}
+              onChange={f('admission_phones')}
+              placeholder="VD: 02723 641 313 · 02723 871 242"
+              disabled={!canManage}
+            />
+          </Field>
+          <Field label="Ghi chú thông báo tuyển sinh (cột bên phải)">
+            <Input
+              value={String(v.admission_note ?? '')}
+              onChange={f('admission_note')}
+              placeholder="VD: Văn phòng tuyển sinh nhận hồ sơ hằng ngày..."
+              disabled={!canManage}
+            />
+          </Field>
+        </div>
+      </fieldset>
       <FormFooter err={err} pending={pending} canManage={canManage} />
     </form>
   );

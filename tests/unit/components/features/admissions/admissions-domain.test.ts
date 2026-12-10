@@ -4,9 +4,12 @@ import {
   existingLicenseHint,
   findApplicationForLookup,
   parseCccdQrPayload,
+  programsForCampus,
   upgradeSafeYears,
   validateAdmissionApplication,
+  type AdmissionCampus,
   type AdmissionFormInput,
+  type AdmissionProgram,
   type DocSlot,
   type OnlineApplication,
 } from '@/components/features/admissions/admissions-domain';
@@ -90,9 +93,27 @@ describe('admissions route & domain rules', () => {
       validateAdmissionApplication(
         {
           ...baseInput,
+          birthDate: '1992-05-15',
           licenseClass: 'D',
           existingLicense: 'C',
+          existingLicenseDate: '2022-01-10',
+        },
+        requiredDocs,
+        [],
+        now,
+      ),
+    ).toContain('số GPLX đã có');
+
+    expect(
+      validateAdmissionApplication(
+        {
+          ...baseInput,
+          birthDate: '1992-05-15',
+          licenseClass: 'D',
+          existingLicense: 'C',
+          existingLicenseNo: '79022123456',
           existingLicenseDate: '2025-01-10',
+          existingLicenseExpiryDate: '2030-01-10',
         },
         requiredDocs,
         [],
@@ -104,9 +125,28 @@ describe('admissions route & domain rules', () => {
       validateAdmissionApplication(
         {
           ...baseInput,
+          birthDate: '1992-05-15',
           licenseClass: 'D',
           existingLicense: 'C',
+          existingLicenseNo: '79022123456',
           existingLicenseDate: '2022-01-10',
+        },
+        requiredDocs,
+        [],
+        now,
+      ),
+    ).toContain('ngày hết hạn GPLX đã có');
+
+    expect(
+      validateAdmissionApplication(
+        {
+          ...baseInput,
+          birthDate: '1992-05-15',
+          licenseClass: 'D',
+          existingLicense: 'C',
+          existingLicenseNo: '79022123456',
+          existingLicenseDate: '2022-01-10',
+          existingLicenseExpiryDate: '2027-01-10',
         },
         requiredDocs,
         [],
@@ -147,5 +187,19 @@ describe('admissions route & domain rules', () => {
     ];
     expect(findApplicationForLookup(list, 'ol0006', '7895')?.id).toBe('OL-0006');
     expect(findApplicationForLookup(list, 'OL-0006', '0000')).toBeNull();
+  });
+
+  it('filters training class programs independently per campus', () => {
+    const programs: AdmissionProgram[] = [
+      { id: 'B', label: 'Hạng B', shortLabel: 'B', vehicle: '', duration: '', curriculum: '' },
+      { id: 'C1', label: 'Hạng C1', shortLabel: 'C1', vehicle: '', duration: '', curriculum: '' },
+      { id: 'D', label: 'Nâng hạng D', shortLabel: 'D', vehicle: '', duration: '', curriculum: '' },
+    ];
+    const campuses: AdmissionCampus[] = [
+      { id: 'TA', shortName: 'Cơ sở 1', name: 'Cơ sở 1', address: '', phone: '', classCodes: ['B', 'C1', 'D'] },
+      { id: 'BL', shortName: 'Cơ sở 2', name: 'Cơ sở 2', address: '', phone: '', classCodes: ['B', 'C1'] },
+    ];
+    expect(programsForCampus('TA', programs, campuses).map((p) => p.id)).toEqual(['B', 'C1', 'D']);
+    expect(programsForCampus('BL', programs, campuses).map((p) => p.id)).toEqual(['B', 'C1']);
   });
 });

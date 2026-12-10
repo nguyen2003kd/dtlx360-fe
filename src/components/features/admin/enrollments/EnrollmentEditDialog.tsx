@@ -33,14 +33,32 @@ function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; o
   const [contact, setContact] = useState(enrollment.contact_instructor_id ?? '');
   const [health, setHealth] = useState(enrollment.health_check_date?.slice(0, 10) ?? '');
   const [changedHealth, setChangedHealth] = useState(false);
-  const changed = (canInstructor && (assigned !== (enrollment.instructor_id ?? '') || contact !== (enrollment.contact_instructor_id ?? ''))) || changedHealth;
+  const [existingNo, setExistingNo] = useState(enrollment.existing_license_no ?? '');
+  const [existingClass, setExistingClass] = useState(enrollment.existing_license_class ?? '');
+  const [existingIssued, setExistingIssued] = useState(enrollment.existing_license_issued_at?.slice(0, 10) ?? '');
+  const [existingExpires, setExistingExpires] = useState(enrollment.existing_license_expires_at?.slice(0, 10) ?? '');
+
+  const origNo = enrollment.existing_license_no ?? '';
+  const origClass = enrollment.existing_license_class ?? '';
+  const origIssued = enrollment.existing_license_issued_at?.slice(0, 10) ?? '';
+  const origExpires = enrollment.existing_license_expires_at?.slice(0, 10) ?? '';
+  const changedGplx =
+    existingNo.trim() !== origNo ||
+    existingClass.trim() !== origClass ||
+    existingIssued !== origIssued ||
+    existingExpires !== origExpires;
+  const invalidGplxDates = Boolean(existingIssued && existingExpires && existingExpires < existingIssued);
+  const changed =
+    (canInstructor && (assigned !== (enrollment.instructor_id ?? '') || contact !== (enrollment.contact_instructor_id ?? ''))) ||
+    changedHealth ||
+    changedGplx;
   const options = (current?: string | null) => <>
     <option value="">— Chưa phân công —</option>
     {current && !instructors.data?.data?.some((i) => i.id === current) && <option value={current}>Giáo viên hiện tại</option>}
     {(instructors.data?.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.code} · {i.full_name}</option>)}
   </>;
   async function save() {
-    if (!canWrite || !enrollment.id || !changed || update.isPending || lock.current) return;
+    if (!canWrite || !enrollment.id || !changed || invalidGplxDates || update.isPending || lock.current) return;
     lock.current = true;
     try {
       await update.mutateAsync({ id: enrollment.id, data: {
@@ -49,6 +67,10 @@ function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; o
         ...(canInstructor && contact !== (enrollment.contact_instructor_id ?? '') ?
           contact ? { contact_instructor_id: contact } : { clear_contact_instructor: true } : {}),
         ...(changedHealth && health ? { health_check_date: health } : {}),
+        ...(existingNo.trim() !== origNo ? { existing_license_no: existingNo.trim() } : {}),
+        ...(existingClass.trim() !== origClass ? { existing_license_class: existingClass.trim() } : {}),
+        ...(existingIssued !== origIssued && existingIssued ? { existing_license_issued_at: existingIssued } : {}),
+        ...(existingExpires !== origExpires && existingExpires ? { existing_license_expires_at: existingExpires } : {}),
       } });
       await queryClient.invalidateQueries({ queryKey: ['/api/v1/enrollments'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/v1/students'] });
@@ -60,7 +82,7 @@ function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; o
     finally { lock.current = false; }
   }
   return <div className="space-y-3">
-    <p className="text-sm text-muted-foreground">Chỉnh thông tin giáo viên và ngày khám sức khỏe; không thay đổi khóa, nhà đầu tư hoặc bước đào tạo.</p>
+    <p className="text-sm text-muted-foreground">Chỉnh thông tin giáo viên, ngày khám sức khỏe và thông tin GPLX đã có (phục vụ nâng hạng &amp; xuất Excel).</p>
     <fieldset disabled={update.isPending || !canWrite} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {canInstructor && <>
         <Field label="Giáo viên phụ trách"><Select value={assigned} onChange={(e) => setAssigned(e.target.value)}>{options(enrollment.instructor_id)}</Select></Field>
@@ -68,9 +90,25 @@ function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; o
       </>}
       <Field label="Ngày khám sức khỏe"><Input type="date" value={health} onChange={(e) => { setHealth(e.target.value); setChangedHealth(e.target.value !== (enrollment.health_check_date?.slice(0, 10) ?? '')); }} /></Field>
     </fieldset>
+    <fieldset disabled={update.isPending || !canWrite} className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">Thông tin GPLX đã có</legend>
+      <Field label="Số GPLX đã có">
+        <Input placeholder="VD: 790201234567" value={existingNo} onChange={(e) => setExistingNo(e.target.value)} />
+      </Field>
+      <Field label="Hạng GPLX đã có">
+        <Input placeholder="VD: B, C1, C, D2..." value={existingClass} onChange={(e) => setExistingClass(e.target.value)} />
+      </Field>
+      <Field label="Ngày cấp GPLX đã có">
+        <Input type="date" value={existingIssued} onChange={(e) => setExistingIssued(e.target.value)} />
+      </Field>
+      <Field label="Ngày hết hạn GPLX đã có">
+        <Input type="date" value={existingExpires} onChange={(e) => setExistingExpires(e.target.value)} />
+      </Field>
+    </fieldset>
     {instructors.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(instructors.error)}</p>}
     {changedHealth && !health && <p role="alert" className="text-sm text-destructive">Chưa có quy tắc xóa ngày khám sức khỏe; vui lòng nhập ngày hợp lệ.</p>}
+    {invalidGplxDates && <p role="alert" className="text-sm text-destructive">Ngày hết hạn GPLX đã có không được nhỏ hơn ngày cấp.</p>}
     <div className="flex justify-end gap-2"><Button variant="outline" disabled={update.isPending} onClick={onClose}>Quay lại</Button>
-      <Button disabled={!changed || !canWrite || (changedHealth && !health)} loading={update.isPending} onClick={() => void save()}>Lưu thông tin</Button></div>
+      <Button disabled={!changed || !canWrite || (changedHealth && !health) || invalidGplxDates} loading={update.isPending} onClick={() => void save()}>Lưu thông tin</Button></div>
   </div>;
 }

@@ -46,6 +46,7 @@ sort?: SortParamParameter;
 order?: OrderParamParameter;
 status?: ListCoursesStatus;
 license_class?: string;
+campus_code?: string;
 /**
  * true/false — lọc khóa đã chốt lưu lượng.
  */

@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -5,13 +6,35 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { applyServerValidation } from '@/lib/api-validation';
-import { toApiError } from '@/lib/api-error';
 import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
-import { useCreateCourse, useUpdateCourse } from '@/api/endpoints/courses/courses';
+import {
+  useCreateCourse,
+  useListCourses,
+  useUpdateCourse,
+} from '@/api/endpoints/courses/courses';
+import { PUBLIC_ADMISSION_CATALOG_KEY } from '@/api/admissions';
 import type { Course, CreateCourseRequest, UpdateCourseRequest } from '@/api/models';
+import { fmtDate } from '@/components/features/admin/format';
 import { formSchema, type FormValues } from '@/components/features/admin/courses/course.schema';
-import { useLicenseClasses } from '@/components/features/admin/courses/useLicenseClasses';
+import {
+  addDaysToIsoDate,
+  previewStandardCourseCode,
+  useTrainingClassOptions,
+  type TrainingClassOption,
+} from '@/components/features/admin/courses/useLicenseClasses';
+
+function formatClassOptionLabel(opt: TrainingClassOption): string {
+  const title =
+    opt.shortLabel && opt.shortLabel.toUpperCase() !== opt.code.toUpperCase()
+      ? `${opt.code} — ${opt.shortLabel}`
+      : opt.name && opt.name.toUpperCase() !== opt.code.toUpperCase()
+        ? `${opt.code} — ${opt.name}`
+        : opt.code;
+  const daysSuffix = opt.trainingDays > 0 ? ` (${opt.trainingDays} ngày)` : '';
+  const preservedSuffix = opt.preservedOnly ? ' [hạng hiện tại của khoá]' : '';
+  return `${title}${daysSuffix}${preservedSuffix}`;
+}
 
 export function CourseFormDialog({
   course,
@@ -22,21 +45,29 @@ export function CourseFormDialog({
 }) {
   const isNew = course === 'new';
   const editing = isNew ? null : course;
-  const classes = useLicenseClasses();
   const create = useCreateCourse();
   const update = useUpdateCourse();
+  const existingCoursesQuery = useListCourses(
+    { per_page: 100, sort: 'created_at', order: 'desc' },
+    { query: { enabled: isNew } },
+  );
   const pending = create.isPending || update.isPending;
+  const editingCampusCode =
+    editing && typeof editing.campus_code === 'string' ? editing.campus_code : '';
+
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     setError,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      code: editing?.code ?? '',
       name: editing?.name ?? '',
       license_class: editing?.license_class ?? '',
+      campus_code: editingCampusCode,
       start_date: editing?.start_date?.slice(0, 10) ?? '',
       end_date: editing?.end_date?.slice(0, 10) ?? '',
       target_students: editing?.target_students ? String(editing.target_students) : '',
@@ -44,22 +75,95 @@ export function CourseFormDialog({
     },
   });
 
+  const watchedCampusCode = watch('campus_code') ?? '';
+  const watchedLicenseClass = watch('license_class') ?? '';
+  const watchedStartDate = watch('start_date') ?? '';
+  const watchedEndDate = watch('end_date') ?? '';
+
+  const preserveCode =
+    !isNew &&
+    editing?.license_class &&
+    watchedCampusCode.trim().toUpperCase() === editingCampusCode.trim().toUpperCase()
+      ? editing.license_class
+      : undefined;
+
+  const { options, campuses } = useTrainingClassOptions(watchedCampusCode, preserveCode);
+
+  const selectableCampuses = useMemo(
+    () =>
+      campuses.filter(
+        (cp) =>
+          cp.is_active ||
+          cp.code.trim().toUpperCase() === editingCampusCode.trim().toUpperCase(),
+      ),
+    [campuses, editingCampusCode],
+  );
+
+  // When switching campus, ensure selected license_class belongs to that campus's enabled classes
+  useEffect(() => {
+    if (!watchedLicenseClass) return;
+    if (options.length === 0) return;
+    const stillValid = options.some(
+      (opt) => opt.code.toUpperCase() === watchedLicenseClass.trim().toUpperCase(),
+    );
+    if (!stillValid && !editing?.quota_locked) {
+      setValue('license_class', options[0]?.code ?? '', { shouldDirty: true });
+    }
+  }, [watchedCampusCode, watchedLicenseClass, options, editing?.quota_locked, setValue]);
+
+  const selectedOption = useMemo(
+    () =>
+      options.find(
+        (opt) => opt.code.toUpperCase() === watchedLicenseClass.trim().toUpperCase(),
+      ) ?? null,
+    [options, watchedLicenseClass],
+  );
+
+  const existingCodes = useMemo(
+    () =>
+      (existingCoursesQuery.data?.data ?? [])
+        .map((c) => c.code ?? '')
+        .filter(Boolean),
+    [existingCoursesQuery.data],
+  );
+
+  const autoCodePreview = useMemo(
+    () =>
+      previewStandardCourseCode({
+        licenseClass: watchedLicenseClass,
+        startDate: watchedStartDate,
+        campusCode: watchedCampusCode,
+        existingCodes,
+      }),
+    [watchedLicenseClass, watchedStartDate, watchedCampusCode, existingCodes],
+  );
+
+  const suggestedEndDate = useMemo(() => {
+    if (!watchedStartDate || !selectedOption || selectedOption.trainingDays <= 0) return '';
+    return addDaysToIsoDate(watchedStartDate, selectedOption.trainingDays);
+  }, [watchedStartDate, selectedOption]);
+
+  const groupedOptions = useMemo(() => {
+    if (watchedCampusCode.trim()) {
+      return { primary: options, secondary: [] as TrainingClassOption[] };
+    }
+    return {
+      primary: options.filter((o) => o.enabledOnAnyCampus || o.preservedOnly),
+      secondary: options.filter((o) => !o.enabledOnAnyCampus && !o.preservedOnly),
+    };
+  }, [options, watchedCampusCode]);
+
   const onSubmit = handleSubmit((values) => {
     if (pending) return;
     const onError = (err: unknown) => {
-      const apiErr = toApiError(err);
-      if (apiErr.code === 'CONFLICT') {
-        setError('code', { type: 'server', message: 'Mã khoá đã tồn tại.' });
-        return;
-      }
       const mapped = applyServerValidation(err, setError);
       if (!mapped) setError('root', { type: 'server', message: getErrorMessage(err) });
     };
     if (isNew) {
       const data: CreateCourseRequest = {
-        code: values.code.trim(),
         name: values.name.trim(),
         license_class: values.license_class.trim(),
+        ...(values.campus_code?.trim() ? { campus_code: values.campus_code.trim() } : {}),
         ...(values.start_date ? { start_date: values.start_date } : {}),
         ...(values.end_date ? { end_date: values.end_date } : {}),
         ...(values.target_students ? { target_students: Number(values.target_students) } : {}),
@@ -67,9 +171,11 @@ export function CourseFormDialog({
       create.mutate(
         { data },
         {
-          onSuccess: () => {
+          onSuccess: (res) => {
             void queryClient.invalidateQueries({ queryKey: ['/api/v1/courses'] });
-            toast.success(`Đã tạo khoá ${values.code}`);
+            void queryClient.invalidateQueries({ queryKey: PUBLIC_ADMISSION_CATALOG_KEY });
+            const assignedCode = res?.data?.code ?? autoCodePreview;
+            toast.success(`Đã tạo khoá ${assignedCode}`);
             onClose();
           },
           onError,
@@ -79,6 +185,7 @@ export function CourseFormDialog({
       const data: UpdateCourseRequest = {
         name: values.name.trim(),
         license_class: values.license_class.trim(),
+        campus_code: values.campus_code?.trim() ?? '',
         start_date: values.start_date || null,
         end_date: values.end_date || null,
         ...(values.target_students ? { target_students: Number(values.target_students) } : {}),
@@ -89,6 +196,7 @@ export function CourseFormDialog({
         {
           onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: ['/api/v1/courses'] });
+            void queryClient.invalidateQueries({ queryKey: PUBLIC_ADMISSION_CATALOG_KEY });
             toast.success('Đã cập nhật khoá học');
             onClose();
           },
@@ -98,6 +206,21 @@ export function CourseFormDialog({
     }
   });
 
+  const classHint = selectedOption
+    ? [
+        `Cấp GPLX hạng ${selectedOption.gplxClass}`,
+        `Đủ ${selectedOption.minAge} tuổi`,
+        selectedOption.trainingDays > 0 ? `Chuẩn ${selectedOption.trainingDays} ngày` : '',
+        !watchedCampusCode && selectedOption.campusCodes.length > 0
+          ? `Đang mở tại: ${selectedOption.campusCodes.join(', ')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : watchedCampusCode && options.length === 0
+      ? `Cơ sở ${watchedCampusCode} chưa bật hạng đào tạo nào trong Cài đặt → Tuyển sinh & Nơi ghi danh.`
+      : 'Danh sách hạng tự động lấy theo danh mục hạng đào tạo của cơ sở đã chọn.';
+
   return (
     <FormDialog
       open={course !== null}
@@ -106,49 +229,132 @@ export function CourseFormDialog({
       title={isNew ? 'Thêm khoá học' : `Sửa khoá ${editing?.code ?? ''}`}
       description={
         isNew
-          ? 'Định mức giờ học và quãng đường sẽ được áp dụng cố định vào khoá theo hạng xe tại thời điểm tạo.'
-          : 'Định mức đào tạo của khoá đã được cố định — việc đổi thông tin không ghi đè định mức ban đầu.'
+          ? 'Mã khoá được hệ thống tự động cấp theo quy chuẩn [Hạng]-[Năm]-K[STT]-[Cơ sở]. Định mức đào tạo sẽ được đóng băng vào khoá tại thời điểm mở khoá.'
+          : 'Định mức đào tạo và mã khoá đã được cố định — việc đổi thông tin không ghi đè định mức ban đầu.'
       }
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mã khoá" required={isNew} error={errors.code?.message}>
-            <Input disabled={!isNew} placeholder="K-B2-2026-01" {...register('code')} />
+          <Field
+            label={isNew ? 'Mã khoá (tự động theo quy chuẩn)' : 'Mã khoá'}
+            hint={
+              isNew
+                ? 'Tự động cấp số thứ tự kế tiếp khi tạo khoá, không cần nhập tay.'
+                : 'Mã khoá cố định theo quy chuẩn hệ thống.'
+            }
+          >
+            <div
+              aria-readonly="true"
+              className="flex h-10 items-center justify-between rounded-md border border-dashed border-emerald-300 bg-emerald-50/60 px-3 text-sm font-semibold text-emerald-900"
+            >
+              <span>{isNew ? autoCodePreview : editing?.code ?? '—'}</span>
+              {isNew && (
+                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                  Tự động
+                </span>
+              )}
+            </div>
           </Field>
           <Field label="Tên khoá" required error={errors.name?.message}>
-            <Input {...register('name')} />
+            <Input placeholder="Khoá B số sàn đợt 1 — Phường Long An" {...register('name')} />
+          </Field>
+          <Field
+            label="Nơi ghi danh / Cơ sở đào tạo"
+            hint="Chọn cơ sở để lọc đúng các hạng xe mở tại cơ sở đó (để trống nếu mở chung toàn trường)"
+          >
+            <Select {...register('campus_code')}>
+              <option value="">Tất cả cơ sở ghi danh</option>
+              {selectableCampuses.map((cp) => (
+                <option key={cp.code} value={cp.code}>
+                  {cp.code} — {cp.short_name} ({cp.name})
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field
             label="Hạng đào tạo"
             required
             error={errors.license_class?.message}
-            hint={
-              classes.length
-                ? 'Mã hạng lấy từ cấu hình chương trình đào tạo (B số sàn / B số tự động / C1… tuỳ cấu hình trung tâm).'
-                : 'Chưa có hạng đào tạo trong mục Cài đặt — nhập mã hạng thủ công.'
-            }
+            hint={classHint}
           >
-            {classes.length ? (
-              <Select {...register('license_class')}>
-                <option value="">Chọn hạng</option>
-                {classes.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+            {options.length > 0 ? (
+              <Select disabled={Boolean(editing?.quota_locked)} {...register('license_class')}>
+                <option value="">Chọn hạng đào tạo</option>
+                {watchedCampusCode.trim() ? (
+                  options.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {formatClassOptionLabel(opt)}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    {groupedOptions.primary.length > 0 && (
+                      <optgroup label="Hạng đang mở tuyển sinh tại các cơ sở">
+                        {groupedOptions.primary.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {formatClassOptionLabel(opt)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {groupedOptions.secondary.length > 0 && (
+                      <optgroup label="Các hạng khác trong danh mục chuẩn">
+                        {groupedOptions.secondary.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {formatClassOptionLabel(opt)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </>
+                )}
               </Select>
             ) : (
-              <Input placeholder="B2" {...register('license_class')} />
+              <Input
+                disabled={Boolean(editing?.quota_locked)}
+                placeholder="B"
+                {...register('license_class')}
+              />
             )}
           </Field>
           <Field label="Chỉ tiêu học viên" error={errors.target_students?.message}>
-            <Input type="number" min={1} {...register('target_students')} />
+            <Input
+              type="number"
+              min={1}
+              disabled={Boolean(editing?.quota_locked)}
+              placeholder="120"
+              {...register('target_students')}
+            />
           </Field>
           <Field label="Ngày khai giảng" error={errors.start_date?.message}>
             <Input type="date" {...register('start_date')} />
           </Field>
-          <Field label="Ngày bế giảng" error={errors.end_date?.message}>
-            <Input type="date" {...register('end_date')} />
+          <Field
+            label="Ngày bế giảng"
+            error={errors.end_date?.message}
+            hint={
+              suggestedEndDate && !watchedEndDate
+                ? `Để trống hệ thống sẽ tự tính ${fmtDate(suggestedEndDate)} (+${selectedOption?.trainingDays} ngày theo hạng ${selectedOption?.code}).`
+                : undefined
+            }
+          >
+            <div className="space-y-1.5">
+              <Input type="date" {...register('end_date')} />
+              {suggestedEndDate && watchedEndDate !== suggestedEndDate && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValue('end_date', suggestedEndDate, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                  className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
+                >
+                  Điền nhanh theo chuẩn hạng ({fmtDate(suggestedEndDate)} · +{selectedOption?.trainingDays} ngày)
+                </button>
+              )}
+            </div>
           </Field>
           {!isNew && (
             <Field label="Trạng thái khoá" error={errors.status?.message}>

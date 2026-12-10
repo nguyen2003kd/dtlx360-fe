@@ -18,8 +18,10 @@ import type { UpdateCourseRequestStatus } from './updateCourseRequestStatus';
 export interface UpdateCourseRequest {
   /** @maxLength 200 */
   name?: string;
-  /** @maxLength 10 */
+  /** @maxLength 30 */
   license_class?: string;
+  /** @maxLength 20 @nullable */
+  campus_code?: string | null;
   /** @nullable */
   start_date?: string | null;
   /** @nullable */

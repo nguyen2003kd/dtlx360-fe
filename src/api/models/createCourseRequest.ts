@@ -16,11 +16,13 @@ Kiến trúc: Modular Monolith — Go (Gin) + GORM + PostgreSQL.
 
 export interface CreateCourseRequest {
   /** @maxLength 50 */
-  code: string;
+  code?: string;
   /** @maxLength 200 */
   name: string;
-  /** @maxLength 10 */
+  /** @maxLength 30 */
   license_class: string;
+  /** @maxLength 20 */
+  campus_code?: string;
   start_date?: string;
   end_date?: string;
   /** @minimum 1 */

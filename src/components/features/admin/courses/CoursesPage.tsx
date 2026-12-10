@@ -15,7 +15,7 @@ import type { Course } from '@/api/models';
 import { StatusBadge } from '@/components/features/admin/common';
 import { fmtDate } from '@/components/features/admin/format';
 import { REPORT1_LABELS } from '@/components/features/admin/courses/course-meta';
-import { useLicenseClasses } from '@/components/features/admin/courses/useLicenseClasses';
+import { useTrainingClassOptions } from '@/components/features/admin/courses/useLicenseClasses';
 import { CourseFormDialog } from '@/components/features/admin/courses/CourseFormDialog';
 import { CourseDetail } from '@/components/features/admin/courses/CourseDetail';
 
@@ -23,10 +23,30 @@ export default function CoursesPage({ mode = 'courses' }: { mode?: 'courses' | '
   const list = useServerList<{
     status?: string;
     license_class?: string;
+    campus_code?: string;
     quota_locked?: string;
   }>({ perPage: 10, sort: 'code' });
   const query = useListCourses(list.params);
-  const classes = useLicenseClasses();
+  const { options: classOptions, campuses } = useTrainingClassOptions(list.filters.campus_code);
+  const campusByCode = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cp of campuses) {
+      map.set(cp.code.toUpperCase(), `${cp.code} — ${cp.short_name}`);
+    }
+    return map;
+  }, [campuses]);
+  const classLabelByCode = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const opt of classOptions) {
+      map.set(
+        opt.code.toUpperCase(),
+        opt.shortLabel && opt.shortLabel.toUpperCase() !== opt.code.toUpperCase()
+          ? `${opt.code} (${opt.shortLabel})`
+          : opt.code,
+      );
+    }
+    return map;
+  }, [classOptions]);
   const [form, setForm] = useState<Course | 'new' | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Course | null>(null);
@@ -42,10 +62,26 @@ export default function CoursesPage({ mode = 'courses' }: { mode?: 'courses' | '
       },
       { id: 'name', header: 'Tên khoá', sortKey: 'name', cell: (c) => c.name || '—' },
       {
+        id: 'campus',
+        header: 'Cơ sở',
+        sortKey: 'campus_code',
+        cell: (c) =>
+          c.campus_code ? (
+            <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+              {campusByCode.get(c.campus_code.toUpperCase()) ?? c.campus_code}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">Mọi cơ sở</span>
+          ),
+      },
+      {
         id: 'class',
-        header: 'Hạng',
+        header: 'Hạng đào tạo',
         sortKey: 'license_class',
-        cell: (c) => c.license_class || '—',
+        cell: (c) =>
+          c.license_class
+            ? classLabelByCode.get(c.license_class.toUpperCase()) ?? c.license_class
+            : '—',
       },
       {
         id: 'dates',
@@ -133,7 +169,7 @@ export default function CoursesPage({ mode = 'courses' }: { mode?: 'courses' | '
         ),
       },
     ],
-    [],
+    [campusByCode, classLabelByCode],
   );
 
   return (
@@ -179,16 +215,50 @@ export default function CoursesPage({ mode = 'courses' }: { mode?: 'courses' | '
         onPerPage={list.setPageSize}
         toolbar={
           <div className="flex flex-wrap gap-2">
+            {campuses.length > 0 && (
+              <Select
+                value={list.filters.campus_code ?? ''}
+                onChange={(e) => {
+                  const nextCampus = e.target.value || undefined;
+                  list.setFilter('campus_code', nextCampus);
+                  if (nextCampus && list.filters.license_class) {
+                    const cp = campuses.find(
+                      (item) => item.code.toUpperCase() === nextCampus.toUpperCase(),
+                    );
+                    if (
+                      cp?.class_codes &&
+                      !cp.class_codes.some(
+                        (cls) =>
+                          cls.toUpperCase() === (list.filters.license_class ?? '').toUpperCase(),
+                      )
+                    ) {
+                      list.setFilter('license_class', undefined);
+                    }
+                  }
+                }}
+                aria-label="Lọc cơ sở đào tạo"
+                className="w-48"
+              >
+                <option value="">Mọi cơ sở</option>
+                {campuses.map((cp) => (
+                  <option key={cp.code} value={cp.code}>
+                    {cp.code} — {cp.short_name}
+                  </option>
+                ))}
+              </Select>
+            )}
             <Select
               value={list.filters.license_class ?? ''}
               onChange={(e) => list.setFilter('license_class', e.target.value || undefined)}
               aria-label="Lọc hạng đào tạo"
-              className="w-36"
+              className="w-44"
             >
               <option value="">Mọi hạng</option>
-              {classes.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              {classOptions.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.shortLabel && opt.shortLabel.toUpperCase() !== opt.code.toUpperCase()
+                    ? `${opt.code} — ${opt.shortLabel}`
+                    : opt.code}
                 </option>
               ))}
             </Select>

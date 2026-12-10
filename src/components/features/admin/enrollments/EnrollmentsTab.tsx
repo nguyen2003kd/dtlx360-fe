@@ -14,6 +14,8 @@ import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import { useGetStudent, useListStudents } from '@/api/endpoints/students/students';
 import { useDeleteEnrollment, useListEnrollments } from '@/api/endpoints/enrollments/enrollments';
+import { downloadEnrollmentsExcel } from '@/api/student-exports';
+import { StudentExportMenu } from '@/components/shared/StudentExportMenu';
 import { useListCourses } from '@/api/endpoints/courses/courses';
 import { useListInvestors } from '@/api/endpoints/investors/investors';
 import { useGetSetting } from '@/api/endpoints/settings/settings';
@@ -274,6 +276,24 @@ export function EnrollmentsTab() {
                 </option>
               ))}
             </Select>
+            <StudentExportMenu
+              onExport={async (bundle) => {
+                const selectedCourseCode = list.filters.course_id
+                  ? courseLabel(list.filters.course_id)
+                  : undefined;
+                await downloadEnrollmentsExcel(
+                  {
+                    search: list.searchInput.trim() || undefined,
+                    course_id: list.filters.course_id,
+                    investor_id: list.filters.investor_id,
+                    instructor_id: list.filters.instructor_id,
+                    workflow_step: list.filters.workflow_step,
+                  },
+                  selectedCourseCode !== '—' ? selectedCourseCode : undefined,
+                  bundle,
+                );
+              }}
+            />
           </div>
         }
       />

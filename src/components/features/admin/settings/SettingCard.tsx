@@ -7,6 +7,7 @@ import { getErrorMessage } from '@/utils/error';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
 import { useGetSetting, useUpsertSetting } from '@/api/endpoints/settings/settings';
+import { PUBLIC_ADMISSION_CATALOG_KEY } from '@/api/admissions';
 import { type SettingKey } from '@/api/models';
 import { StatusBadge } from '@/components/features/admin/common';
 import { fmtDateTime } from '@/components/features/admin/format';
@@ -61,6 +62,9 @@ export function SettingCard({ settingKey, configured }: { settingKey: SettingKey
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: ['/api/v1/settings'] });
+          if (settingKey === 'center.info') {
+            void queryClient.invalidateQueries({ queryKey: PUBLIC_ADMISSION_CATALOG_KEY });
+          }
           toast.success(`Đã lưu cấu hình ${meta.title}`);
         },
         onError: (err) => toast.error(getErrorMessage(err)),

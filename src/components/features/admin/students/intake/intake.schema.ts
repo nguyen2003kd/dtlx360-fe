@@ -17,6 +17,10 @@ export const intakeSchema = z.object({
   instructor_id: z.string(),
   contact_instructor_id: z.string(),
   health_check_date: z.string(),
+  existing_license_no: z.string().trim().max(50, 'Tối đa 50 ký tự'),
+  existing_license_class: z.string().trim().max(20, 'Tối đa 20 ký tự'),
+  existing_license_issued_at: z.string(),
+  existing_license_expires_at: z.string(),
 });
 
 export type IntakeValues = z.infer<typeof intakeSchema>;

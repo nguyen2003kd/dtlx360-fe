@@ -16,12 +16,12 @@ export const apiClient = axios.create({
 
 type RetriableConfig = InternalAxiosRequestConfig & { __retried401?: boolean };
 
-// login/refresh carry credentials, not bearer tokens — never attach
+// login/refresh and public endpoints carry no bearer tokens — never attach
 // Authorization and never trigger the refresh flow from them.
-const OPEN_AUTH_RE = /\/api\/v1\/auth\/(login|refresh)/;
+const OPEN_AUTH_RE = /\/api\/v1\/(auth\/(login|refresh)|public\/)/;
 // change-password returns 401 for a wrong CURRENT password — that is
 // a form error, not an expired session, so it must not retry/terminate.
-const NO_RETRY_RE = /\/api\/v1\/auth\/(login|refresh|change-password)/;
+const NO_RETRY_RE = /\/api\/v1\/(auth\/(login|refresh|change-password)|public\/)/;
 
 apiClient.interceptors.request.use(async (config) => {
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
