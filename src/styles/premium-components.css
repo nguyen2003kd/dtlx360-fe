@@ -216,8 +216,11 @@
   min-width: 0;
 }
 
-.ui-select-shell .ui-select {
+.ui-select-shell .ui-select,
+select.ui-select {
   appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   cursor: pointer;
   border: 1px solid #c4d5cd;
   border-bottom-color: #b0c4bb;
@@ -687,16 +690,20 @@
 }
 
 .ui-context-toolbar .ui-button[data-ui-button='outline'],
-.ui-v4-table .ui-context-toolbar .ui-button[data-ui-button='outline'] {
+.ui-v4-table .ui-context-toolbar .ui-button[data-ui-button='outline'],
+.ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost'],
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost'] {
   background: rgba(255, 255, 255, 0.1);
   background-image: none;
-  border-color: rgba(200, 240, 156, 0.28);
+  border: 1px solid rgba(200, 240, 156, 0.28);
   color: #f0faf4;
   box-shadow: none;
 }
 
 .ui-context-toolbar .ui-button[data-ui-button='outline']:hover,
-.ui-v4-table .ui-context-toolbar .ui-button[data-ui-button='outline']:hover {
+.ui-v4-table .ui-context-toolbar .ui-button[data-ui-button='outline']:hover,
+.ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost']:hover,
+.ui-v4-table .ui-context-toolbar .ui-context-actions .ui-button[data-ui-button='ghost']:hover {
   transform: none;
   background: rgba(200, 240, 156, 0.22);
   border-color: #c8f09c;

@@ -123,9 +123,9 @@ function InvestorPicker({
   if (!canRead) {
     return (
       <Field
-        label="Mã UUID nhà đầu tư"
+        label="Mã nhà đầu tư"
         error={error}
-        hint="Không có quyền investor:read — nhập UUID trực tiếp"
+        hint="Không tải được danh sách chọn — nhập trực tiếp mã định danh nhà đầu tư"
       >
         <Input
           value={value}
@@ -285,7 +285,7 @@ function VehicleFormDialog({
       onOpenChange={(open) => !open && onClose()}
       pending={pending}
       title={isNew ? 'Thêm xe tập lái' : `Sửa xe ${editing?.plate_number ?? ''}`}
-      description="Bước xét xe (inspection_step) chỉ đổi qua quy trình xét xe riêng."
+      description="Bước xét xe định kỳ được cập nhật tại phân hệ Xét xe – giấy phép tập lái."
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
@@ -495,7 +495,7 @@ function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Chỉ vai trò có vehicle:inspect (TECHNICIAN, DIRECTOR...) mới chuyển được bước.
+          Chỉ bộ phận Kỹ thuật hoặc Ban Giám đốc mới có quyền chuyển bước xét xe.
         </p>
       )}
     </div>
@@ -503,8 +503,16 @@ function InspectionPanel({ vehicle }: { vehicle: Vehicle }) {
 }
 
 // ---------- Dossier checklist ----------
-// Checklist hồ sơ giấy tờ — map[hạng mục]bool trong
-// compliance.dossier_checklist; BE suy ra dossier_complete.
+// Checklist hồ sơ phương tiện theo Khoản 2 Điều 9 Nghị định 94/2025/NĐ-CP (HDSD §7.3);
+// lưu map[hạng mục]bool trong compliance.dossier_checklist; BE suy ra dossier_complete.
+
+const DEFAULT_VEHICLE_CHECKLIST_ITEMS: readonly string[] = [
+  'Giấy đăng ký xe và biển số hợp lệ',
+  'Giấy chứng nhận kiểm định ATKT & BVMT còn hạn',
+  'Bảo hiểm trách nhiệm dân sự bắt buộc còn hạn',
+  'Hệ thống phanh phụ bên ghế giáo viên bảo đảm hiệu quả',
+  'Biển "TẬP LÁI" và thiết bị DAT hoạt động đúng quy chuẩn',
+];
 
 function DossierChecklist({ vehicle }: { vehicle: Vehicle }) {
   const permissions = useAuthStore((s) => s.permissions);
@@ -512,9 +520,15 @@ function DossierChecklist({ vehicle }: { vehicle: Vehicle }) {
   const [pending, setPending] = useState(false);
   const [newItem, setNewItem] = useState('');
   const raw = vehicle.compliance?.dossier_checklist;
-  const checklist: Record<string, boolean> =
+  const saved: Record<string, boolean> =
     raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, boolean>) : {};
-  const complete = vehicle.compliance?.dossier_complete === true;
+  const checklist: Record<string, boolean> = {
+    ...Object.fromEntries(DEFAULT_VEHICLE_CHECKLIST_ITEMS.map((k) => [k, false])),
+    ...saved,
+  };
+  const defaultSet = new Set<string>(DEFAULT_VEHICLE_CHECKLIST_ITEMS);
+  const allChecked = Object.values(checklist).length > 0 && Object.values(checklist).every(Boolean);
+  const complete = vehicle.compliance?.dossier_complete === true && allChecked;
 
   const save = async (next: Record<string, boolean>) => {
     if (!vehicle.id || pending) return;
@@ -533,23 +547,16 @@ function DossierChecklist({ vehicle }: { vehicle: Vehicle }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">Checklist hồ sơ giấy tờ</h3>
-        {Object.keys(checklist).length ? (
-          complete ? (
-            <StatusBadge label="Đủ hồ sơ" tone="good" />
-          ) : (
-            <StatusBadge label="Chưa đủ" tone="warn" />
-          )
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold">
+          Checklist điều kiện xe tập lái (Khoản 2 Điều 9 NĐ 94)
+        </h3>
+        {complete ? (
+          <StatusBadge label="Đủ điều kiện" tone="good" />
         ) : (
-          <StatusBadge label="Chưa cấu hình" tone="muted" />
+          <StatusBadge label="Chưa đủ" tone="warn" />
         )}
       </div>
-      {Object.keys(checklist).length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Chưa có hạng mục kiểm tra nào — thêm hạng mục để bắt đầu checklist.
-        </p>
-      )}
       <ul className="space-y-1.5">
         {Object.entries(checklist).map(([item, done]) => (
           <li key={item} className="flex items-center gap-2 text-sm">
@@ -558,11 +565,11 @@ function DossierChecklist({ vehicle }: { vehicle: Vehicle }) {
               checked={done}
               disabled={!canManage || pending}
               onChange={(e) => void save({ ...checklist, [item]: e.target.checked })}
-              className="h-4 w-4"
+              className="h-4 w-4 accent-emerald-700"
               aria-label={item}
             />
             <span className={done ? 'text-slate-500 line-through' : ''}>{item}</span>
-            {canManage && (
+            {canManage && !defaultSet.has(item) && (
               <button
                 type="button"
                 aria-label={`Xoá ${item}`}
@@ -604,7 +611,7 @@ function DossierChecklist({ vehicle }: { vehicle: Vehicle }) {
         </form>
       )}
       {!canManage && Object.keys(checklist).length > 0 && (
-        <p className="text-xs text-muted-foreground">Chỉ xem — cần quyền vehicle:manage.</p>
+        <p className="text-xs text-muted-foreground">Chế độ chỉ xem — cần quyền quản lý phương tiện.</p>
       )}
     </div>
   );
@@ -631,7 +638,7 @@ function MaintenancePanel({ vehicleId }: { vehicleId: string }) {
   if (!canRead) {
     return (
       <p className="text-xs text-muted-foreground">
-        Cần quyền vehicle:read + finance:read để xem lịch sử bảo dưỡng.
+        Tài khoản cần quyền xem phương tiện và tài chính để tra cứu lịch sử bảo dưỡng.
       </p>
     );
   }
@@ -821,7 +828,11 @@ function VehicleDetailDialog({ vehicleId, onClose }: { vehicleId: string; onClos
             <DetailRow label="Loại sở hữu">
               {v.ownership_type ? OWNERSHIP_LABELS[v.ownership_type] : '—'}
             </DetailRow>
-            <DetailRow label="Nhà đầu tư (ID)">{v.investor_id || '—'}</DetailRow>
+            <DetailRow label="Nhà đầu tư">
+              {[v.investor_code, v.investor_name].filter(Boolean).join(' · ') ||
+                v.investor_id ||
+                '—'}
+            </DetailRow>
             <DetailRow label="Số GPHĐ tập lái">{v.permit_no || '—'}</DetailRow>
             <DetailRow label="Ngày cấp GP">
               {typeof v.compliance?.permit_issued_at === 'string'
@@ -970,7 +981,9 @@ export default function VehiclesPage() {
         header: 'Nhà đầu tư',
         cell: (v) =>
           v.investor_id
-            ? (investorName.get(v.investor_id) ?? `${v.investor_id.slice(0, 8)}…`)
+            ? (investorName.get(v.investor_id) ??
+              ([v.investor_code, v.investor_name].filter(Boolean).join(' · ') ||
+                `${v.investor_id.slice(0, 8)}…`))
             : '—',
       },
       {
@@ -1063,7 +1076,7 @@ export default function VehiclesPage() {
             variant="outline"
             disabled={printing}
             onClick={() => void onPrintLicensed()}
-            title="In danh sách xe đã cấp giấy phép (HDSD §7.1) — bản in nội bộ"
+            title="In danh sách xe đã cấp giấy phép — bản in nội bộ"
           >
             <Printer className="h-4 w-4" />
             {printing ? 'Đang in...' : 'In danh sách xe đã cấp GP'}

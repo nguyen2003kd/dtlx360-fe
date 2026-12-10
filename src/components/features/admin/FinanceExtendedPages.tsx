@@ -1029,7 +1029,7 @@ export function BudgetsPage() {
               setYear(Number(e.target.value));
               setEditing(false);
             }}
-            className="w-32"
+            className="w-40"
           >
             {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
               <option key={y} value={y}>
@@ -1209,7 +1209,7 @@ export function FinanceReportsPage() {
             aria-label="Kỳ phân tích"
             value={granularity}
             onChange={(e) => setGranularity(e.target.value as 'month' | 'quarter')}
-            className="w-36"
+            className="w-44"
           >
             <option value="month">Theo tháng</option>
             <option value="quarter">Theo quý</option>
@@ -1218,7 +1218,7 @@ export function FinanceReportsPage() {
             aria-label="Năm báo cáo"
             value={String(year)}
             onChange={(e) => setYear(Number(e.target.value))}
-            className="w-32"
+            className="w-40"
           >
             {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
               <option key={y} value={y}>

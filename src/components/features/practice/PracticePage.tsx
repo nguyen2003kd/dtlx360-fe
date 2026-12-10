@@ -1404,7 +1404,7 @@ function PracticeWorkspace({
                   {n.label}
                 </button>
               ))}
-            {!running && <Link to="/admin">Quản trị</Link>}
+            {!running && <Link to="/login">Đăng nhập hệ thống</Link>}
           </div>
           <div className="site-footer-links">
             <strong>Hỗ trợ dữ liệu</strong>

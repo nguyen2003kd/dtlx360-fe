@@ -32,11 +32,11 @@ const KEY_META: Record<SettingKey, { title: string; description: string }> = {
   'training.programs': {
     title: 'Định mức chương trình đào tạo',
     description:
-      'Giờ lý thuyết, giờ cabin, km DAT và điều kiện đạt theo hạng — snapshot vào khóa học khi tạo.',
+      'Giờ lý thuyết, giờ cabin, km DAT và điều kiện đạt theo từng hạng — tự động áp dụng cố định vào khóa học tại thời điểm mở khóa.',
   },
   'fees.schedule': {
     title: 'Biểu phí',
-    description: 'Các khoản phí/lệ phí (EXAM_FEE, SUBMISSION...) — dùng cho phiếu thu.',
+    description: 'Đơn giá chuẩn cho các khoản phí và lệ phí dùng khi lập phiếu nộp hồ sơ và phiếu thu.',
   },
   'spending.limits': {
     title: 'Hạn mức duyệt chi',
@@ -49,32 +49,32 @@ const KEY_META: Record<SettingKey, { title: string; description: string }> = {
   'quota.config': {
     title: 'Hệ số lưu lượng',
     description:
-      'Số HV trên mỗi GV thực hành theo hạng + lưu lượng Sở + đối chiếu CSVC — chỉ cấu trúc, chưa wire vào công thức phân bổ (chờ G1).',
+      'Số học viên tối đa trên mỗi giáo viên thực hành theo hạng, lưu lượng Sở cấp phép và năng lực cơ sở vật chất.',
   },
   'exam.config': {
     title: 'Cấu hình sát hạch',
     description:
-      'Điểm đạt từng phần thi + mapping biểu phí — chỉ cấu trúc, không đổi cách tính điểm/thu phí hiện hành (chờ G3).',
+      'Điểm đạt từng phần thi, thứ tự phần thi và liên kết mã biểu phí tương ứng.',
   },
   'documents.rules': {
     title: 'Quy tắc hồ sơ giấy tờ',
     description:
-      'doc_type bắt buộc + loại không tính bản giấy — trống = chưa cấu hình (rules_configured=false).',
+      'Danh mục giấy tờ bắt buộc và các loại giấy tờ bắt buộc phải có tệp đính kèm điện tử.',
   },
   'quality.targets': {
     title: 'Chỉ tiêu chất lượng',
     description:
-      'Mục tiêu đạt SH lần đầu, mục tiêu hài lòng, ngưỡng điểm "hài lòng" — trống = chưa xác nhận.',
+      'Mục tiêu tỷ lệ sát hạch đạt lần đầu và ngưỡng điểm đánh giá mức độ hài lòng của học viên.',
   },
   'ekyc.roadmap': {
     title: 'Mốc định danh điện tử',
     description:
-      'Hạn xác thực định danh điện tử (HDSD §18.2) + nguồn tham chiếu — trống = chưa xác nhận.',
+      'Thời hạn áp dụng xác thực định danh điện tử bắt buộc và văn bản pháp lý căn cứ.',
   },
   'instructor.code': {
     title: 'Mã đơn vị (đầu mã giáo viên)',
     description:
-      'Tiền tố sinh mã giáo viên nội bộ tự động dạng đơn vị–năm–số thứ tự (HDSD tr.9). Khác với mã giáo viên do Sở cấp (nhập tay ở hồ sơ GV).',
+      'Tiền tố sinh mã giáo viên nội bộ tự động theo định dạng đơn vị–năm–số thứ tự (khác với mã chứng chỉ do Sở cấp).',
   },
 };
 
@@ -517,7 +517,7 @@ function SpendingLimitsForm({ initial, onSave, pending, canManage }: FormProps) 
               <option value="">-- Vai trò --</option>
               {roles.map((x) => (
                 <option key={x} value={x}>
-                  {ROLE_LABELS[x]} ({x})
+                  {ROLE_LABELS[x]}
                 </option>
               ))}
             </Select>
@@ -811,7 +811,7 @@ function QuotaConfigForm({ initial, onSave, pending, canManage }: FormProps) {
       </div>
       <fieldset className="space-y-2 rounded-md border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">
-          Cơ sở vật chất — đối chiếu lưu lượng (HDSD Hình 18)
+          Cơ sở vật chất — đối chiếu năng lực lưu lượng
         </legend>
         <p className="text-xs text-muted-foreground">
           Năng lực = min(phòng LT × 500, phòng kỹ thuật × 500, sân tập × 1.000) HV.
@@ -1104,7 +1104,7 @@ function ExamConfigForm({ initial, onSave, pending, canManage }: FormProps) {
                 type="button"
                 variant="ghost"
                 className="ops-row-action justify-self-end"
-                aria-label="Xoá mapping"
+                aria-label="Xoá liên kết phí"
                 onClick={() => setFeeRows((rs) => rs.filter((_, j) => j !== i))}
               >
                 <Trash2 className="h-4 w-4 text-destructive" />
@@ -1118,7 +1118,7 @@ function ExamConfigForm({ initial, onSave, pending, canManage }: FormProps) {
             variant="outline"
             onClick={() => setFeeRows((rs) => [...rs, { purpose: '', code: '' }])}
           >
-            <Plus className="h-4 w-4" /> Thêm mapping
+            <Plus className="h-4 w-4" /> Thêm liên kết phí
           </Button>
         )}
       </fieldset>
@@ -1126,7 +1126,7 @@ function ExamConfigForm({ initial, onSave, pending, canManage }: FormProps) {
           điểm tối đa/điểm đạt ("30/27" theo HDSD §4). */}
       <fieldset className="space-y-3 rounded-md border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">
-          Catalog phần thi (parts) — thứ tự trong nhóm = thứ tự thi
+          Danh mục phần thi — thứ tự hiển thị là thứ tự thi
         </legend>
         {partGroups.map((g, gi) => (
           <div key={gi} className="space-y-2 rounded border p-2">
@@ -1286,7 +1286,7 @@ function DocumentsRulesForm({ initial, onSave, pending, canManage }: FormProps) 
         const notAllowed = parseList(paperNot);
         const bad = [...req, ...notAllowed].find((x) => !/^[a-zA-Z0-9_-]{1,50}$/.test(x));
         if (bad) {
-          setErr(`doc_type không hợp lệ: "${bad}" — chỉ chữ cái/số/_/-, tối đa 50 ký tự.`);
+          setErr(`Mã loại giấy tờ không hợp lệ: "${bad}" — chỉ dùng chữ cái không dấu, số, gạch dưới hoặc gạch ngang (tối đa 50 ký tự).`);
           return;
         }
         setErr('');
@@ -1294,8 +1294,8 @@ function DocumentsRulesForm({ initial, onSave, pending, canManage }: FormProps) 
       }}
     >
       <Field
-        label="doc_type bắt buộc (mỗi dòng một mã, hoặc ngăn bằng dấu phẩy)"
-        hint="VD: cccd, ho_chieu, sot_ho_so, giay_kham_sk — bỏ trống nếu chưa xác nhận."
+        label="Loại giấy tờ bắt buộc (mỗi dòng một mã, hoặc ngăn cách bằng dấu phẩy)"
+        hint="Ví dụ: cccd, giay_kham_sk, anh_the — để trống nếu chưa áp dụng kiểm tra tự động."
       >
         <Input
           value={required}
@@ -1305,8 +1305,8 @@ function DocumentsRulesForm({ initial, onSave, pending, canManage }: FormProps) 
         />
       </Field>
       <Field
-        label="doc_type không tính bản giấy"
-        hint="Những loại bắt buộc phải có file đính kèm, bản giấy không đủ."
+        label="Loại giấy tờ bắt buộc có tệp điện tử (không tính bản giấy)"
+        hint="Những loại giấy tờ bắt buộc phải tải tệp đính kèm lên hệ thống."
       >
         <Input
           value={paperNot}
@@ -1553,7 +1553,7 @@ function FormFooter({
           {pending ? 'Đang lưu...' : 'Lưu cấu hình'}
         </Button>
       ) : (
-        <span className="text-xs text-muted-foreground">Chỉ xem — cần quyền setting:manage</span>
+        <span className="text-xs text-muted-foreground">Chế độ chỉ xem — cần quyền quản trị cài đặt</span>
       )}
     </div>
   );

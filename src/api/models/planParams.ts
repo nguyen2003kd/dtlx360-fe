@@ -30,4 +30,6 @@ export interface PlanParams {
   day_end_hour: number;
   /** Đầu mối fallback cho HV chưa phân công GV. */
   instructor_id?: string;
+  /** Bỏ qua Chủ nhật khi sinh lịch tự động. */
+  skip_sunday?: boolean;
 }

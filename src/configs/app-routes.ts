@@ -1,43 +1,107 @@
+import { HTML_PAGES } from './html-fidelity';
+
+const RESERVED_ROOT_SLUGS = new Set([
+  'login',
+  'demo',
+  'role-preview',
+  'component-showcase',
+  'change-password',
+  'practice',
+  'preview',
+  'admin',
+  '403',
+  '404',
+  '500',
+]);
+
+export const WORKSPACE_PAGE_SLUGS: ReadonlySet<string> = new Set([
+  'overview',
+  'workspace',
+  'profile',
+  'alerts',
+  'allocation',
+  'workflow',
+  'graduation',
+  'settings',
+  'audit',
+  'inspections',
+  'violations',
+  'quality',
+  'documents',
+  'regulations',
+  'evaluations',
+  'export',
+  'my-center',
+  'my-group',
+  'my-teaching',
+  'my-learning',
+  'accounts',
+  'investors',
+  'vehicles',
+  'teachers',
+  'courses',
+  'students',
+  'report1',
+  'cabins',
+  'dat',
+  'graduation-sessions',
+  'graduation-results',
+  'report2',
+  'certificates',
+  'exams',
+  'candidates',
+  'finance',
+  'submissions',
+  'expenses',
+  'vouchers',
+  'payroll',
+  'budgets',
+  'finance-reports',
+  'data-hub',
+  'transactions',
+  'reconcile',
+  'finance-alerts',
+  'yard-bookings',
+  ...Object.keys(HTML_PAGES).map((id) => `pending-${id}`),
+]);
+
+export function isWorkspacePageSlug(slug: string): boolean {
+  return WORKSPACE_PAGE_SLUGS.has(slug);
+}
+
 export const appRoutes = {
   home: '/',
-  admin: '/admin',
-  login: '/admin/login',
-  rolePreview: '/admin/role-preview',
-  componentShowcase: '/admin/component-showcase',
-  changePassword: '/admin/change-password',
-  demo: '/admin/demo',
+  admin: '/overview',
+  login: '/login',
+  rolePreview: '/role-preview',
+  componentShowcase: '/component-showcase',
+  changePassword: '/change-password',
+  demo: '/demo',
   forbidden: '/403',
 } as const;
 
-// Keep post-login redirects within the admin area.
 export function canPreviewAdmin(apiConfigured: boolean, demoEnabled: boolean) {
   return !apiConfigured || demoEnabled;
 }
+
 export function adminPagePath(page?: string, demoMode = false) {
-  const root = demoMode ? appRoutes.demo : appRoutes.admin;
   if (
     !page ||
     page === 'overview' ||
-    ['login', 'demo', 'role-preview', 'component-showcase', 'change-password'].includes(
-      page.toLowerCase(),
-    ) ||
+    RESERVED_ROOT_SLUGS.has(page.toLowerCase()) ||
     !/^[a-z][a-z0-9-]*$/.test(page)
-  )
-    return root;
-  return root + '/' + page;
+  ) {
+    return demoMode ? appRoutes.demo : appRoutes.admin;
+  }
+  return demoMode ? `${appRoutes.demo}/${page}` : `/${page}`;
 }
+
 export function adminReturnPath(value: unknown): string {
   if (typeof value !== 'string') return appRoutes.admin;
   const [pathname] = value.split('?');
-  if (
-    pathname === appRoutes.admin ||
-    (/^\/admin\/[a-z][a-z0-9-]*$/.test(pathname) &&
-      pathname !== appRoutes.login &&
-      pathname !== appRoutes.demo &&
-      pathname !== appRoutes.rolePreview &&
-      pathname !== appRoutes.componentShowcase &&
-      pathname !== appRoutes.changePassword)
-  )
+  const match = /^\/([a-z][a-z0-9-]*)$/.exec(pathname);
+  if (match && !RESERVED_ROOT_SLUGS.has(match[1]) && isWorkspacePageSlug(match[1])) {
     return value;
+  }
   return appRoutes.admin;
 }

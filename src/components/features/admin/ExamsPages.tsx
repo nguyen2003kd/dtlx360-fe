@@ -196,8 +196,12 @@ function SessionFormDialog({
     license_classes: editing?.license_classes ?? [],
     course_id: (editing?.meta as { course_id?: string } | undefined)?.course_id ?? '',
   }));
+  const perms = useAuthStore((s) => s.permissions);
   const classes = useLicenseClasses();
-  const courses = useListCourses({ per_page: 100 });
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'course:read') } },
+  );
   const create = useCreateExamSession();
   const update = useUpdateExamSession();
   const pending = create.isPending || update.isPending;
@@ -1466,8 +1470,8 @@ export function SessionDetail({ session: sourceSession }: { session: ExamSession
             <div>
               <h3 className="font-display text-sm font-bold">Thi lại &amp; bảo lưu</h3>
               <p className="text-xs text-muted-foreground">
-                Bảo lưu theo alerts.config.deferment_months. Vắng thi (ABSENT) phải thi lại toàn bộ
-                phần đã đăng ký.
+                Thời hạn bảo lưu tính theo cấu hình của trung tâm. Thí sinh vắng thi phải dự thi lại toàn bộ
+                các phần đã đăng ký.
               </p>
             </div>
             <CopyTableButton
@@ -1685,19 +1689,18 @@ export function SessionDetail({ session: sourceSession }: { session: ExamSession
         ) : (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Template nội bộ — chưa có file mẫu chính thức của Sở (NOT VERIFIED). Import kết quả
-              dùng chung validation thứ tự L→H→Đ với nhập tay; không cập nhật kỳ đã CONFIRMED.
+              Biểu mẫu nhập liệu nội bộ — kiểm tra chặt chẽ thứ tự các môn thi tương tự nhập thủ công; không cho phép cập nhật khi kỳ thi đã khóa kết quả.
             </p>
             <SessionImportCard
-              title="Import số báo danh"
-              description="Cột: student_code (mã HV hoặc CCCD — không đối chiếu chỉ bằng họ tên), sbd; cột tuỳ chọn cccd/cccd_number. Chặn khi kỳ đã CONFIRMED."
+              title="Nhập danh sách số báo danh"
+              description="Tên cột Excel: student_code (mã học viên hoặc số CCCD), sbd; cột tuỳ chọn cccd. Không cho phép nhập khi kỳ thi đã chốt."
               preview={sbdPreview}
               confirm={sbdConfirm}
               sessionId={session.id ?? ''}
             />
             <SessionImportCard
-              title="Import kết quả sát hạch"
-              description="Đối chiếu theo sbd (ưu tiên), student_code hoặc cccd. Cột: score_lt/sh/dt/mp, result_lt/sh/dt/mp (PASS|FAIL|ABSENT|NOT_TAKEN), result_status (PASS|FAIL|ABSENT)."
+              title="Nhập kết quả sát hạch"
+              description="Đối chiếu theo số báo danh (ưu tiên), mã học viên hoặc CCCD. Tên cột Excel: score_lt/sh/dt/mp, result_lt/sh/dt/mp, result_status."
               preview={resPreview}
               confirm={resConfirm}
               sessionId={session.id ?? ''}
@@ -1707,12 +1710,12 @@ export function SessionDetail({ session: sourceSession }: { session: ExamSession
 
       <AddCandidateDialog session={addOpen ? session : null} onClose={() => setAddOpen(false)} />
       <ResultDialog
-        key={resultFor?.id ?? 'none'}
+        key={`result-${resultFor?.id ?? 'none'}`}
         session={session}
         candidate={resultFor}
         onClose={() => setResultFor(null)}
       />
-      <PayFeeDialog key={payFor?.id ?? 'none'} candidate={payFor} onClose={() => setPayFor(null)} />
+      <PayFeeDialog key={`pay-${payFor?.id ?? 'none'}`} candidate={payFor} onClose={() => setPayFor(null)} />
       <RemitExamFeeDialog
         key={remitOpen ? session.id : 'closed'}
         session={remitOpen ? session : null}

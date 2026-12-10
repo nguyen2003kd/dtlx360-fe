@@ -454,10 +454,9 @@ function C08ImportCard() {
 
   return (
     <div className={panel}>
-      <h3 className="font-semibold">Import C08</h3>
+      <h3 className="font-semibold">Nhập dữ liệu tra cứu C08</h3>
       <p className="mt-1 text-xs text-muted-foreground">
-        File xlsx layout nội bộ; dòng đã có ngày trả lại bị bỏ qua (skipped_returned). C08 là
-        cảnh báo, không tự chặn xét tốt nghiệp.
+        Tệp Excel theo biểu mẫu chuẩn; các trường hợp đã có ngày trả lại giấy phép sẽ tự động bỏ qua. Cảnh báo C08 dùng để rà soát hồ sơ, không tự động chặn xét tốt nghiệp.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input

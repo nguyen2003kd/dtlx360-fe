@@ -234,6 +234,54 @@ export const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set([
   ...OWNER_EXTRA_PERMISSIONS,
 ]);
 
+export const PERMISSION_LABELS: Readonly<Record<string, string>> = {
+  'user:read': 'Xem danh sách tài khoản',
+  'user:manage': 'Tạo, sửa & khóa tài khoản',
+  'setting:read': 'Xem cấu hình hệ thống',
+  'setting:manage': 'Chỉnh sửa cấu hình hệ thống',
+  'audit:read': 'Tra cứu nhật ký hoạt động',
+  'investor:read': 'Xem hồ sơ nhà đầu tư',
+  'investor:manage': 'Quản lý nhà đầu tư',
+  'vehicle:read': 'Xem danh sách xe tập lái',
+  'vehicle:manage': 'Quản lý hồ sơ xe tập lái',
+  'vehicle:inspect': 'Chuyển bước xét xe định kỳ',
+  'instructor:read': 'Xem danh sách giáo viên',
+  'instructor:manage': 'Quản lý hồ sơ giáo viên',
+  'course:read': 'Xem khóa học & kế hoạch',
+  'course:manage': 'Quản lý khóa học',
+  'quota:read': 'Xem phân bổ lưu lượng',
+  'quota:lock': 'Chốt chỉ tiêu lưu lượng',
+  'student:read': 'Xem hồ sơ học viên',
+  'student:manage': 'Tiếp nhận & cập nhật học viên',
+  'enrollment:read': 'Xem danh sách ghi danh',
+  'enrollment:write': 'Ghi danh & cập nhật tiến độ',
+  'schedule:read': 'Xem lịch Cabin & DAT',
+  'schedule:manage': 'Xếp lịch Cabin & DAT',
+  'yard:book': 'Đăng ký giờ tập sân',
+  'yard:collect': 'Ghi nhận thu hộ tiền tập sân',
+  'yard:remit': 'Khai báo nộp tiền tập sân',
+  'exam:read': 'Xem kỳ xét tốt nghiệp & sát hạch',
+  'exam:manage': 'Quản lý kỳ thi & kết quả',
+  'submission:read': 'Xem phiếu nộp hồ sơ',
+  'finance:read': 'Xem sổ sách tài chính',
+  'finance:write': 'Lập phiếu thu chi & ghi sổ',
+  'finance:approve': 'Phê duyệt chi trong hạn mức',
+  'document:read': 'Xem giáo án & tài liệu',
+  'document:write': 'Tải lên & quản lý tài liệu',
+  'report:read': 'Xem báo cáo tổng hợp',
+  'report:approve': 'Phê duyệt Báo cáo 1 & 2',
+  'alert:read': 'Xem cảnh báo vận hành',
+  'quality:read': 'Xem chỉ số chất lượng đào tạo',
+  'dashboard:read': 'Xem bảng điều hành tổng quan',
+  'data:import': 'Nhập dữ liệu từ tệp Excel',
+  'data:export': 'Trích xuất dữ liệu & báo cáo',
+  'owner:finance_detail': 'Xem chi tiết sổ thu chi',
+  'owner:salary_view': 'Xem bảng lương & bảo hiểm nhân sự',
+  'owner:debt_view': 'Xem chi tiết công nợ nhà đầu tư',
+  'owner:approve_large': 'Phê duyệt khoản chi vượt hạn mức Giám đốc',
+  'owner:report_download': 'Tải xuất tệp báo cáo tài chính',
+};
+
 /** role baseline ∪ extra_permissions (known codes only) — mirrors the
  * backend resolver; used ONLY to hide UI, never for authorization. */
 export function resolvePermissions(
@@ -422,8 +470,8 @@ export function isPageAccessibleForRole(
 }
 
 export function defaultHomePathForRole(role: string | undefined): string {
-  const portal = role ? PORTAL_HOME[role] : undefined;
-  return portal ? `/admin/${portal}` : '/admin';
+  const home = defaultAdminPage(role);
+  return `/${home}`;
 }
 
 /**
@@ -433,7 +481,7 @@ export function defaultHomePathForRole(role: string | undefined): string {
  * Never map the proposed governance roles to OWNER.
  */
 export const ROLE_ADDITIONAL_PAGES: Readonly<Record<UserRole, readonly string[]>> = {
-  SYSTEM_ADMIN: ['regulations', 'quality', 'expenses'],
+  SYSTEM_ADMIN: ['regulations', 'quality', 'expenses', 'evaluations', 'export'],
   OWNER: ['my-center', 'allocation', 'finance', 'alerts', 'quality', 'regulations', 'expenses', 'transactions', 'reconcile', 'submissions', 'yard-bookings', 'finance-alerts', 'vouchers', 'payroll', 'budgets', 'finance-reports'],
   DIRECTOR: ['accounts', 'settings', 'quality', 'evaluations'],
   TRAINING_DIRECTOR: ['accounts', 'settings', 'quality', 'evaluations'],
@@ -479,7 +527,7 @@ export function unavailableHtmlPage(user: AdminRoleUser | null | undefined, page
 
 export function defaultAdminPage(role?: string | null): string {
   const homes: Readonly<Record<UserRole, string>> = {
-    SYSTEM_ADMIN: 'settings',
+    SYSTEM_ADMIN: 'overview',
     OWNER: 'my-center',
     DIRECTOR: 'overview',
     TRAINING_DIRECTOR: 'overview',

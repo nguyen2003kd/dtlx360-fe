@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import AuthGuard from '@/auth/AuthGuard';
 import GuestGuard from '@/auth/GuestGuard';
 import MustChangePasswordGuard from '@/auth/MustChangePasswordGuard';
@@ -7,7 +7,12 @@ import { Loading } from '@/components/shared/Feedback';
 import ErrorPage from '@/pages/errors/ErrorPage';
 import { RouteSeo } from '@/components/shared/RouteSeo';
 import { appConfig } from '@/configs/base';
-import { adminPagePath, appRoutes, canPreviewAdmin } from '@/configs/app-routes';
+import {
+  WORKSPACE_PAGE_SLUGS,
+  adminPagePath,
+  appRoutes,
+  canPreviewAdmin,
+} from '@/configs/app-routes';
 
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const ChangePasswordPage = lazy(() => import('@/pages/auth/ChangePasswordPage'));
@@ -21,9 +26,21 @@ const ComponentShowcase = import.meta.env.DEV
   : null;
 const PracticePage = lazy(() => import('@/components/features/practice/PracticePage'));
 
-function LegacyAdminRedirect() {
+function LegacyWorkspaceRedirect({ demoMode = false }: { demoMode?: boolean }) {
   const { page } = useParams();
-  return <Navigate to={adminPagePath(page)} replace />;
+  const { search } = useLocation();
+  return <Navigate to={adminPagePath(page, demoMode) + search} replace />;
+}
+
+function LegacyRolePreviewRedirect() {
+  const { role, page } = useParams();
+  const suffix = [role, page].filter(Boolean).join('/');
+  return (
+    <Navigate
+      to={suffix ? `${appRoutes.rolePreview}/${suffix}` : appRoutes.rolePreview}
+      replace
+    />
+  );
 }
 
 export function AppRoutes() {
@@ -32,14 +49,34 @@ export function AppRoutes() {
       <RouteSeo />
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/login" element={<Navigate to={appRoutes.login} replace />} />
-          <Route path="/preview" element={<LegacyAdminRedirect />} />
-          <Route path="/preview/:page" element={<LegacyAdminRedirect />} />
+          {/* Legacy /admin/* and /preview/* compatibility redirects */}
+          <Route path="/admin/login" element={<Navigate to={appRoutes.login} replace />} />
+          <Route
+            path="/admin/change-password"
+            element={<Navigate to={appRoutes.changePassword} replace />}
+          />
+          <Route path="/admin/demo/:page?" element={<LegacyWorkspaceRedirect demoMode />} />
+          <Route
+            path="/admin/role-preview/:role?/:page?"
+            element={<LegacyRolePreviewRedirect />}
+          />
+          <Route
+            path="/admin/component-showcase"
+            element={<Navigate to={appRoutes.componentShowcase} replace />}
+          />
+          <Route path="/admin" element={<LegacyWorkspaceRedirect />} />
+          <Route path="/admin/:page" element={<LegacyWorkspaceRedirect />} />
+          <Route path="/preview" element={<LegacyWorkspaceRedirect />} />
+          <Route path="/preview/:page" element={<LegacyWorkspaceRedirect />} />
+
+          {/* Unified Login Portal (all 12 roles) */}
           <Route element={<GuestGuard />}>
             <Route path={appRoutes.login} element={<LoginPage />} />
           </Route>
+
+          {/* Sandbox Demo & DEV Role Preview */}
           <Route
-            path="/admin/demo/:page?"
+            path="/demo/:page?"
             element={
               canPreviewAdmin(!!appConfig.apiBaseUrl, appConfig.adminDemo) ? (
                 <TrainingAdmin demoMode />
@@ -49,20 +86,25 @@ export function AppRoutes() {
             }
           />
           <Route
-            path="/admin/role-preview/:role?/:page?"
+            path="/role-preview/:role?/:page?"
             element={RolePreviewCenter ? <RolePreviewCenter /> : <ErrorPage code={404} />}
           />
           <Route
             path={appRoutes.componentShowcase}
             element={ComponentShowcase ? <ComponentShowcase /> : <ErrorPage code={404} />}
           />
+
+          {/* Authenticated Role Workspaces (root-level paths without /admin/) */}
           <Route element={<AuthGuard />}>
             <Route path={appRoutes.changePassword} element={<ChangePasswordPage />} />
             <Route element={<MustChangePasswordGuard />}>
-              <Route path="/admin" element={<TrainingAdmin />} />
-              <Route path="/admin/:page" element={<TrainingAdmin />} />
+              {[...WORKSPACE_PAGE_SLUGS].map((slug) => (
+                <Route key={slug} path={`/${slug}`} element={<TrainingAdmin pageSlug={slug} />} />
+              ))}
             </Route>
           </Route>
+
+          {/* Public Driving Theory Practice Portal */}
           <Route path="/" element={<PracticePage />} />
           <Route path="/practice" element={<Navigate to="/" replace />} />
           <Route path="/403" element={<ErrorPage code={403} />} />

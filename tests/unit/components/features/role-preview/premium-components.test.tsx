@@ -121,8 +121,8 @@ describe('premium component contract', () => {
     expect(html).not.toContain('Chưa có bản ghi');
   });
   it('reserves DEV showcase from business route and post-login redirect helpers', () => {
-    expect(adminPagePath('component-showcase')).toBe('/admin');
-    expect(adminReturnPath('/admin/component-showcase')).toBe('/admin');
-    expect(adminReturnPath('/admin/component-showcase?test=1')).toBe('/admin');
+    expect(adminPagePath('component-showcase')).toBe('/overview');
+    expect(adminReturnPath('/component-showcase')).toBe('/overview');
+    expect(adminReturnPath('/component-showcase?test=1')).toBe('/overview');
   });
 });

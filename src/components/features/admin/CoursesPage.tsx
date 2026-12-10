@@ -219,8 +219,8 @@ function CourseFormDialog({
       title={isNew ? 'Thêm khoá học' : `Sửa khoá ${editing?.code ?? ''}`}
       description={
         isNew
-          ? 'Định mức chương trình được snapshot vào khoá lúc tạo theo hạng — cần cấu hình training.programs trước.'
-          : 'program_snapshot đã đóng băng — đổi hạng không ghi đè định mức cũ.'
+          ? 'Định mức giờ học và quãng đường sẽ được áp dụng cố định vào khoá theo hạng xe tại thời điểm tạo.'
+          : 'Định mức đào tạo của khoá đã được cố định — việc đổi thông tin không ghi đè định mức ban đầu.'
       }
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
@@ -238,7 +238,7 @@ function CourseFormDialog({
             hint={
               classes.length
                 ? 'Mã hạng lấy từ cấu hình chương trình đào tạo (B số sàn / B số tự động / C1… tuỳ cấu hình trung tâm).'
-                : 'Chưa có hạng nào trong training.programs — nhập mã thủ công.'
+                : 'Chưa có hạng đào tạo trong mục Cài đặt — nhập mã hạng thủ công.'
             }
           >
             {classes.length ? (
@@ -362,8 +362,7 @@ function PlanTab({ course }: { course: Course }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Kế hoạch lưu trong <code>training_plan</code>; sinh nháp đọc{' '}
-          <code>program_snapshot</code> — không ghi cho đến khi bạn bấm Lưu.
+          Tạo kế hoạch giảng dạy dự kiến dựa trên định mức của khóa học — chỉ ghi nhận chính thức khi bạn bấm Lưu.
         </p>
         <Can permission="course:manage">
           <Button
@@ -383,7 +382,7 @@ function PlanTab({ course }: { course: Course }) {
       {generateError && (
         <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
           {generateError.code === 'CONFIGURATION_REQUIRED'
-            ? 'Thiếu cấu hình bắt buộc trong training.programs (theory_hours). Bổ sung trong Cài đặt → Định mức chương trình rồi sinh lại.'
+            ? 'Thiếu cấu hình số giờ lý thuyết bắt buộc. Vui lòng bổ sung tại Cài đặt → Định mức chương trình rồi tạo lại.'
             : generateError.message}
         </p>
       )}
@@ -391,12 +390,12 @@ function PlanTab({ course }: { course: Course }) {
       {draftData && (
         <div className="rounded-md border border-amber-200 bg-amber-50/50 p-3 text-sm">
           <p className="font-medium">
-            Nháp vừa sinh{draftData.partial ? ' — THIẾU DỮ LIỆU (PARTIAL)' : ''}
+            Bản nháp vừa tạo{draftData.partial ? ' — THIẾU DỮ LIỆU ĐỊNH MỨC' : ''}
           </p>
           {!!draftData.missing?.length && (
             <p className="mt-1 text-amber-800">
-              Snapshot thiếu: {draftData.missing.join(', ')} — bổ sung trong Cài đặt → Định mức
-              chương trình (không áp dụng cho khoá đã tạo).
+              Định mức còn thiếu: {draftData.missing.join(', ')} — bổ sung trong Cài đặt → Định mức
+              chương trình (áp dụng cho các khoá tạo mới về sau).
             </p>
           )}
           <p className="mt-1">
@@ -835,7 +834,7 @@ export function QuotaTab({ course }: { course: Course }) {
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
             title="Chốt phân bổ lưu lượng?"
-            description="Kết quả được tính lại trong một transaction kèm preview_hash — nếu điểm nguồn đã thay đổi so với preview thì chốt bị từ chối (409). Không thể hoàn tác."
+            description="Hệ thống kiểm tra lại toàn bộ điểm năng lực tại thời điểm chốt — nếu nguồn lực xe/giáo viên đã thay đổi so với bản xem trước thì cần tính lại. Sau khi chốt sẽ không thể hoàn tác."
             pending={confirm.isPending}
             onConfirm={async () => {
               try {
@@ -884,7 +883,7 @@ function Report1Tab({ course }: { course: Course }) {
       setAction(null);
       toast.success(
         kind === 'submit'
-          ? 'Đã nộp Báo cáo 1 (enrollment đủ điều kiện chuyển bước 2)'
+          ? 'Đã nộp Báo cáo 1 (hồ sơ đủ điều kiện chuyển sang bước 2)'
           : kind === 'approve'
             ? 'Đã duyệt nội bộ Báo cáo 1'
             : 'Đã ghi nhận gửi Sở',
@@ -1259,7 +1258,7 @@ function Report1Tab({ course }: { course: Course }) {
         }
         description={
           action === 'submit'
-            ? 'Đánh dấu SUBMITTED và chuyển các enrollment đủ điều kiện sang bước 2.'
+            ? 'Xác nhận nộp Báo cáo 1 và chuyển các học viên đủ điều kiện sang bước 2.'
             : action === 'approve'
               ? 'Phê duyệt nội bộ — chưa gửi Sở.'
               : 'Chỉ ghi nhận thủ công — hệ thống không gửi dữ liệu đến Sở.'
@@ -1548,16 +1547,16 @@ function ImportsTab({ course }: { course: Course }) {
         key). Mapping cột theo template nội bộ — file mẫu chính thức (LMS/BA GPS/C08) vẫn PENDING.
       </p>
       <ImportCard
-        title="Import lý thuyết trực tuyến"
-        description="Cột: student_code (mã HV hoặc CCCD), course_code, content, total_hours, result, recorded_at, session_date (tuỳ chọn — có = file từng phiên, vắng = tổng tích luỹ)."
+        title="Nhập lý thuyết trực tuyến"
+        description="Tên cột Excel: student_code (mã học viên hoặc CCCD), course_code, content, total_hours, result, recorded_at, session_date (tuỳ chọn)."
         preview={theoryPreview}
         confirm={theoryConfirm}
         courseId={cid}
         templateKind="theory"
       />
       <ImportCard
-        title="Import DAT (BA GPS)"
-        description="Cột: student_code/CCCD, plate_number, course_code, date, km, hours, night_hours, auto_hours, start_time. Chuẩn hoá biển số/CCCD; đối chiếu enrollment trong scope."
+        title="Nhập hành trình DAT (BA GPS)"
+        description="Tên cột Excel: student_code/CCCD, plate_number, course_code, date, km, hours, night_hours, auto_hours, start_time. Tự động chuẩn hoá biển số/CCCD và đối chiếu danh sách ghi danh."
         preview={datPreview}
         confirm={datConfirm}
         courseId={cid}
@@ -1893,7 +1892,7 @@ export default function CoursesPage({ mode = 'courses' }: { mode?: 'courses' | '
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá khoá ${deleting?.code ?? ''}?`}
-        description="Xoá mềm — bị chặn khi khoá còn enrollment, đã chốt lưu lượng hoặc đã nộp Báo cáo 1."
+        description="Không thể xoá khi khoá học đã có học viên ghi danh, đã chốt lưu lượng hoặc đã nộp Báo cáo 1."
         pending={del.isPending}
         onConfirm={async () => {
           if (!deleting?.id) return;

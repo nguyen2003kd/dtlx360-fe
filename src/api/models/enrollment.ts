@@ -20,6 +20,8 @@ export interface Enrollment {
   id?: string;
   student_id?: string;
   course_id?: string;
+  course_code?: string;
+  course_name?: string;
   /** @nullable */
   investor_id?: string | null;
   /** @nullable */

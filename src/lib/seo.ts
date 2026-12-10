@@ -1,3 +1,5 @@
+import { isWorkspacePageSlug } from '../configs/app-routes';
+
 export const SITE_NAME = 'DTLX360';
 export const HOME_TITLE = 'Ôn thi GPLX 600 câu hỏi, thi thử sát hạch | DTLX360';
 export const HOME_DESCRIPTION =
@@ -37,8 +39,15 @@ export function robotsDirective(pathname: string, indexable: boolean) {
 }
 export function pageTitle(pathname: string) {
   if (pathname === '/' || pathname === '/practice') return HOME_TITLE;
-  if (pathname === '/login' || pathname === '/admin/login') return 'Đăng nhập quản trị | DTLX360';
-  if (/^\/(admin|preview)(\/|$)/.test(pathname)) return 'Quản lý đào tạo lái xe | DTLX360';
+  if (pathname === '/login' || pathname === '/admin/login') return 'Đăng nhập hệ thống | DTLX360';
+  const rootSlug = pathname.replace(/^\//, '').split('/')[0] ?? '';
+  if (
+    pathname === '/change-password' ||
+    isWorkspacePageSlug(rootSlug) ||
+    /^\/(demo|role-preview|component-showcase|admin|preview)(\/|$)/.test(pathname)
+  ) {
+    return 'Quản lý đào tạo lái xe | DTLX360';
+  }
   return 'Không tìm thấy trang | DTLX360';
 }
 export function robotsTxt(origin: string | null, indexable: boolean) {

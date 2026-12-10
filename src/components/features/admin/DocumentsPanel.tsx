@@ -8,6 +8,7 @@ import { fmtDateTime } from './format';
 import {
   ALLOWED_DOC_EXT,
   DOC_TYPE_RE,
+  MAX_DOC_SIZE,
   prepareDocumentFile,
   validateUploadFile,
 } from './upload';
@@ -63,7 +64,7 @@ export function DocumentsPanel({
     }
     const t = (fixedDocType ?? docType).trim();
     if (!DOC_TYPE_RE.test(t)) {
-      setErr('doc_type chỉ gồm chữ, số, gạch dưới/gạch ngang (tối đa 50 ký tự).');
+      setErr('Mã loại giấy tờ chỉ gồm chữ không dấu, số, gạch dưới hoặc gạch ngang (tối đa 50 ký tự).');
       return;
     }
     const fileErr = validateUploadFile(file.name, file.size);
@@ -71,14 +72,14 @@ export function DocumentsPanel({
       setErr(fileErr);
       return;
     }
-    // Ảnh thu nhỏ trước khi lưu (HDSD §3 — tệp tài liệu ≤1,5 MB).
+    // Kiểm tra và chuẩn bị tệp trước khi lưu (tối đa 100 MB).
     const prepared = await prepareDocumentFile(file);
     if (!prepared) {
-      setErr('Không đọc được ảnh — vui lòng chọn lại.');
+      setErr('Không đọc được tệp — vui lòng chọn lại.');
       return;
     }
-    if (prepared.size > 1536 * 1024) {
-      setErr('Ảnh không nén được về dưới 1,5 MB — chụp lại ảnh nhỏ hơn.');
+    if (prepared.size > MAX_DOC_SIZE) {
+      setErr('Tệp vượt quá giới hạn 100 MB.');
       return;
     }
     setErr('');
@@ -98,11 +99,11 @@ export function DocumentsPanel({
             submit();
           }}
         >
-          <p className="mb-2 text-sm font-medium">Tải giấy tờ lên MinIO</p>
+          <p className="mb-2 text-sm font-medium">Tải giấy tờ đính kèm</p>
           <div className="flex flex-wrap items-end gap-3">
             {!fixedDocType && (
               <div className="w-44">
-                <label className="mb-1 block text-xs text-muted-foreground">doc_type</label>
+                <label className="mb-1 block text-xs text-muted-foreground">Loại giấy tờ</label>
                 <Input
                   value={docType}
                   onChange={(e) => setDocType(e.target.value)}
@@ -123,8 +124,8 @@ export function DocumentsPanel({
             <div className="min-w-52 flex-1">
               <label className="mb-1 block text-xs text-muted-foreground">
                 {cameraCapture
-                  ? 'Ảnh giấy tờ (chụp hoặc chọn — tự thu nhỏ ≤1,5 MB)'
-                  : 'File (≤1,5 MB — ảnh tự thu nhỏ: pdf/ảnh/word/excel/csv)'}
+                  ? 'Ảnh giấy tờ (chụp hoặc chọn — tối đa 100 MB)'
+                  : 'Tệp đính kèm (tối đa 100 MB: pdf/ảnh/word/excel/csv)'}
               </label>
               <Input
                 ref={fileRef}

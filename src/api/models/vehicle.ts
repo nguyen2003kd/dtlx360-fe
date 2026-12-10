@@ -60,6 +60,8 @@ map[hạng mục]bool · `dossier_complete` cờ suy ra
   compliance?: VehicleCompliance;
   /** @nullable */
   note?: string | null;
+  investor_code?: string;
+  investor_name?: string;
   created_at?: string;
   updated_at?: string;
 }

@@ -24,6 +24,9 @@ const OPEN_AUTH_RE = /\/api\/v1\/auth\/(login|refresh)/;
 const NO_RETRY_RE = /\/api\/v1\/auth\/(login|refresh|change-password)/;
 
 apiClient.interceptors.request.use(async (config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    config.timeout = Math.max(config.timeout ?? 0, 180_000);
+  }
   if (OPEN_AUTH_RE.test(config.url ?? '')) return config;
   let session = getStoredSession();
   if (session && accessTokenExpiring(session)) {

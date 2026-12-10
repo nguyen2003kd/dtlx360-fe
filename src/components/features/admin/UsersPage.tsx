@@ -11,7 +11,7 @@ import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { ServerTable, type ServerColumn } from '@/components/shared/ServerTable';
 import { Can } from '@/auth/PermissionGuard';
-import { KNOWN_PERMISSIONS, ROLE_LABELS } from '@/auth/permissions';
+import { KNOWN_PERMISSIONS, PERMISSION_LABELS, ROLE_LABELS } from '@/auth/permissions';
 import { useServerList } from '@/hooks/use-server-list';
 import { applyServerValidation } from '@/lib/api-validation';
 import { toApiError } from '@/lib/api-error';
@@ -54,14 +54,16 @@ const PERM_GROUPS: [string, string][] = [
   ['student', 'Học viên'],
   ['enrollment', 'Ghi danh'],
   ['schedule', 'Lịch đào tạo'],
+  ['yard', 'Tập sân sát hạch'],
   ['exam', 'Sát hạch'],
+  ['submission', 'Phiếu nộp hồ sơ'],
   ['finance', 'Tài chính'],
   ['document', 'Tài liệu'],
   ['report', 'Báo cáo'],
   ['alert', 'Cảnh báo'],
   ['quality', 'Chất lượng'],
-  ['dashboard', 'Dashboard'],
-  ['data', 'Import/Export'],
+  ['dashboard', 'Bảng tổng quan'],
+  ['data', 'Nhập / xuất dữ liệu'],
   // A03 §9 (HDSD hình 5 tr.11): quyền mở rộng riêng của OWNER —
   // quản lý độc lập, chỉ có hiệu lực trên tài khoản role OWNER.
   ['owner', 'Chủ sở hữu — quyền mở rộng'],
@@ -140,10 +142,10 @@ function LinkedEntityField({
   if (active.isError) {
     return (
       <Field
-        label={label + ' (UUID)'}
+        label={label}
         required
         error={error}
-        hint="Không đọc được danh sách — nhập UUID trực tiếp."
+        hint="Không tải được danh sách chọn — nhập trực tiếp mã định danh hồ sơ."
       >
         <Input
           value={value ?? ''}
@@ -174,6 +176,8 @@ function LinkedEntityField({
 function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose: () => void }) {
   const isNew = user === 'new';
   const editing = isNew ? null : user;
+  const me = useAuthStore((s) => s.user);
+  const isSelf = !!editing?.id && editing.id === me?.id;
   const create = useCreateUser();
   const update = useUpdateUser();
   const pending = create.isPending || update.isPending;
@@ -240,9 +244,15 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
       const data: UserUpdateRequest = {
         full_name: values.full_name,
         phone: values.phone || null,
-        role: values.role,
-        linked_entity_id: scope ? values.linked_entity_id : null,
-        extra_permissions: values.extra_permissions,
+        // [A03 §10] Self-edit: bỏ role/extra_permissions khỏi payload —
+        // BE từ chối 403 khi tự thay đổi quyền của chính mình.
+        ...(isSelf
+          ? {}
+          : {
+              role: values.role,
+              linked_entity_id: scope ? values.linked_entity_id : null,
+              extra_permissions: values.extra_permissions,
+            }),
         is_active: values.is_active,
       };
       update.mutate(
@@ -299,6 +309,7 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
           <Field label="Vai trò" required error={errors.role?.message}>
             <Select
               value={role}
+              disabled={isSelf}
               onChange={(e) => {
                 setValue('role', e.target.value as UserRole);
                 if (!SCOPED_ROLE[e.target.value as UserRole]) setValue('linked_entity_id', null);
@@ -306,7 +317,7 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
             >
               {ROLE_VALUES.map((r) => (
                 <option key={r} value={r}>
-                  {ROLE_LABELS[r]} ({r})
+                  {ROLE_LABELS[r]}
                 </option>
               ))}
             </Select>
@@ -321,10 +332,12 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
           )}
         </div>
 
-        <fieldset className="rounded-md border p-3">
-          <legend className="px-1 text-sm font-medium">Quyền mở rộng (extra_permissions)</legend>
+        <fieldset className="rounded-md border p-3" disabled={isSelf}>
+          <legend className="px-1 text-sm font-medium">Quyền mở rộng</legend>
           <p className="mb-2 text-xs text-muted-foreground">
-            Chỉ thêm quyền ngoài baseline của vai trò — không thu hẹp quyền sẵn có.
+            {isSelf
+              ? 'Không thể tự thay đổi vai trò/quyền của chính mình — cần tài khoản quản trị khác.'
+              : 'Chỉ bổ sung thêm quyền ngoài quyền mặc định của vai trò — không thu hẹp quyền sẵn có.'}
           </p>
           <div className="grid max-h-56 gap-x-4 overflow-y-auto sm:grid-cols-2">
             {PERM_GROUPS.map(([prefix, label]) => {
@@ -335,21 +348,23 @@ function UserFormDialog({ user, onClose }: { user: User | null | 'new'; onClose:
               const codes = [...KNOWN_PERMISSIONS].filter((c) => c.startsWith(prefix + ':'));
               if (!codes.length) return null;
               return (
-                <div key={prefix} className="mb-2">
-                  <p className="mb-1 text-xs font-semibold text-muted-foreground">{label}</p>
-                  {codes.map((code) => (
-                    <Checkbox
-                      key={code}
-                      label={code}
-                      checked={extra.includes(code)}
-                      onChange={(e) =>
-                        setValue(
-                          'extra_permissions',
-                          e.target.checked ? [...extra, code] : extra.filter((c) => c !== code),
-                        )
-                      }
-                    />
-                  ))}
+                <div key={prefix} className="mb-3">
+                  <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{label}</p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                    {codes.map((code) => (
+                      <Checkbox
+                        key={code}
+                        label={PERMISSION_LABELS[code] ?? code}
+                        checked={extra.includes(code)}
+                        onChange={(e) =>
+                          setValue(
+                            'extra_permissions',
+                            e.target.checked ? [...extra, code] : extra.filter((c) => c !== code),
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
                 </div>
               );
             })}
@@ -419,7 +434,7 @@ function ResetPasswordDialog({ user, onClose }: { user: User; onClose: () => voi
       onOpenChange={(open) => !open && onClose()}
       pending={reset.isPending}
       title={`Đặt lại mật khẩu — ${user.username ?? ''}`}
-      description="Mật khẩu tạm sẽ thay thế mật khẩu hiện tại; phiên đăng nhập (refresh token) của tài khoản bị thu hồi và người dùng bắt buộc đổi mật khẩu mới ở lần đăng nhập kế tiếp."
+      description="Mật khẩu tạm sẽ thay thế mật khẩu hiện tại; phiên đăng nhập hiện tại của tài khoản bị thu hồi và người dùng bắt buộc đổi mật khẩu mới ở lần đăng nhập kế tiếp."
     >
       <div className="space-y-4">
         <Field
@@ -678,7 +693,7 @@ export default function UsersPage() {
         open={!!viewing}
         onOpenChange={(open) => !open && setViewing(null)}
         title={`Tài khoản ${viewing?.username ?? ''}`}
-        description="Thông tin tài khoản hiện tại từ Backend."
+        description="Thông tin chi tiết tài khoản người dùng."
       >
         {viewing && userDetail.isPending && <p role="status" className="text-sm">Đang tải tài khoản...</p>}
         {viewing && userDetail.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(userDetail.error)}</p>}
@@ -688,12 +703,12 @@ export default function UsersPage() {
             <DetailRow label="Họ tên">{detailUser.full_name || '—'}</DetailRow>
             <DetailRow label="Điện thoại">{detailUser.phone || '—'}</DetailRow>
             <DetailRow label="Vai trò">
-              {detailUser.role ? `${ROLE_LABELS[detailUser.role]} (${detailUser.role})` : '—'}
+              {detailUser.role ? ROLE_LABELS[detailUser.role] : '—'}
             </DetailRow>
             <DetailRow label="Hồ sơ liên kết">{detailUser.linked_entity_id || '—'}</DetailRow>
             <DetailRow label="Quyền mở rộng">
               {detailUser.extra_permissions?.length
-                ? detailUser.extra_permissions.join(', ')
+                ? detailUser.extra_permissions.map((c) => PERMISSION_LABELS[c] ?? c).join(', ')
                 : 'Không có'}
             </DetailRow>
             <DetailRow label="Trạng thái">
@@ -719,7 +734,7 @@ export default function UsersPage() {
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Xoá tài khoản ${deleting?.username ?? ''}?`}
-        description="Xoá mềm — bản ghi giữ lại trong audit trail; username có thể tái sử dụng. Thao tác với SYSTEM_ADMIN cuối cùng sẽ bị từ chối (Last Admin Guard)."
+        description="Hồ sơ tài khoản được lưu vết trong nhật ký kiểm toán và tên đăng nhập có thể cấp lại. Hệ thống tự động chặn thao tác xoá tài khoản Quản trị hệ thống hoạt động cuối cùng."
         pending={del.isPending}
         onConfirm={() => {
           if (!deleting?.id || del.isPending) return;

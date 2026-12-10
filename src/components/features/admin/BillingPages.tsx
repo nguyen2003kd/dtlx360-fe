@@ -67,7 +67,7 @@ import { DetailRow, StatusBadge } from './common';
 import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS } from './format';
 import { escapeHtml, printPages } from '@/lib/print';
 import { downloadCsv } from './download';
-import { prepareDocumentFile } from './upload';
+import { MAX_DOC_SIZE, prepareDocumentFile, validateUploadFile } from './upload';
 import {
   canConfirmSubmission,
   submissionRequestKey,
@@ -267,9 +267,11 @@ interface SubmissionForm {
 export function SubmissionCreateDialog({
   onClose,
   scopedCourses,
+  investorLabel,
 }: {
   onClose: () => void;
   scopedCourses?: { id: string; label: string }[];
+  investorLabel?: string;
 }) {
   const user = useAuthStore((s) => s.user);
   const isInvestor = user?.role === 'INVESTOR';
@@ -291,13 +293,14 @@ export function SubmissionCreateDialog({
   );
   const courses = useListCourses(
     { per_page: 100 },
-    { query: { enabled: allowed && !isInvestor && permissions.has('course:read') } },
+    { query: { enabled: allowed && permissions.has('course:read') && !(scopedCourses && scopedCourses.length > 0) } },
   );
-  const courseOptions = isInvestor
-    ? (scopedCourses ?? [])
-    : (courses.data?.data ?? []).flatMap((c) =>
-        c.id ? [{ id: c.id, label: `${c.code ?? c.id} · ${c.license_class ?? ''}` }] : [],
-      );
+  const courseOptions =
+    scopedCourses && scopedCourses.length > 0
+      ? scopedCourses
+      : (courses.data?.data ?? []).flatMap((c) =>
+          c.id ? [{ id: c.id, label: `${c.code ?? c.id}${c.license_class ? ` · ${c.license_class}` : ''}` }] : [],
+        );
   const fees = useFeeCatalog();
   const eligible = useListEligibleEnrollments(
     { investor_id: form.investor_id, course_id: form.course_id },
@@ -380,7 +383,7 @@ export function SubmissionCreateDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Nhà đầu tư" required>
             {fixedInvestor ? (
-              <Input value={fixedInvestor} disabled />
+              <Input value={investorLabel || user?.full_name || fixedInvestor} disabled />
             ) : (
               <Select
                 value={form.investor_id}
@@ -541,7 +544,7 @@ export function SubmissionCreateDialog({
           ))}
           {!fees.length && form.fee_items.length > 0 && (
             <p className="text-xs text-amber-700">
-              Biểu phí fees.schedule chưa cấu hình — khoản thu sẽ bị chặn (CONFIGURATION_REQUIRED).
+              Biểu phí trung tâm chưa được cấu hình — vui lòng thiết lập tại mục Cài đặt trước khi lập phiếu thu.
             </p>
           )}
         </div>
@@ -690,7 +693,7 @@ export function SubmissionDetailDialog({
           </div>
           {(d.fee_items ?? []).length > 0 && (
             <div>
-              <p className="mb-1 font-medium">Khoản thu (snapshot biểu phí)</p>
+              <p className="mb-1 font-medium">Chi tiết khoản thu theo biểu phí</p>
               <div className="ops-mini-table">
                 <table>
                 <thead>
@@ -851,8 +854,12 @@ export function SubmissionsPage() {
     sort: 'created_at',
     order: 'desc',
   });
+  const perms = useAuthStore((s) => s.permissions);
   const query = useListSubmissions(list.params);
-  const investors = useListInvestors({ per_page: 100 });
+  const investors = useListInvestors(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'investor:read') } },
+  );
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<SubmissionView | null>(null);
   const [paying, setPaying] = useState<SubmissionView | null>(null);
@@ -1130,8 +1137,15 @@ export function InvoiceCreateDialog({
     tax_amount: '',
     description: '',
   });
-  const vehicles = useListVehicles({ per_page: 100 });
-  const investors = useListInvestors({ per_page: 100 });
+  const perms = useAuthStore((s) => s.permissions);
+  const vehicles = useListVehicles(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'vehicle:read') } },
+  );
+  const investors = useListInvestors(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'investor:read') } },
+  );
   const create = useCreateInvoice();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -1394,10 +1408,14 @@ function InvoiceDetailDialog({
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f || !invoice.id) return;
-                  // Ảnh thu nhỏ trước khi lưu (HDSD §3 — ≤1,5 MB).
+                  const vErr = validateUploadFile(f.name, f.size);
+                  if (vErr) {
+                    toast.error(vErr);
+                    return;
+                  }
                   const prepared = await prepareDocumentFile(f);
-                  if (!prepared || prepared.size > 1536 * 1024) {
-                    toast.error('Ảnh không nén được về dưới 1,5 MB.');
+                  if (!prepared || prepared.size > MAX_DOC_SIZE) {
+                    toast.error('Không đọc được tệp hoặc dung lượng vượt quá 100 MB.');
                     return;
                   }
                   try {
@@ -1490,8 +1508,12 @@ export function InvoicesPage() {
     sort: 'created_at',
     order: 'desc',
   });
+  const perms = useAuthStore((s) => s.permissions);
   const query = useListInvoices(list.params);
-  const vehicles = useListVehicles({ per_page: 100 });
+  const vehicles = useListVehicles(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'vehicle:read') } },
+  );
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<InvoiceView | null>(null);
   const [paying, setPaying] = useState<InvoiceView | null>(null);
@@ -1501,7 +1523,6 @@ export function InvoicesPage() {
   const approve = useApproveInvoice();
   const reject = useRejectInvoice();
   const pay = usePayInvoice();
-  const perms = useAuthStore((s) => s.permissions);
   const canWrite = hasPermission(perms, 'finance:write');
   const canApprove = hasPermission(perms, 'finance:approve');
   // A03 §8 — tầng OWNER chỉ owner:approve_large duyệt được
@@ -1744,7 +1765,7 @@ export function InvoicesPage() {
           if (
             !approving?.id ||
             approve.isPending ||
-            !canApprove ||
+            !canApproveTier(approving) ||
             approving.approval_status !== 'PENDING'
           )
             return;
@@ -1816,12 +1837,25 @@ export function YardCreateDialog({ onClose }: { onClose: () => void }) {
     enrollment_ids: new Set<string>(),
     note: '',
   });
-  const courses = useListCourses({ per_page: 100 });
-  const instructors = useListInstructors({ per_page: 100 });
-  const vehicles = useListVehicles({ per_page: 100 });
+  const perms = useAuthStore((s) => s.permissions);
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'course:read') } },
+  );
+  const instructors = useListInstructors(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'instructor:read') } },
+  );
+  const vehicles = useListVehicles(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'vehicle:read') } },
+  );
   // ORM-108 — [D] §16.1: tập sân gắn kỳ sát hạch (tuỳ chọn). Khi
   // chọn kỳ, chỉ hiện HV là thí sinh kỳ đó và HV của GV đã chọn.
-  const sessions = useListExamSessions({ per_page: 100 });
+  const sessions = useListExamSessions(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'exam:read') } },
+  );
   const officialSessions = (sessions.data?.data ?? []).filter(
     (s) => s.session_type === 'OFFICIAL_EXAM',
   );
@@ -2194,8 +2228,8 @@ export function YardDetailDialog({ booking, onClose }: { booking: YardBookingVie
           payingPart?.mode === 'collect'
             ? 'Tiền GV thu từ học viên — chưa phải thực thu của trung tâm.'
             : isTeacher
-              ? 'Khai báo đã nộp — kế toán xác nhận mới tính thực thu (PRACTICE_FEE chờ duyệt).'
-              : 'Ghi nhận trực tiếp — tính thực thu ngay (PRACTICE_FEE).'
+              ? 'Khai báo khoản tiền đã nộp về trung tâm — chờ Kế toán xác nhận thực thu.'
+              : 'Ghi nhận trực tiếp — tính vào thực thu của trung tâm ngay.'
         }
         onSubmit={async (v) => {
           if (!payingPart?.p.participant_id) return;
@@ -2224,8 +2258,15 @@ export function YardBookingsPage() {
   });
   const query = useListYardBookings(list.params);
   const summary = useYardFeeSummary();
-  const courses = useListCourses({ per_page: 100 });
-  const instructors = useListInstructors({ per_page: 100 });
+  const perms = useAuthStore((s2) => s2.permissions);
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'course:read') } },
+  );
+  const instructors = useListInstructors(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'instructor:read') } },
+  );
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<YardBookingView | null>(null);
   const s = summary.data?.data;

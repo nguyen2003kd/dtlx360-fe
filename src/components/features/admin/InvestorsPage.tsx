@@ -90,8 +90,9 @@ function InvestorFormDialog({
       if (!mapped) setError('root', { type: 'server', message: getErrorMessage(err) });
     };
     if (isNew) {
+      const trimmedCode = values.code.trim();
       const data: InvestorCreateRequest = {
-        code: values.code.trim(),
+        ...(trimmedCode ? { code: trimmedCode } : {}),
         full_name: values.full_name.trim(),
         ...(values.phone ? { phone: values.phone } : {}),
         ...(values.email ? { email: values.email } : {}),
@@ -103,9 +104,9 @@ function InvestorFormDialog({
       create.mutate(
         { data },
         {
-          onSuccess: () => {
+          onSuccess: (resp) => {
             void queryClient.invalidateQueries({ queryKey: ['/api/v1/investors'] });
-            toast.success(`Đã tạo nhà đầu tư ${values.code}`);
+            toast.success(`Đã tạo nhà đầu tư ${resp.data?.code || trimmedCode || values.full_name}`);
             onClose();
           },
           onError,
@@ -142,12 +143,20 @@ function InvestorFormDialog({
       onOpenChange={(open) => !open && onClose()}
       pending={pending}
       title={isNew ? 'Thêm nhà đầu tư' : `Sửa nhà đầu tư ${editing?.code ?? ''}`}
-      description="carryover_quota chỉ đọc — thay đổi qua luồng phân bổ lưu lượng."
+      description="Phần lẻ lưu lượng chuyển khóa sau được tính tự động qua phân hệ Phân bổ lưu lượng."
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mã nhà đầu tư" required={isNew} error={errors.code?.message}>
-            <Input disabled={!isNew} placeholder="NDT-001" {...register('code')} />
+          <Field
+            label="Mã nhà đầu tư"
+            hint={isNew ? 'Bỏ trống để hệ thống tự động sinh mã NDT-001, NDT-002...' : undefined}
+            error={errors.code?.message}
+          >
+            <Input
+              disabled={!isNew}
+              placeholder={isNew ? 'Bỏ trống để tự sinh (VD: NDT-001)' : 'NDT-001'}
+              {...register('code')}
+            />
           </Field>
           <Field label="Họ tên" required error={errors.full_name?.message}>
             <Input {...register('full_name')} />
@@ -176,7 +185,7 @@ function InvestorFormDialog({
             <p className="text-sm">
               <span className="text-muted-foreground">Phần lẻ chuyển khoá sau: </span>
               <strong>{editing?.carryover_quota ?? 0}</strong>
-              <span className="ml-2 text-xs text-muted-foreground">(read-only)</span>
+              <span className="ml-2 text-xs text-muted-foreground">(chỉ xem)</span>
             </p>
             <label className="flex items-center gap-2 text-sm font-medium">
               <input type="checkbox" {...register('is_active')} />
@@ -336,7 +345,7 @@ function InvestorOverviewPanel({ investorId }: { investorId: string }) {
     ['GV đang hoạt động', o.instructors_active ?? 0],
     [
       'GV thực hành hợp lệ',
-      <span key="pi" title="Metric [D] — chưa wire vào công thức phân bổ (chờ G1)">
+      <span key="pi" title="Số giáo viên thực hành còn hạn chứng chỉ của nhóm">
         {o.practice_instructors_valid ?? 0}
       </span>,
     ],
@@ -350,8 +359,7 @@ function InvestorOverviewPanel({ investorId }: { investorId: string }) {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        Tổng hợp nguồn lực trong Data Scope — “GV thực hành hợp lệ” là metric mới theo tài liệu
-        hướng dẫn, chưa thay đổi công thức phân bổ chính thức.
+        Tổng hợp nguồn lực thuộc phạm vi quản lý của nhóm nhà đầu tư.
       </p>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map(([label, value]) => (
@@ -431,7 +439,7 @@ function InvestorDetail({ investor: selected }: { investor: Investor }) {
           {canVehicles ? (
             <NestedVehicles investorId={investor.id} />
           ) : (
-            <EmptyState title="Bạn không có quyền vehicle:read để xem xe liên quan" />
+            <EmptyState title="Tài khoản chưa được cấp quyền xem danh sách xe liên quan" />
           )}
         </div>
       )}
@@ -440,7 +448,7 @@ function InvestorDetail({ investor: selected }: { investor: Investor }) {
           {canInstructors ? (
             <NestedInstructors investorId={investor.id} />
           ) : (
-            <EmptyState title="Bạn không có quyền instructor:read để xem giáo viên" />
+            <EmptyState title="Tài khoản chưa được cấp quyền xem danh sách giáo viên" />
           )}
         </div>
       )}

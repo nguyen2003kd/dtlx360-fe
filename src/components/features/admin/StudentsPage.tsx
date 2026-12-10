@@ -5,6 +5,7 @@ import {
   BarChart3,
   Camera,
   Eye,
+  FileText,
   Pencil,
   Plus,
   Printer,
@@ -221,6 +222,7 @@ export function StudentFormDialog({
       onOpenChange={(open) => !open && onClose()}
       pending={pending}
       title={isNew ? 'Tạo hồ sơ học viên riêng' : `Sửa hồ sơ ${editing?.code ?? ''}`}
+      className={!isNew ? 'max-w-4xl' : undefined}
     >
       <form onSubmit={onSubmit} className="ops-dialog-form space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -233,7 +235,7 @@ export function StudentFormDialog({
           <Field
             label="Số CCCD"
             error={errors.cccd_number?.message}
-            hint="Duy nhất trên hồ sơ gốc — trùng sẽ bị từ chối (409)."
+            hint="Số CCCD là duy nhất trên hệ thống — không cho phép tạo trùng."
           >
             <Input {...register('cccd_number')} />
           </Field>
@@ -247,6 +249,14 @@ export function StudentFormDialog({
             <Input {...register('address')} />
           </Field>
         </div>
+        {isNew && (
+          <p className="rounded-md border border-emerald-200 bg-emerald-50/50 p-2.5 text-xs text-muted-foreground">
+            Mẹo: Nút <b>Tạo hồ sơ riêng</b> chỉ lưu thông tin cá nhân cơ bản. Nếu muốn quét QR CCCD, chọn
+            khóa học, gán giáo viên và đánh dấu giấy tờ ngay trong một bước, hãy dùng nút{' '}
+            <b>Tiếp nhận &amp; ghi danh</b>. Sau khi ghi danh khóa học, bạn có thể tải lên Ảnh chân dung,
+            bản chụp CCCD và giấy khám sức khỏe.
+          </p>
+        )}
         {errors.root?.message && (
           <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">
             {errors.root.message}
@@ -254,14 +264,103 @@ export function StudentFormDialog({
         )}
         <div className="ops-dialog-actions">
           <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
-            Huỷ
+            Đóng
           </Button>
           <Button type="submit" loading={pending}>
-            {pending ? 'Đang lưu...' : isNew ? 'Tạo hồ sơ' : 'Lưu thay đổi'}
+            {pending ? 'Đang lưu...' : isNew ? 'Tạo hồ sơ' : 'Lưu thông tin cá nhân'}
           </Button>
         </div>
       </form>
+      {!isNew && editing?.id && (
+        <div className="ops-dialog-form mt-2 border-t pt-4">
+          <StudentInlineDossierSection studentId={editing.id} />
+        </div>
+      )}
     </FormDialog>
+  );
+}
+
+function StudentInlineDossierSection({ studentId }: { studentId: string }) {
+  const perms = useAuthStore((s) => s.permissions);
+  const canReadEnrollments = hasPermission(perms, 'enrollment:read');
+  const canReadCourses = hasPermission(perms, 'course:read');
+  const q = useListStudentEnrollments(
+    studentId,
+    { per_page: 50 },
+    { query: { enabled: canReadEnrollments } },
+  );
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: canReadCourses } },
+  );
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [editingMetaId, setEditingMetaId] = useState<string>('');
+
+  if (!canReadEnrollments) return null;
+  if (q.isPending) return <Loading label="Đang tải hồ sơ giấy tờ theo khóa học..." />;
+  const rows = q.data?.data ?? [];
+  if (!rows.length) {
+    return (
+      <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+        <p className="font-semibold text-foreground">Ảnh chân dung, tệp CCCD &amp; giấy tờ đính kèm</p>
+        <p className="mt-1">
+          Học viên này chưa được ghi danh vào khóa học nào. Hãy bấm menu <b>⋯ → Ghi danh vào khoá</b>{' '}
+          trên dòng học viên để gắn khóa học, sau đó tải lên Ảnh chân dung, CCCD, Giấy khám sức khỏe và
+          các biểu mẫu hồ sơ ngay tại đây.
+        </p>
+      </div>
+    );
+  }
+  const active = rows.find((r) => r.id === selectedId) ?? rows[0];
+  const courseName = (cid?: string) =>
+    (courses.data?.data ?? []).find((c) => c.id === cid)?.code ?? 'Khóa đang học';
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-sm font-semibold text-foreground">
+            Ảnh chân dung, CCCD &amp; giấy tờ hồ sơ
+          </h3>
+          {rows.length === 1 && (
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+              {courseName(active.course_id)}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {rows.length > 1 && (
+            <Select
+              value={active.id ?? ''}
+              onChange={(e) => setSelectedId(e.target.value)}
+              aria-label="Chọn khóa ghi danh"
+              className="w-44"
+            >
+              {rows.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {courseName(r.course_id)}
+                </option>
+              ))}
+            </Select>
+          )}
+          {active.id && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditingMetaId(active.id ?? '')}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Giáo viên &amp; Ngày khám SK
+            </Button>
+          )}
+        </div>
+      </div>
+      <EnrollmentDocumentsPanel key={active.id} enrollment={active} />
+      {editingMetaId && (
+        <EnrollmentEditDialog id={editingMetaId} onClose={() => setEditingMetaId('')} />
+      )}
+    </div>
   );
 }
 
@@ -308,7 +407,10 @@ function IntakeDialog({ onClose, existing }: { onClose: () => void; existing?: S
   const createStudent = useCreateStudent();
   const createEnrollment = useCreateEnrollment();
   const markDoc = useMarkEnrollmentDocument();
-  const courses = useListCourses({ per_page: 100, status: 'OPEN' });
+  const courses = useListCourses(
+    { per_page: 100, status: 'OPEN' },
+    { query: { enabled: permissions.has('course:read') } },
+  );
   const investors = useListInvestors(
     { per_page: 100 },
     { query: { enabled: permissions.has('investor:read') } },
@@ -392,8 +494,8 @@ function IntakeDialog({ onClose, existing }: { onClose: () => void; existing?: S
 
   const onPickQRImage = async (file: File | undefined) => {
     if (!file || pending || savedIdRef.current || inFlight.current) return;
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      toast.error('Chọn ảnh JPEG/PNG không quá 10 MB.');
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 100 * 1024 * 1024) {
+      toast.error('Chọn ảnh JPEG/PNG không quá 100 MB.');
       return;
     }
     setCccdWarning('');
@@ -485,7 +587,7 @@ function IntakeDialog({ onClose, existing }: { onClose: () => void; existing?: S
       onOpenChange={(open) => !open && !pending && !inFlight.current && onClose()}
       pending={pending}
       title={savedId ? 'Ghi danh hồ sơ hiện có' : 'Tiếp nhận hồ sơ + ghi danh'}
-      description="Dán payload QR CCCD (đọc bằng thiết bị/app quét mã) hoặc nhập tay. Parse phía server — không OCR, không gửi dữ liệu ra ngoài; đọc QR thành công không phải xác thực định danh."
+      description="Quét hoặc dán dữ liệu mã QR trên thẻ CCCD (từ máy quét/ứng dụng) hoặc nhập thủ công. Hệ thống giải mã nội bộ an toàn, không gửi dữ liệu ra bên ngoài."
       className="max-w-4xl"
     >
       {/* [§11.1] Luồng hai bước theo tài liệu: hồ sơ gốc khai báo ở
@@ -536,7 +638,7 @@ function IntakeDialog({ onClose, existing }: { onClose: () => void; existing?: S
               </div>
             </Field>
             <p className="mt-1 text-xs text-muted-foreground">
-              Ảnh thẻ CCCD chứa mã QR (JPEG/PNG ≤ 10MB) — giải mã phía server, ảnh không được lưu
+              Ảnh thẻ CCCD chứa mã QR (JPEG/PNG ≤ 100 MB) — giải mã phía máy chủ, ảnh không được lưu
               lại.
             </p>
             {cccdWarning && (
@@ -839,7 +941,7 @@ function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge
-          label={view.ready_for_exam ? 'Đủ điều kiện (view)' : 'Chưa đủ điều kiện'}
+          label={view.ready_for_exam ? 'Đủ định mức đào tạo' : 'Chưa đủ điều kiện'}
           tone={view.ready_for_exam ? 'good' : 'warn'}
         />
         {!!view.config_missing?.length && (
@@ -850,8 +952,8 @@ function ProgressPanel({ enrollment }: { enrollment: Enrollment }) {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Đối chiếu với định mức đóng băng trong program_snapshot của khoá — “đủ điều kiện” ở đây
-        là đánh giá đào tạo tập trung, không phải xét tốt nghiệp chính thức.
+        Đối chiếu với định mức chương trình cố định của khoá học — “đủ định mức” ở đây là đánh giá
+        giờ học/km tích lũy, chưa thay thế bước xét tốt nghiệp chính thức.
       </p>
       <DomainsTable domains={view.domains} />
       {canWrite && (
@@ -1027,9 +1129,15 @@ function EnrollmentExamHistory({ enrollmentId }: { enrollmentId: string }) {
 }
 
 function EnrollmentRows({ studentId }: { studentId: string }) {
+  const perms = useAuthStore((s) => s.permissions);
   const q = useListStudentEnrollments(studentId, { per_page: 50 });
-  const courses = useListCourses({ per_page: 100 });
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'course:read') } },
+  );
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [docsOpenId, setDocsOpenId] = useState<string | null>(null);
+  const [editingMetaId, setEditingMetaId] = useState<string>('');
   const courseName = (id?: string) =>
     (courses.data?.data ?? []).find((c) => c.id === id)?.code ?? id ?? '—';
   if (q.isPending) return <Loading label="Đang tải ghi danh..." />;
@@ -1048,7 +1156,6 @@ function EnrollmentRows({ studentId }: { studentId: string }) {
           <tr>
             <th>Khoá</th>
             <th>Bước</th>
-            <th>NĐT</th>
             <th>Khám SK</th>
             <th>Giấy tờ</th>
             <th>Thao tác</th>
@@ -1059,31 +1166,60 @@ function EnrollmentRows({ studentId }: { studentId: string }) {
             const docs = (e.documents ?? {}) as Record<string, DocEntry | undefined>;
             const present = Object.values(docs).filter((d) => d?.file_key || d?.has_paper).length;
             const open = expanded === e.id;
+            const docsOpen = docsOpenId === e.id;
             return (
               <Fragment key={e.id}>
                 <tr>
                   <td className="font-medium">{courseName(e.course_id)}</td>
                   <td>{stepLabel(e.workflow_step)}</td>
-                  <td className="font-mono text-xs">
-                    {e.investor_id ? String(e.investor_id).slice(0, 8) + '…' : '—'}
-                  </td>
                   <td>{fmtDate(e.health_check_date)}</td>
                   <td>{present} mục</td>
                   <td>
                     {e.id && (
-                      <Button
-                        variant="soft"
-                        size="sm"
-                        onClick={() => setExpanded(open ? null : e.id!)}
-                      >
-                        {open ? 'Thu gọn' : 'Kết quả'}
-                      </Button>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button
+                          variant={docsOpen ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => {
+                            setDocsOpenId(docsOpen ? null : e.id!);
+                            setExpanded(null);
+                          }}
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          {docsOpen ? 'Đóng giấy tờ' : 'Ảnh & giấy tờ'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditingMetaId(e.id!)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          GV &amp; Khám SK
+                        </Button>
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          onClick={() => {
+                            setExpanded(open ? null : e.id!);
+                            setDocsOpenId(null);
+                          }}
+                        >
+                          {open ? 'Thu gọn' : 'Kết quả thi'}
+                        </Button>
+                      </div>
                     )}
                   </td>
                 </tr>
+                {docsOpen && e.id && (
+                  <tr>
+                    <td colSpan={5} className="bg-muted/30 p-3">
+                      <EnrollmentDocumentsPanel enrollment={e} />
+                    </td>
+                  </tr>
+                )}
                 {open && e.id && (
                   <tr>
-                    <td colSpan={6} className="bg-muted/40 px-4">
+                    <td colSpan={5} className="bg-muted/40 px-4">
                       <EnrollmentExamHistory enrollmentId={e.id} />
                     </td>
                   </tr>
@@ -1093,6 +1229,9 @@ function EnrollmentRows({ studentId }: { studentId: string }) {
           })}
         </tbody>
       </table>
+      {editingMetaId && (
+        <EnrollmentEditDialog id={editingMetaId} onClose={() => setEditingMetaId('')} />
+      )}
     </div>
   );
 }
@@ -1143,7 +1282,7 @@ function StudentDetail({ studentId }: { studentId: string }) {
           <DetailRow label="Địa chỉ">{s.address ?? '—'}</DetailRow>
           <DetailRow label="Định danh điện tử">
             {Object.keys(ekyc).length ? (
-              <StatusBadge label="Có dữ liệu ekyc" tone="good" />
+              <StatusBadge label="Đã ghi nhận định danh" tone="good" />
             ) : (
               <StatusBadge label="Chưa xác thực" tone="warn" />
             )}
@@ -1164,7 +1303,8 @@ function StudentDetail({ studentId }: { studentId: string }) {
         <div className="space-y-3">
           <EnrollmentRows studentId={studentId} />
           <p className="text-xs text-muted-foreground">
-            Chọn một ghi danh trong tab “Ghi danh” bên ngoài để quản lý giấy tờ.
+            Bấm <b>Ảnh &amp; giấy tờ</b> ngay trên dòng khóa học để tải lên hoặc xem Ảnh chân dung,
+            CCCD, Giấy khám sức khỏe và các biểu mẫu pháp lý.
           </p>
         </div>
       )}
@@ -1408,11 +1548,24 @@ function EnrollmentsTab() {
     ...list.params,
     ...(list.filters.workflow_step ? { workflow_step: Number(list.filters.workflow_step) } : {}),
   };
+  const perms = useAuthStore((s) => s.permissions);
   const query = useListEnrollments(params);
-  const students = useListStudents({ per_page: 100 });
-  const courses = useListCourses({ per_page: 100 });
-  const investors = useListInvestors({ per_page: 100 });
-  const instructors = useListInstructors({ per_page: 100 });
+  const students = useListStudents(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'student:read') } },
+  );
+  const courses = useListCourses(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'course:read') } },
+  );
+  const investors = useListInvestors(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'investor:read') } },
+  );
+  const instructors = useListInstructors(
+    { per_page: 100 },
+    { query: { enabled: hasPermission(perms, 'instructor:read') } },
+  );
   const [deleting, setDeleting] = useState<Enrollment | null>(null);
   const [docsFor, setDocsFor] = useState<Enrollment | null>(null);
   const [editingEnrollmentId, setEditingEnrollmentId] = useState('');
@@ -1501,11 +1654,11 @@ function EnrollmentsTab() {
             <Button
               variant="ghost"
               className="ops-row-action"
-              title="Giấy tờ"
-              aria-label="Giấy tờ"
+              title="Ảnh chân dung, CCCD & hồ sơ giấy tờ"
+              aria-label="Hồ sơ giấy tờ"
               onClick={() => setDocsFor(e)}
             >
-              <Eye className="h-4 w-4" />
+              <FileText className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
@@ -1624,8 +1777,7 @@ function EnrollmentsTab() {
         }
       />
       <p className="text-xs text-muted-foreground">
-        Bước quy trình do hệ thống quản lý — giao diện không ghi trực tiếp; chuyển bước qua
-        nghiệp vụ (Báo cáo 1 / transition).
+        Bước quy trình được cập nhật tự động theo tiến trình nghiệp vụ (Báo cáo 1, xét tốt nghiệp và sát hạch).
       </p>
 
       {editingEnrollmentId && canWrite && <EnrollmentEditDialog key={editingEnrollmentId} id={editingEnrollmentId} onClose={() => setEditingEnrollmentId('')} />}
@@ -1737,7 +1889,7 @@ function EnrollmentsTab() {
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
         title="Xoá ghi danh?"
-        description="Xoá mềm và giải phóng chỉ tiêu (submitted_slots) của nhà đầu tư trong cùng transaction."
+        description="Xoá hồ sơ ghi danh này và hoàn trả lại suất lưu lượng cho nhà đầu tư."
         pending={del.isPending}
         onConfirm={async () => {
           if (!deleting?.id) return;
@@ -1824,7 +1976,7 @@ export default function StudentsPage() {
         header: 'Định danh',
         cell: (s) =>
           Object.keys((s.ekyc_info ?? {}) as object).length ? (
-            <StatusBadge label="Có ekyc" tone="good" />
+            <StatusBadge label="Đã định danh" tone="good" />
           ) : (
             <span className="text-muted-foreground">Chưa</span>
           ),
@@ -1922,7 +2074,7 @@ export default function StudentsPage() {
         onChange={setTab}
         items={[
           { value: 'students', label: 'Hồ sơ học viên' },
-          { value: 'enrollments', label: 'Ghi danh (enrollment)' },
+          { value: 'enrollments', label: 'Ghi danh khóa học' },
         ]}
       />
 

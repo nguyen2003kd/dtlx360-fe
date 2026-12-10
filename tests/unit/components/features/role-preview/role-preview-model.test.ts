@@ -41,7 +41,8 @@ const expected: Record<HtmlRole, string> = {
   INVESTOR: 'my-group',
   TEACHER: 'my-teaching documents',
   STUDENT: 'my-learning',
-  SYSTEM_ADMIN: 'settings accounts audit imports',
+  SYSTEM_ADMIN:
+    'overview workflow alerts courses students certificates cabins exams yard-bookings teachers vehicles inspections investors allocation submissions finance transactions payroll budgets approvals reports imports audit documents settings accounts',
 };
 
 describe('DEV role preview HTML fidelity', () => {
@@ -59,7 +60,7 @@ describe('DEV role preview HTML fidelity', () => {
       expect(pages.map((page) => page.id)).toEqual(menu.split(' '));
       expect(previewHome(role)).toBe(pages[0].id);
       for (const page of pages) {
-        expect(rolePreviewPath(role, page.id)).toMatch(/^\/admin\/role-preview\//);
+        expect(rolePreviewPath(role, page.id)).toMatch(/^\/role-preview\//);
         expect(findPreviewPage(role, page.id)).toEqual(page);
       }
     },
@@ -130,8 +131,8 @@ describe('DEV role preview HTML fidelity', () => {
       expect(htmlMenuForRole(role)).toBeUndefined();
     }
     expect(findPreviewPage('DIRECTOR', 'constructor')).toBeUndefined();
-    expect(adminReturnPath('/admin/role-preview')).toBe('/admin');
-    expect(adminReturnPath('/admin/role-preview/DIRECTOR/workspace')).toBe('/admin');
-    expect(adminPagePath('role-preview')).toBe('/admin');
+    expect(adminReturnPath('/role-preview')).toBe('/overview');
+    expect(adminReturnPath('/role-preview/DIRECTOR/workspace')).toBe('/overview');
+    expect(adminPagePath('role-preview')).toBe('/overview');
   });
 });

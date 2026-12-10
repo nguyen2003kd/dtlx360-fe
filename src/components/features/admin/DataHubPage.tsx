@@ -39,7 +39,7 @@ const IMPORT_SPECS: ImportSpec[] = [
     system: 'Sở GTVT / Quản lý phương tiện',
     actor: 'TP Đào tạo · Kỹ thuật · Admin',
     description:
-      'Nhập mới hoặc cập nhật biển số, hạng xe, nguồn sở hữu (CENTER / INVESTOR / RENTED), hạn giấy phép, đăng kiểm, bảo hiểm và IMEI DAT.',
+      'Nhập mới hoặc cập nhật biển số, hạng xe, nguồn sở hữu (Trung tâm / Nhà đầu tư / Xe thuê), hạn giấy phép, đăng kiểm, bảo hiểm và IMEI DAT.',
     columnsHint:
       'plate_number*, license_class*, ownership_type*, investor_code, brand, permit_no, permit_expires_at, inspection_expires_at, insurance_expires_at, dat_imei, dat_status',
     invalidateKeys: ['/api/v1/vehicles'],
@@ -50,7 +50,7 @@ const IMPORT_SPECS: ImportSpec[] = [
     system: 'Quản lý nhân sự đào tạo',
     actor: 'TP Đào tạo · Kỹ thuật · Admin',
     description:
-      'Nhập mới hoặc cập nhật mã giáo viên, họ tên, phân loại (THEORY / PRACTICE / BOTH), hạng dạy, biển số xe phân công, hạn chứng chỉ và điện thoại.',
+      'Nhập mới hoặc cập nhật mã giáo viên, họ tên, phân loại giảng dạy (Lý thuyết / Thực hành / Cả hai), hạng dạy, biển số xe phân công, hạn chứng chỉ và điện thoại.',
     columnsHint:
       'code*, full_name*, instructor_type*, license_class, plate_number, cert_expires_at, phone, has_zalo, employment_type, hired_at, status',
     invalidateKeys: ['/api/v1/instructors'],
@@ -105,14 +105,14 @@ const EXTERNAL_FLOWS = [
     system: 'Sở GTVT / Cục ĐBVN (BC1 & BC2)',
     direction: '2 chiều (Xuất XML/Excel & Nhập phản hồi)',
     cadence: 'Theo từng khóa học',
-    target: '/admin/courses',
+    target: '/courses',
     targetLabel: 'Quản lý tại Khóa học & Báo cáo 2',
   },
   {
     system: 'Trung tâm Sát hạch (SBD & Kết quả thi)',
     direction: '2 chiều (Đăng ký DS thi & Import SBD / Kết quả)',
     cadence: 'Theo từng kỳ sát hạch',
-    target: '/admin/exams',
+    target: '/exams',
     targetLabel: 'Import SBD / Kết quả tại Kỳ sát hạch',
   },
   {
@@ -126,7 +126,7 @@ const EXTERNAL_FLOWS = [
     system: 'Cổng tra cứu vi phạm C08 & Thiết bị QR CCCD',
     direction: 'Chiều vào (Quét QR tại chỗ & Import C08)',
     cadence: 'Khi tiếp nhận hồ sơ & Trước xét tốt nghiệp',
-    target: '/admin/students',
+    target: '/students',
     targetLabel: 'Quét QR tại Tiếp nhận học viên',
   },
 ];
@@ -331,7 +331,7 @@ export default function DataHubPage() {
             disabled={!file || busy !== ''}
           >
             <Upload size={14} />
-            {busy === 'preview' ? 'Đang kiểm tra...' : '1. Kiểm tra trước (Preview)'}
+            {busy === 'preview' ? 'Đang kiểm tra...' : '1. Kiểm tra dữ liệu'}
           </Button>
           {report && report.preview && (report.valid_count ?? 0) > 0 && (
             <Button onClick={() => void onConfirm()} disabled={busy !== ''}>
