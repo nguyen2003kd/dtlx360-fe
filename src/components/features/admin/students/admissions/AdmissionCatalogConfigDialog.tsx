@@ -18,7 +18,8 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Field, Input, Select } from '@/components/shared/Field';
 import { FormDialog } from '@/components/shared/FormDialog';
 import { Button } from '@/components/ui/button';
-import { Tabs } from '@/components/ui/premium-controls';
+import { Checkbox, Tabs } from '@/components/ui/premium-controls';
+import { GPLX_CLASSES_ORDERED } from '@/components/features/admissions/admissions-domain';
 import { StatusBadge } from '@/components/features/admin/common';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth';
@@ -770,19 +771,33 @@ export function AdmissionCatalogManager({
             </Field>
             <Field
               label="Các hạng GPLX gốc được phép nâng lên"
-              hint="Cách nhau bởi dấu phẩy, để trống nếu là hạng học mới"
+              hint="Chọn các hạng gốc hợp lệ — bỏ trống nếu là hạng học mới"
               className="sm:col-span-2"
             >
-              <Input
-                placeholder="VD: C,Cm,D1,D2"
-                value={editingClass.allowed_existing_classes}
-                onChange={(e) =>
-                  setEditingClass({
-                    ...editingClass,
-                    allowed_existing_classes: e.target.value,
-                  })
-                }
-              />
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-[8px] border border-input bg-card px-3 py-2">
+                {GPLX_CLASSES_ORDERED.map((lic) => {
+                  const selected = editingClass.allowed_existing_classes
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  return (
+                    <Checkbox
+                      key={lic}
+                      label={lic}
+                      checked={selected.includes(lic)}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? [...selected, lic]
+                          : selected.filter((s) => s !== lic);
+                        setEditingClass({
+                          ...editingClass,
+                          allowed_existing_classes: next.join(','),
+                        });
+                      }}
+                    />
+                  );
+                })}
+              </div>
             </Field>
             <Field label="Mô tả loại phương tiện (trên thẻ tuyển sinh)" className="sm:col-span-2">
               <Input

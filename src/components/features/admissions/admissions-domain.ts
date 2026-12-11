@@ -324,6 +324,11 @@ const GPLX_RANK: Record<string, number> = {
   DE: 14,
 };
 
+/** All licence classes sorted by rank — for admin pickers (e.g. upgrade-source whitelist). */
+export const GPLX_CLASSES_ORDERED: readonly string[] = Object.keys(GPLX_RANK).sort(
+  (a, b) => GPLX_RANK[a] - GPLX_RANK[b] || a.localeCompare(b),
+);
+
 const UPGRADE_CLASSES = new Set([
   'D',
   'BE',
