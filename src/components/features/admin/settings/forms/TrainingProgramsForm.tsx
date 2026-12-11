@@ -2,11 +2,19 @@ import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/shared/Field';
-import { useListTrainingClasses } from '@/api/admissions';
-import { LICENSE_CLASSES, type JsonMap, num, type FormProps } from '@/components/features/admin/settings/settings-meta';
+import { useListAdmissionCampuses, useListTrainingClasses } from '@/api/admissions';
+import {
+  flattenProgramEntries,
+  LICENSE_CLASSES,
+  type JsonMap,
+  num,
+  type FormProps,
+} from '@/components/features/admin/settings/settings-meta';
 import { FormFooter } from '@/components/features/admin/settings/forms/FormFooter';
 
 interface ProgramRow {
+  /** '' = định mức mặc định áp dụng mọi cơ sở. */
+  campus: string;
   cls: string;
   theory_hours: string | number;
   cabin_hours: string | number;
@@ -30,6 +38,7 @@ const OPT_PROGRAM_FIELDS: Array<[keyof ProgramRow, string]> = [
 
 function blankProgramRow(): ProgramRow {
   return {
+    campus: '',
     cls: '',
     theory_hours: 0,
     cabin_hours: 0,
@@ -45,6 +54,40 @@ function blankProgramRow(): ProgramRow {
 
 export function TrainingProgramsForm({ initial, onSave, pending, canManage }: FormProps) {
   const catalogQuery = useListTrainingClasses({ active_only: true });
+  const campusesQuery = useListAdmissionCampuses();
+  const campuses = useMemo(
+    () => (campusesQuery.data?.data ?? []).filter((c) => c.is_active),
+    [campusesQuery.data],
+  );
+
+  // campus code → set of class codes enabled there (campus.class_codes
+  // ∪ training_classes.campus_codes — same union as course creation).
+  const campusClasses = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    const add = (campus: string, cls: string) => {
+      const c = campus.trim().toUpperCase();
+      const k = cls.trim().toUpperCase();
+      if (!c || !k) return;
+      if (!map.has(c)) map.set(c, new Set());
+      map.get(c)!.add(k);
+    };
+    for (const cp of campusesQuery.data?.data ?? []) {
+      for (const cls of cp.class_codes ?? []) add(cp.code, cls);
+    }
+    for (const tc of catalogQuery.data?.data ?? []) {
+      for (const cpCode of tc.campus_codes ?? []) add(cpCode, tc.code);
+    }
+    return map;
+  }, [campusesQuery.data, catalogQuery.data]);
+
+  const classesForCampus = (campus: string) => {
+    const key = campus.trim().toUpperCase();
+    if (!key) return availableClasses;
+    const allowed = campusClasses.get(key);
+    if (!allowed || allowed.size === 0) return availableClasses;
+    return availableClasses.filter((item) => allowed.has(item.code.toUpperCase()));
+  };
+
   const availableClasses = useMemo(() => {
     const seen = new Set<string>();
     const list: Array<{ code: string; label: string }> = [];
@@ -70,10 +113,10 @@ export function TrainingProgramsForm({ initial, onSave, pending, canManage }: Fo
   }, [catalogQuery.data]);
 
   const [rows, setRows] = useState<ProgramRow[]>(() =>
-    Object.entries(initial).map(([cls, raw]) => {
-      const p = (raw ?? {}) as JsonMap;
+    flattenProgramEntries(initial).map(({ campus, cls, prog: p }) => {
       const opt = (k: string) => (p[k] === undefined || p[k] === null ? '' : num(p[k]));
       return {
+        campus,
         cls,
         theory_hours: num(p.theory_hours),
         cabin_hours: num(p.cabin_hours),
@@ -100,27 +143,62 @@ export function TrainingProgramsForm({ initial, onSave, pending, canManage }: Fo
           setErr('Cần ít nhất một hạng đào tạo.');
           return;
         }
-        const value = Object.fromEntries(
-          filled.map((r) => {
-            const prog: JsonMap = {
-              theory_hours: num(r.theory_hours),
-              cabin_hours: num(r.cabin_hours),
-              dat_km: num(r.dat_km),
-              passing_score: num(r.passing_score),
-            };
-            for (const [k] of OPT_PROGRAM_FIELDS) {
-              if (r[k] !== '') prog[k] = num(r[k]);
-            }
-            return [r.cls.trim().toUpperCase(), prog];
-          }),
-        );
+        const seen = new Set<string>();
+        for (const r of filled) {
+          const dup = `${r.campus.trim().toUpperCase()}/${r.cls.trim().toUpperCase()}`;
+          if (seen.has(dup)) {
+            setErr(
+              `Trùng định mức hạng ${r.cls.trim().toUpperCase()} tại ${r.campus.trim().toUpperCase() || 'định mức chung'}.`,
+            );
+            return;
+          }
+          seen.add(dup);
+        }
+        const value: JsonMap = {};
+        for (const r of filled) {
+          const prog: JsonMap = {
+            theory_hours: num(r.theory_hours),
+            cabin_hours: num(r.cabin_hours),
+            dat_km: num(r.dat_km),
+            passing_score: num(r.passing_score),
+          };
+          for (const [k] of OPT_PROGRAM_FIELDS) {
+            if (r[k] !== '') prog[k] = num(r[k]);
+          }
+          const campus = r.campus.trim().toUpperCase();
+          const cls = r.cls.trim().toUpperCase();
+          if (campus) {
+            const group = (value[campus] ??= {} as JsonMap) as JsonMap;
+            group[cls] = prog;
+          } else {
+            value[cls] = prog;
+          }
+        }
         setErr('');
         onSave(value);
       }}
     >
       {rows.map((r, i) => (
         <div key={i} className="space-y-3 rounded-md border p-3">
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3 lg:grid-cols-7">
+            <Field label="Cơ sở">
+              <Select
+                value={r.campus}
+                onChange={(e) => patch(i, 'campus', e.target.value)}
+                disabled={!canManage}
+              >
+                <option value="">Mặc định chung</option>
+                {r.campus &&
+                  !campuses.some(
+                    (c) => c.code.toUpperCase() === r.campus.trim().toUpperCase(),
+                  ) && <option value={r.campus}>{r.campus}</option>}
+                {campuses.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.short_name || c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label="Hạng" required>
               <Select
                 value={r.cls}
@@ -129,10 +207,10 @@ export function TrainingProgramsForm({ initial, onSave, pending, canManage }: Fo
               >
                 <option value="">-- Hạng --</option>
                 {r.cls &&
-                  !availableClasses.some(
+                  !classesForCampus(r.campus).some(
                     (item) => item.code.toUpperCase() === r.cls.trim().toUpperCase(),
                   ) && <option value={r.cls}>{r.cls}</option>}
-                {availableClasses.map((item) => (
+                {classesForCampus(r.campus).map((item) => (
                   <option key={item.code} value={item.code}>
                     {item.label}
                   </option>
