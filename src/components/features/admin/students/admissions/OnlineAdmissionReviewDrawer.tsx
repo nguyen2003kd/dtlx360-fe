@@ -115,6 +115,30 @@ export function OnlineAdmissionReviewDrawer({
   const isFinal = adm.status === 'ENROLLED' || adm.status === 'REJECTED';
   const elig = adm.eligibility;
 
+  // Chỉ khóa đúng hạng + cơ sở thí sinh đăng ký — khóa đã gắn sẵn
+  // trên hồ sơ vẫn hiện kể cả khi nằm ngoài tập lọc.
+  const admCls = (adm.license_class ?? '').trim().toUpperCase();
+  const admCampus = (adm.campus_code ?? '').trim().toUpperCase();
+  const enrollCourses = (courses.data?.data ?? []).filter((c) => {
+    if (
+      admCls &&
+      (c.license_class ?? '').trim().toUpperCase() !== admCls
+    ) {
+      return false;
+    }
+    if (admCampus) {
+      const cp = (c.campus_code ?? '').trim().toUpperCase();
+      if (cp !== admCampus) return false;
+    }
+    return true;
+  });
+  const courseOptions = enrollCourses.some((c) => c.id === courseId)
+    ? enrollCourses
+    : [
+        ...(courses.data?.data ?? []).filter((c) => c.id === courseId),
+        ...enrollCourses,
+      ];
+
   const handleOpenDocument = async (docType: string, view: boolean) => {
     setOpeningDoc(`${docType}:${view ? '1' : '0'}`);
     try {
@@ -368,9 +392,10 @@ export function OnlineAdmissionReviewDrawer({
               <Field label="Khóa học tiếp nhận" required className="sm:col-span-2">
                 <Select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
                   <option value="">— Chọn khóa học đang mở —</option>
-                  {(courses.data?.data ?? []).map((c) => (
+                  {courseOptions.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.code} — {c.name} (Hạng {c.license_class})
+                      {c.code} — {c.name} (Hạng {c.license_class}
+                      {c.campus_code ? ` · ${c.campus_code}` : ''})
                     </option>
                   ))}
                 </Select>

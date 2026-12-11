@@ -65,6 +65,42 @@ export function num(v: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+// ---------- training.programs per-campus shape ----------
+
+/** A top-level entry is a campus group when at least one of its
+ * fields is a nested object (flat entries are all-scalar programs). */
+export function isProgramGroupEntry(v: unknown): v is JsonMap {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  return Object.values(v as JsonMap).some((x) => x !== null && typeof x === 'object');
+}
+
+export interface ProgramSettingEntry {
+  /** '' = flat/default layer (applies to every campus). */
+  campus: string;
+  cls: string;
+  prog: JsonMap;
+}
+
+/** Flatten `{cls: prog, CAMPUS: {cls: prog}}` into per-row entries. */
+export function flattenProgramEntries(value: JsonMap): ProgramSettingEntry[] {
+  const out: ProgramSettingEntry[] = [];
+  for (const [key, val] of Object.entries(value)) {
+    if (isProgramGroupEntry(val)) {
+      for (const [cls, prog] of Object.entries(val)) {
+        out.push({ campus: key.toUpperCase(), cls, prog: (prog ?? {}) as JsonMap });
+      }
+    } else {
+      out.push({ campus: '', cls: key, prog: (val ?? {}) as JsonMap });
+    }
+  }
+  return out;
+}
+
+/** All license-class keys configured anywhere in training.programs. */
+export function programSettingKeys(value: JsonMap): string[] {
+  return [...new Set(flattenProgramEntries(value).map((e) => e.cls))].sort();
+}
+
 // ---------- Per-key typed editors ----------
 
 export interface FormProps {

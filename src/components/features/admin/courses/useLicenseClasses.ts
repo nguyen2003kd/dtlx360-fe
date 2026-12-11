@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useGetSetting } from '@/api/endpoints/settings/settings';
+import { programSettingKeys } from '@/components/features/admin/settings/settings-meta';
 import {
   useListAdmissionCampuses,
   useListTrainingClasses,
@@ -221,7 +222,7 @@ export function useTrainingClassOptions(campusCode?: string, preserveCode?: stri
   const programKeys = useMemo(() => {
     const value = programsQuery.data?.data?.value;
     if (!value || typeof value !== 'object' || Array.isArray(value)) return [] as string[];
-    return Object.keys(value as Record<string, unknown>).sort();
+    return programSettingKeys(value as Record<string, unknown>);
   }, [programsQuery.data]);
 
   const trainingClasses = classesQuery.data?.data ?? [];
