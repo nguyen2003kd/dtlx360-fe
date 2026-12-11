@@ -2,6 +2,10 @@ import { Loading } from '@/components/shared/Feedback';
 import { getErrorMessage } from '@/utils/error';
 import { useListStudentAlerts } from '@/api/endpoints/alerts/alerts';
 import { StatusBadge } from '@/components/features/admin/common';
+import {
+  detailLabel,
+  missingListLabel,
+} from '@/components/features/admin/alerts-labels';
 
 export function StudentAlertsCard({ studentId }: { studentId: string }) {
   const q = useListStudentAlerts(
@@ -31,11 +35,11 @@ export function StudentAlertsCard({ studentId }: { studentId: string }) {
             <span className="font-medium">{a.action ?? ''}</span>
           </div>
           {a.detail && (
-            <p className="mt-1 text-muted-foreground">{a.detail}</p>
+            <p className="mt-1 text-muted-foreground">{detailLabel(a.detail)}</p>
           )}
           {(a.missing ?? []).length > 0 && (
             <p className="mt-1 text-muted-foreground">
-              Thiếu: {a.missing!.join(', ')}
+              Thiếu: {missingListLabel(a.missing!)}
             </p>
           )}
         </div>

@@ -82,16 +82,17 @@ function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; o
     finally { lock.current = false; }
   }
   return <div className="space-y-3">
-    <p className="text-sm text-muted-foreground">Chỉnh thông tin giáo viên, ngày khám sức khỏe và thông tin GPLX đã có (phục vụ nâng hạng &amp; xuất Excel).</p>
-    <fieldset disabled={update.isPending || !canWrite} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {canInstructor && <>
+    <p className="text-sm text-muted-foreground">Chỉnh phân công giáo viên và hồ sơ học viên (ngày khám SK, GPLX đã có — phục vụ nâng hạng &amp; xuất Excel).</p>
+    {canInstructor && (
+      <fieldset disabled={update.isPending || !canWrite} className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2">
+        <legend className="px-1 text-xs font-medium text-muted-foreground">Phân công giáo viên</legend>
         <Field label="Giáo viên phụ trách"><Select value={assigned} onChange={(e) => setAssigned(e.target.value)}>{options(enrollment.instructor_id)}</Select></Field>
         <Field label="Giáo viên liên hệ"><Select value={contact} onChange={(e) => setContact(e.target.value)}>{options(enrollment.contact_instructor_id)}</Select></Field>
-      </>}
-      <Field label="Ngày khám sức khỏe"><Input type="date" value={health} onChange={(e) => { setHealth(e.target.value); setChangedHealth(e.target.value !== (enrollment.health_check_date?.slice(0, 10) ?? '')); }} /></Field>
-    </fieldset>
+      </fieldset>
+    )}
     <fieldset disabled={update.isPending || !canWrite} className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2">
-      <legend className="px-1 text-xs font-medium text-muted-foreground">Thông tin GPLX đã có</legend>
+      <legend className="px-1 text-xs font-medium text-muted-foreground">Hồ sơ học viên</legend>
+      <Field label="Ngày khám sức khoẻ" className="sm:col-span-2"><Input type="date" value={health} onChange={(e) => { setHealth(e.target.value); setChangedHealth(e.target.value !== (enrollment.health_check_date?.slice(0, 10) ?? '')); }} /></Field>
       <Field label="Số GPLX đã có">
         <Input placeholder="VD: 790201234567" value={existingNo} onChange={(e) => setExistingNo(e.target.value)} />
       </Field>
