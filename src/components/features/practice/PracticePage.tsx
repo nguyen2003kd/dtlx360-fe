@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { LearningHome } from './LearningHome';
+import { AdmissionsLanding } from './AdmissionsLanding';
+import { appConfig } from '@/configs/base';
 import { PUBLIC_NAV_ITEMS, PublicSiteShell, type PracticeNavMode } from './PublicSiteShell';
 import { ReferencePages, type ReferenceMode } from './ReferencePages';
 import {
@@ -70,6 +72,10 @@ function resolveRequestedMode(state: unknown): Mode | null {
 }
 
 export default function PracticePage() {
+  return appConfig.publicLearning ? <LearningPracticePage /> : <AdmissionsLanding />;
+}
+
+function LearningPracticePage() {
   const [profile, setProfile] = useState<Profile>(readLearnerProfile);
   function enter(p: Profile) {
     writeLocal(LEARNER_PROFILE_KEY, p);

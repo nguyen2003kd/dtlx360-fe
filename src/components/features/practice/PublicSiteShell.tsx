@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   BookOpen,
   ChartNoAxesColumnIncreasing,
@@ -15,6 +15,7 @@ import {
   Menu,
   Route,
   Settings2,
+  UserRound,
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -22,6 +23,9 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { appRoutes } from '@/configs/app-routes';
 import { appConfig } from '@/configs/base';
 import { cn } from '@/lib/utils';
+import { defaultHomePathForRole } from '@/auth/permissions';
+import { useAuthStore } from '@/stores/auth';
+import { useLogout } from '@/hooks/use-auth';
 import type { Profile } from './learner-storage';
 import type { License } from './v16j-domain';
 import './practice.css';
@@ -75,8 +79,20 @@ export function PublicSiteShell({
   children,
 }: PublicSiteShellProps) {
   const navigate = useNavigate();
-  const guest = !profile.phone;
+  const learningEnabled = appConfig.publicLearning;
+  const guest = !learningEnabled || !profile.phone;
+  const authStatus = useAuthStore((state) => state.status);
+  const user = useAuthStore((state) => state.user);
+  const authenticated = authStatus === 'authenticated' && user !== null;
+  const workspacePath = user?.must_change_pwd
+    ? appRoutes.changePassword
+    : defaultHomePathForRole(user?.role);
+  const logout = useLogout();
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [sessionLogoutOpen, setSessionLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [moreMenu, setMoreMenu] = useState(false);
 
@@ -85,16 +101,27 @@ export function PublicSiteShell({
       if (event.key === 'Escape') {
         setMobileMenu(false);
         setMoreMenu(false);
+        setAccountOpen(false);
+      }
+    };
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !accountRef.current?.contains(event.target)) {
+        setAccountOpen(false);
       }
     };
     window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => {
+      window.removeEventListener('keydown', close);
+      document.removeEventListener('pointerdown', closeOutside);
+    };
   }, []);
 
   function handleNavigateMode(next: PracticeNavMode) {
     if (running && next !== 'exam') return;
     setMobileMenu(false);
     setMoreMenu(false);
+    setAccountOpen(false);
     onNavigateMode(next);
   }
 
@@ -102,6 +129,7 @@ export function PublicSiteShell({
     if (running) return;
     setMobileMenu(false);
     setMoreMenu(false);
+    setAccountOpen(false);
     if (activeMode === 'admissions') {
       onResetAdmissions?.();
     }
@@ -126,13 +154,13 @@ export function PublicSiteShell({
               <strong>
                 DTLX<span>360</span>
               </strong>
-              <small>HỌC LÁI XE TRỰC TUYẾN</small>
+              <small>{learningEnabled ? 'HỌC LÁI XE TRỰC TUYẾN' : 'ĐÀO TẠO LÁI XE'}</small>
             </span>
           </button>
 
           <nav className="site-nav" aria-label="Điều hướng chính">
             {PUBLIC_NAV_ITEMS.filter((n) =>
-              ['home', 'study', 'exam', 'practical', 'licenses'].includes(n.id),
+              n.id === 'home' || (learningEnabled && ['study', 'exam', 'practical', 'licenses'].includes(n.id)),
             ).map((n) => (
               <button
                 key={n.id}
@@ -144,7 +172,7 @@ export function PublicSiteShell({
                 {n.label}
               </button>
             ))}
-            <div className="site-more">
+            {learningEnabled && <div className="site-more">
               <button
                 type="button"
                 disabled={running}
@@ -168,7 +196,7 @@ export function PublicSiteShell({
                   ))}
                 </div>
               )}
-            </div>
+            </div>}
             <button
               type="button"
               disabled={running}
@@ -180,21 +208,66 @@ export function PublicSiteShell({
           </nav>
 
           <div className="site-account">
-            <span className="site-account-name">{!guest && profile.name}</span>
-            <button
-              type="button"
-              className="site-login"
-              disabled={running}
-              onClick={() => {
-                setMobileMenu(false);
-                setMoreMenu(false);
-                if (guest) navigate(appRoutes.login);
-                else setLogoutOpen(true);
-              }}
-            >
-              {guest ? <LogIn size={17} /> : <LogOut size={17} />}
-              <span>{guest ? 'Đăng nhập' : 'Đăng xuất'}</span>
-            </button>
+            {authenticated ? (
+              <div className="site-account-control" ref={accountRef}>
+                <button
+                  type="button"
+                  className="site-login"
+                  disabled={running || loggingOut}
+                  aria-expanded={accountOpen}
+                  aria-label="Tài khoản"
+                  onClick={() => {
+                    setMobileMenu(false);
+                    setMoreMenu(false);
+                    setAccountOpen((open) => !open);
+                  }}
+                >
+                  <UserRound size={17} />
+                  <span>Tài khoản</span>
+                  <ChevronDown size={14} />
+                </button>
+                {accountOpen && !running && (
+                  <div className="site-more-menu site-account-menu">
+                    <div className="site-account-details">
+                      <strong>{user?.full_name || user?.username || 'Tài khoản hệ thống'}</strong>
+                      {user?.username && user.full_name && <small>{user.username}</small>}
+                    </div>
+                    <button type="button" onClick={() => {
+                      setAccountOpen(false);
+                      navigate(workspacePath);
+                    }}>
+                      <LayoutGrid size={18} />
+                      {user?.must_change_pwd ? 'Đổi mật khẩu' : 'Vào hệ thống'}
+                    </button>
+                    <button type="button" onClick={() => {
+                      setAccountOpen(false);
+                      setSessionLogoutOpen(true);
+                    }}>
+                      <LogOut size={18} />
+                      Đăng xuất
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <span className="site-account-name">{!guest && profile.name}</span>
+                <button
+                  type="button"
+                  className="site-login"
+                  disabled={running || authStatus === 'initializing'}
+                  onClick={() => {
+                    setMobileMenu(false);
+                    setMoreMenu(false);
+                    if (guest) navigate(appRoutes.login);
+                    else setLogoutOpen(true);
+                  }}
+                >
+                  {guest ? <LogIn size={17} /> : <LogOut size={17} />}
+                  <span>{authStatus === 'initializing' ? 'Đang kiểm tra' : guest ? 'Đăng nhập' : 'Đăng xuất'}</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="site-menu-toggle"
@@ -209,7 +282,7 @@ export function PublicSiteShell({
 
         {mobileMenu && (
           <nav className="site-mobile-menu" aria-label="Điều hướng trên điện thoại">
-            {PUBLIC_NAV_ITEMS.map((n) => (
+            {PUBLIC_NAV_ITEMS.filter((n) => learningEnabled || n.id === 'home').map((n) => (
               <button
                 key={n.id}
                 type="button"
@@ -239,17 +312,21 @@ export function PublicSiteShell({
       <main className={cn('site-main', mainClassName)}>{children}</main>
 
       <footer className="site-footer">
-        <div className="site-footer-inner">
+        <div className={cn('site-footer-inner', !learningEnabled && 'site-footer-admissions')}>
           <div className="site-footer-brand">
             <div className="site-footer-wordmark">
               <img src={appConfig.logoUrl} alt="" width={52} height={52} />
               <strong>DTLX360</strong>
             </div>
-            <p>Ôn tập lý thuyết, thi thử và thực hành lái xe.</p>
-            <small>Tiến độ bộ 600 câu được lưu trên trình duyệt này.</small>
+            {learningEnabled ? (
+              <>
+                <p>Ôn tập lý thuyết, thi thử và thực hành lái xe.</p>
+                <small>Tiến độ bộ 600 câu được lưu trên trình duyệt này.</small>
+              </>
+            ) : <p>Cổng đăng ký tuyển sinh và tra cứu hồ sơ học lái xe trực tuyến.</p>}
           </div>
 
-          <div className="site-footer-links">
+          {learningEnabled && <div className="site-footer-links">
             <strong>Học tập</strong>
             {PUBLIC_NAV_ITEMS.filter((n) =>
               ['study', 'exam', 'practical', 'history'].includes(n.id),
@@ -263,11 +340,11 @@ export function PublicSiteShell({
                 {n.label}
               </button>
             ))}
-          </div>
+          </div>}
 
           <div className="site-footer-links">
-            <strong>Tài liệu</strong>
-            {PUBLIC_NAV_ITEMS.filter((n) => ['licenses', 'subjects', 'tips'].includes(n.id)).map(
+            <strong>{learningEnabled ? 'Tài liệu' : 'Tuyển sinh'}</strong>
+            {learningEnabled && PUBLIC_NAV_ITEMS.filter((n) => ['licenses', 'subjects', 'tips'].includes(n.id)).map(
               (n) => (
                 <button
                   key={n.id}
@@ -281,10 +358,14 @@ export function PublicSiteShell({
             )}
             {!running && <Link to={appRoutes.admissions}>Đăng ký tuyển sinh</Link>}
             {!running && <Link to={appRoutes.admissionsLookup}>Tra cứu hồ sơ</Link>}
-            {!running && <Link to="/login">Đăng nhập hệ thống</Link>}
+            {!running && authStatus !== 'initializing' && (
+              <Link to={authenticated ? workspacePath : appRoutes.login}>
+                {authenticated ? 'Vào hệ thống' : 'Đăng nhập hệ thống'}
+              </Link>
+            )}
           </div>
 
-          <div className="site-footer-links">
+          {learningEnabled && <div className="site-footer-links">
             <strong>Hỗ trợ dữ liệu</strong>
             {dataSupportSlot ?? (
               <details>
@@ -309,13 +390,29 @@ export function PublicSiteShell({
                 Đổi học viên
               </button>
             )}
-          </div>
+          </div>}
         </div>
-        <div className="site-footer-bottom">DTLX360 · Nền tảng học lái xe</div>
+        <div className="site-footer-bottom">DTLX360 · {learningEnabled ? 'Nền tảng học lái xe' : 'Cổng tuyển sinh trực tuyến'}</div>
       </footer>
 
       <ConfirmDialog
-        open={logoutOpen && !running}
+        open={sessionLogoutOpen && authenticated && !running}
+        onOpenChange={setSessionLogoutOpen}
+        title="Đăng xuất khỏi hệ thống?"
+        description={learningEnabled ? 'Phiên đăng nhập hệ thống sẽ kết thúc. Tiến độ ôn thi lưu trên trình duyệt vẫn được giữ nguyên.' : 'Phiên đăng nhập hệ thống sẽ kết thúc.'}
+        confirmLabel="Đăng xuất"
+        pending={loggingOut}
+        onConfirm={() => {
+          if (loggingOut) return;
+          setLoggingOut(true);
+          void logout().finally(() => {
+            setLoggingOut(false);
+            setSessionLogoutOpen(false);
+          });
+        }}
+      />
+      <ConfirmDialog
+        open={learningEnabled && logoutOpen && !running}
         onOpenChange={setLogoutOpen}
         title="Về chế độ khách?"
         description="Tiến độ của hồ sơ học viên vẫn được giữ trên trình duyệt này. Bạn sẽ tiếp tục với tiến độ riêng của khách."
